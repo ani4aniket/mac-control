@@ -1,0 +1,10 @@
+# Private notes and settings: never publish
+CONTEXT.md
+.env
+.claude/
+# Built files
+mac-app/build/
+__pycache__/
+*.pyc
+*.log
+.DS_Store

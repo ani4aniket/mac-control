@@ -1,0 +1,332 @@
+// What the panel shows, and what its controls do.
+import AppKit
+import CryptoKit
+import ServiceManagement
+import SwiftUI
+
+/// One reading of the Mac. Plain data, so every state can be previewed and checked.
+struct Snapshot: Equatable {
+    var inApplications = true
+    var hasTools = true
+    var dashboardInstalled = true
+    var dashboard = ServiceState.on
+    var dashboardAnswering = true
+    var telegramInstalled = true
+    var telegram = ServiceState.on
+    var keepAwake = ServiceState.on
+    var neverSleeps = false
+    var net = Tailnet()
+    var missing: [Permission] = []
+    var apps: [String] = []     // chosen instead of control over every app
+    var folders: [String] = []  // chosen instead of Full Disk Access
+    var hasBrew = true, hasTmux = true, hasCliclick = true, hasClaude = true, claudeSignedIn = true
+    var restartNeeded = false   // a permission was allowed after the services started
+    var dashboardOn: Bool { dashboard == .on }
+    var telegramOn: Bool { telegram == .on }
+    var keepAwakeOn: Bool { keepAwake != .off }
+
+    static func read() -> Snapshot {
+        #if PREVIEW
+        let placed = true
+        #else
+        let placed = runsFromApplications
+        #endif
+        let permissions = Permission.read(), missing = permissions.missing, dashboard = Service.dashboard.state
+        return Snapshot(inApplications: placed,
+                 hasTools: sh("/usr/bin/xcode-select", ["-p"]).0 == 0,
+                 dashboardInstalled: Service.dashboard.installed, dashboard: dashboard,
+                 dashboardAnswering: dashboard == .on && dashboardAnswers(),
+                 telegramInstalled: Service.telegram.installed, telegram: Service.telegram.state,
+                 keepAwake: Service.keepAwake.state, neverSleeps: macNeverSleeps(),
+                 net: .read(), missing: missing, apps: permissions.apps, folders: Folders.saved,
+                 hasBrew: tool("brew") != nil, hasTmux: tool("tmux") != nil, hasCliclick: tool("cliclick") != nil,
+                 hasClaude: tool("claude") != nil, claudeSignedIn: ClaudeSignIn.read(),
+                 restartNeeded: Permission.restartNeeded(missing: missing))
+    }
+    var reach: Reach { Reach(self) }
+}
+
+enum Fix { case moveApp, installTools, setUp, getTailscale, openTailscale, startDashboard, restart, showLog, share, addPhone, keepAwake }
+
+/// Whether the Mac can be reached from away and, if not, the first thing to repair.
+struct Reach: Equatable {
+    var ok = true
+    var symbol = "iphone.radiowaves.left.and.right"
+    var title = ""
+    var detail = ""
+    var button = "Open dashboard"
+    var fix: Fix?    // what the button repairs. Without one, it opens the dashboard.
+
+    init(_ s: Snapshot) {
+        func stop(_ symbol: String, _ title: String, _ detail: String, _ button: String, _ fix: Fix) {
+            (ok, self.symbol, self.title, self.detail, self.button, self.fix) = (false, symbol, title, detail, button, fix)
+        }
+        let telegram = s.telegramOn ? " Telegram still works." : ""
+        if !s.inApplications {
+            stop("arrow.down.app", "Move Mac Control to Applications", "It has to run from there. The app can do this for you.", "Move it", .moveApp)
+        } else if !s.dashboardInstalled && !s.hasTools {
+            stop("hammer.fill", "Install Apple's command line tools", "Mac Control needs them to run. It's a free download from Apple.", "Install tools", .installTools)
+        } else if !s.dashboardInstalled {
+            stop("sparkles", "Set up this Mac", "Installs the dashboard you'll use from your phone. Takes about a minute.", "Set up", .setUp)
+        } else if s.net.state == .missing {
+            stop("network", "Install Tailscale", "It connects your phone to this Mac privately.", "Install Tailscale", .getTailscale)
+        } else if s.net.state == .off {
+            stop("network.slash", "Tailscale is off", "Your phone can't open the dashboard." + telegram, "Open Tailscale", .openTailscale)
+        } else if s.dashboard == .off {
+            stop("power", "The dashboard is off", "There's nothing for your phone to open." + telegram, "Start dashboard", .startDashboard)
+        } else if s.dashboard == .waiting {
+            stop("arrow.clockwise", "The dashboard stopped", "It's starting again by itself. If this stays here, its log says why.", "Show log", .showLog)
+        } else if !s.dashboardAnswering {
+            stop("exclamationmark.triangle.fill", "The dashboard isn't responding", "It's running, but doesn't answer." + telegram, "Restart services", .restart)
+        } else if s.net.dashboardLink == nil {
+            stop("link", "The dashboard isn't shared yet", "Only your own Tailscale devices will be able to open it.", "Share with my devices", .share)
+        } else if s.net.phone == nil {
+            stop("iphone.gen3", "Add your phone to Tailscale", "Install Tailscale on it and sign in with the same account.", "Show me how", .addPhone)
+        } else if !s.keepAwakeOn && !s.neverSleeps {
+            stop("moon.zzz.fill", "This Mac may go to sleep", "You can reach it now, but not once it sleeps.", "Keep it awake", .keepAwake)
+        } else if !s.missing.isEmpty {
+            ok = false
+            symbol = "hand.raised.fill"
+            title = s.missing.count == 1 ? "Allow \(s.missing[0].title)" : "Allow \(s.missing.count) permissions"
+            detail = "You can connect, but \(Permission.lost(s.missing))."
+        } else if s.restartNeeded {
+            stop("arrow.clockwise", "Restart to finish", "Your new permissions start working after a restart of the services.", "Restart services", .restart)
+        } else {
+            let phone = s.net.phone == "iPhone" ? "iPhone" : s.net.phone == "Phone" ? "phone" : "devices"
+            if s.net.phoneOnline {
+                title = "Ready for your \(phone)"
+                detail = phone == "devices" ? "Connected, and the dashboard answers." : "Your \(phone) is online, and the dashboard answers."
+            } else {
+                symbol = "checkmark.shield.fill"
+                title = "This Mac is ready"
+                detail = "Turn on Tailscale on your \(phone) to connect."
+            }
+        }
+    }
+}
+
+/// The boxes behind the quick actions.
+enum Extra { case code, link }
+
+enum Switch: String, CaseIterable, Identifiable {
+    case dashboard, telegram, keepAwake
+    var id: String { rawValue }
+    var service: Service { self == .dashboard ? .dashboard : self == .telegram ? .telegram : .keepAwake }
+    var title: String { self == .dashboard ? "Dashboard" : self == .telegram ? "Telegram bot" : "Keep awake" }
+    var symbol: String { self == .dashboard ? "macwindow" : self == .telegram ? "paperplane.fill" : "cup.and.saucer.fill" }
+}
+
+@MainActor final class Model: ObservableObject {
+    @Published var snap: Snapshot?
+    @Published var busy: Set<String> = []           // what is being changed right now
+    @Published var problem: String?                 // the last thing that failed, in plain words
+    @Published var problemLogs: String?
+    @Published var confirmOff: Switch?
+    @Published var extra: Extra?                    // which quick action is open
+    @Published var code = ""                        // the sign-in code being shown
+    @Published var copied: String?
+    @Published var atLogin = false
+    @Published var guideStep: String?               // the step opened by hand; nil follows the first one left
+    @Published var guideCode = false                // the guide is showing the sign-in code
+    @Published var phoneConnected = UserDefaults.standard.bool(forKey: "phoneConnected") {
+        didSet { UserDefaults.standard.set(phoneConnected, forKey: "phoneConnected") }
+    }
+    @Published var botSetup = BotSetup()
+    var botWait: Task<Void, Never>?
+    var showGuide: ((Step?) -> Void)?
+    var onChange: ((Snapshot) -> Void)?
+    private var reading = false
+
+    init() {}
+    init(preview: Snapshot) { snap = preview }
+
+    func refresh() {
+        guard !reading else { return }
+        reading = true
+        Task.detached(priority: .userInitiated) {
+            let s = Snapshot.read()
+            let login = SMAppService.mainApp.status == .enabled
+            await MainActor.run {
+                self.reading = false
+                if self.snap != s { self.snap = s }
+                if self.atLogin != login { self.atLogin = login }
+                self.onChange?(s)
+            }
+        }
+    }
+
+    /// Runs slow work off the main thread, then shows the result. `work` returns a message only if it failed.
+    func perform(_ key: String, logs: String? = nil, keep: Bool = false, _ work: @escaping @Sendable () -> String?) {
+        guard !busy.contains(key) else { return }
+        busy.insert(key); problem = nil; problemLogs = nil
+        Task.detached(priority: .userInitiated) {
+            let failure = work()
+            let s = Snapshot.read()
+            await MainActor.run {
+                self.busy.remove(key)
+                if failure == nil && !keep { self.guideStep = nil }  // the guide moves on to the next step
+                self.problem = failure
+                self.problemLogs = failure == nil ? nil : logs
+                self.snap = s
+                self.onChange?(s)
+            }
+        }
+    }
+
+    // ---- switches
+    func state(_ s: Switch, _ snap: Snapshot) -> ServiceState {
+        s == .dashboard ? snap.dashboard : s == .telegram ? snap.telegram : snap.keepAwake
+    }
+    func isOn(_ s: Switch) -> Bool {
+        guard let snap else { return false }
+        return state(s, snap) != .off
+    }
+    func set(_ s: Switch, _ on: Bool) {
+        // Turning this off would leave no way in from outside, so ask first.
+        if !on, let snap, (s == .telegram && !(snap.dashboardOn && snap.net.dashboardLink != nil)) || (s == .dashboard && !snap.telegramOn) {
+            confirmOff = s
+            return
+        }
+        apply(s, on)
+    }
+    func apply(_ s: Switch, _ on: Bool) {
+        confirmOff = nil
+        let service = s.service, title = s.title
+        perform(s.rawValue, logs: service.logs) {
+            if on { return service.start() ? nil : "\(title) didn't start. Its log says why." }
+            service.stop(stayOff: true)
+            return service.loaded ? "\(title) is still running." : nil
+        }
+    }
+    func restart() {
+        guard busy.isEmpty else { return }
+        perform("restart", logs: logsFolder) {
+            for s in [Service.dashboard, .telegram] where s.loaded {
+                s.stop()
+                if !s.start() { return "A service didn't start again. Its log says why." }
+            }
+            return nil
+        }
+    }
+
+    // ---- the one button that repairs the path
+    func fix(_ f: Fix) {
+        switch f {
+        case .moveApp: moveToApplications()
+        case .installTools: perform("fix") { sh("/usr/bin/xcode-select", ["--install"]); return nil }
+        case .getTailscale: install(.tailscale)
+        case .addPhone: showGuide?(.phone)
+        case .openTailscale:
+            NSWorkspace.shared.open(URL(fileURLWithPath: "/Applications/Tailscale.app"))
+        case .startDashboard: apply(.dashboard, true)
+        case .restart: restart()
+        case .showLog: openFolder(Service.dashboard.logs)
+        case .keepAwake: apply(.keepAwake, true)
+        case .setUp:
+            let script = servicesFolder + "/mac-control/install.sh"
+            guard FileManager.default.fileExists(atPath: script) else {
+                problem = "This copy of Mac Control is incomplete. Download it again."
+                return
+            }
+            perform("fix", logs: logsFolder) {
+                let (rc, out) = sh("/bin/zsh", [script], timeout: 600)
+                writeLog(out, "setup.log")
+                usleep(1_500_000)
+                return rc == 0 && Service.dashboard.running ? nil : "Setup didn't finish. setup.log says why."
+            }
+        case .share:
+            perform("fix") {
+                let web = Tailnet.run(["serve", "status", "--json"]).1
+                if web.contains(":443\"") { return "Another app already uses this Mac's Tailscale address. Turn that off first." }
+                let (rc, out) = Tailnet.run(["serve", "--bg", "--yes", String(dashboardURL.port!)], timeout: 20)
+                if rc == 0 { return nil }
+                // A new Tailscale account has to allow this once. Tailscale prints its own page for that: open it.
+                if let r = out.range(of: #"https://login\.tailscale\.com/[A-Za-z0-9/?=&_.%-]+"#, options: .regularExpression), let page = URL(string: String(out[r])) {
+                    DispatchQueue.main.async { NSWorkspace.shared.open(page) }
+                    return "Accept on the Tailscale page that just opened, then share again."
+                }
+                return "Tailscale couldn't share it. Check that you're signed in, then try again."
+            }
+        }
+    }
+    func stopSharing(_ app: SharedApp) {
+        perform("port\(app.port)") {
+            Tailnet.run(["serve", "--https=\(app.port)", "off"]).0 == 0 ? nil : "Port \(app.port) is still shared. Try again."
+        }
+    }
+
+    // ---- small actions
+    func open(_ link: String) { if let u = URL(string: link) { NSWorkspace.shared.open(u) } }
+    func openFolder(_ path: String) { NSWorkspace.shared.open(URL(fileURLWithPath: path)) }
+    private func copy(_ text: String, as name: String, secret: Bool = false) {
+        let p = NSPasteboard.general
+        p.clearContents()
+        p.setString(text, forType: .string)
+        if secret { p.setString("", forType: .init("org.nspasteboard.ConcealedType")) }  // clipboard managers skip it
+        copied = name
+        Task { try? await Task.sleep(nanoseconds: 1_800_000_000); if self.copied == name { self.copied = nil } }
+    }
+    func copyLink() { if let l = snap?.net.dashboardLink { copy(l, as: "link") } }
+    private func setting(_ name: String) -> String? {
+        guard let d = FileManager.default.contents(atPath: "\(home)/.mac-control/config.json"),
+              let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return nil }
+        return j[name] as? String
+    }
+    private var loginToken: String? { setting("token") }
+
+    // ---- quick actions
+    func closeExtras() { extra = nil; code = ""; confirmOff = nil; guideCode = false }
+    func toggle(_ e: Extra) {
+        if extra == e { closeExtras(); return }
+        closeExtras()
+        if e == .code { guard newCode() else { return } }
+        extra = e
+    }
+    /// A sign-in code, good once for 5 minutes. Same rules as new_login_code in bot.py; use_code in app.py checks it.
+    @discardableResult
+    func newCode() -> Bool {
+        problem = nil; problemLogs = nil
+        let letters = Array("ABCDEFGHJKMNPQRSTUVWXYZ23456789")  // no 0/O or 1/I/L, which look alike
+        let new = String((0..<6).map { _ in letters.randomElement()! })
+        let file = "\(home)/.mac-control/login-code.json", tmp = file + ".app"
+        guard let secret = setting("secret") else { problem = "Couldn't make a code. Set up this Mac first."; return false }
+        let mac = HMAC<SHA256>.authenticationCode(for: Data(("login-code:" + new).utf8), using: SymmetricKey(data: Data(secret.utf8)))
+        let entry: [String: Any] = ["code": mac.map { String(format: "%02x", $0) }.joined(), "until": Date().timeIntervalSince1970 + 300, "tries": 5]
+        guard let d = try? JSONSerialization.data(withJSONObject: entry),
+              FileManager.default.createFile(atPath: tmp, contents: d, attributes: [.posixPermissions: 0o600]),
+              rename(tmp, file) == 0 else { problem = "Couldn't make a code. Try again."; return false }
+        code = new
+        Task {  // take it off the screen once it stops working
+            try? await Task.sleep(nanoseconds: 300_000_000_000)
+            if self.code == new { self.closeExtras() }  // also in the guide
+        }
+        return true
+    }
+    func copyCode() { copy(code, as: "code", secret: true) }
+    func copyLink(_ app: SharedApp) { copy(app.url, as: "port\(app.port)") }
+    /// Opens the dashboard already signed in. The token is swapped for a link that works once, so it never reaches the browser.
+    func openDashboard() {
+        var ask = URLRequest(url: dashboardURL.appendingPathComponent("api/login-link"), timeoutInterval: 4)
+        ask.httpMethod = "POST"
+        ask.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        ask.httpBody = try? JSONSerialization.data(withJSONObject: ["token": loginToken ?? ""])
+        Task {
+            var link = dashboardURL.absoluteString  // if anything fails, this shows the sign-in page
+            if let (d, _) = try? await URLSession.shared.data(for: ask),
+               let path = (try? JSONSerialization.jsonObject(with: d) as? [String: Any])?["path"] as? String { link += path }
+            open(link)
+        }
+    }
+    func copyToken() {
+        guard let t = loginToken else {
+            problem = "There's no login token yet. Set up this Mac first."
+            return
+        }
+        copy(t, as: "token", secret: true)
+    }
+    func setAtLogin(_ on: Bool) {
+        do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } }
+        catch { problem = "macOS didn't allow that. Check Login Items in System Settings." }
+        atLogin = SMAppService.mainApp.status == .enabled
+    }
+}

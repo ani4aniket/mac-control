@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#f1f2f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="/static/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/static/icons/icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/static/icons/icon-192.png">
+<title>Mac Control</title>
+<link rel="stylesheet" href="/static/style.css?v=2">
+<style>
+  body { min-height: 100dvh; display: grid; place-items: center; padding: 20px; }
+  .login { width: min(360px, 100%); text-align: center; }
+  .login img { width: 76px; height: 76px; border-radius: 19px; }
+  .login h1 { font-size: 24px; letter-spacing: -.01em; margin: 14px 0 6px; }
+  .login form { margin-top: 22px; display: grid; gap: 10px; }
+  .login input { text-align: center; background: var(--panel); min-height: 48px; }
+  .login .code { font: 600 28px var(--mono); letter-spacing: .28em; text-indent: .28em; text-transform: uppercase; min-height: 62px; }
+  .login details { margin-top: 4px; }
+  .login .btn { min-height: 48px; font-size: 16px; }
+  .err { color: var(--bad); font-size: 14px; min-height: 20px; }
+</style>
+</head>
+<body>
+<main class="login" style="margin:0">
+  <img src="/static/icons/icon-192.png" alt="">
+  <h1>Mac Control</h1>
+  <p class="muted" id="say" style="margin:0">Get a 6-character code from your Telegram bot, then type it here.</p>
+  <form id="f">
+    <input type="text" class="code" id="c" aria-label="6-character code" autocomplete="one-time-code" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="12">
+    <button class="btn primary" type="button" id="send">Send me a code</button>
+    <div class="err" id="e" role="alert"></div>
+  </form>
+  <details class="more"><summary>Use the login token instead</summary>
+    <form id="tf" style="margin-top:10px">
+      <input type="password" id="t" placeholder="Login token" aria-label="Login token" autocomplete="current-password">
+      <button class="btn" type="submit">Sign in</button>
+    </form>
+    <p class="muted">For when Telegram isn't working. At the Mac, choose <b>Copy login token</b> from the Mac Control menu bar icon.</p>
+  </details>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const post = (path, body) => fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'mac-control' }, body: JSON.stringify(body) });
+const clean = () => $('c').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+let busy = false;
+async function signIn(body) {
+  if (busy) return;
+  busy = true; $('e').textContent = '';
+  try {
+    const r = await post('/api/login', body);
+    if (r.ok) { location.href = '/'; return; }
+    $('e').textContent = (await r.json()).error || "That didn't work.";
+    if (body.code) { $('c').value = ''; $('c').focus(); }
+  } catch (err) { $('e').textContent = "Can't reach the Mac. Check that Tailscale is on."; }
+  busy = false;
+}
+$('c').addEventListener('input', () => { const v = clean(); $('c').value = v.slice(0, 6); if (v.length >= 6) signIn({ code: v.slice(0, 6) }); });
+$('f').addEventListener('submit', (ev) => { ev.preventDefault(); if (clean()) signIn({ code: clean() }); });
+$('tf').addEventListener('submit', (ev) => { ev.preventDefault(); signIn({ token: $('t').value }); });
+$('send').addEventListener('click', async () => {
+  const b = $('send'); b.disabled = true; b.textContent = 'Sending…'; $('e').textContent = '';
+  let wait = 0;
+  try {
+    const r = await post('/api/login-code', {});
+    if (r.ok) { $('say').textContent = 'Code sent. Open Telegram, then type it here. It works for 5 minutes.'; b.classList.remove('primary'); wait = 20000; $('c').focus(); }
+    else $('e').textContent = (await r.json()).error || "The code couldn't be sent.";
+  } catch (err) { $('e').textContent = "Can't reach the Mac. Check that Tailscale is on."; }
+  b.textContent = wait ? 'Code sent' : 'Send me a code';
+  setTimeout(() => { b.disabled = false; b.textContent = wait ? 'Send a new code' : 'Send me a code'; }, wait);
+});
+</script>
+</body>
+</html>

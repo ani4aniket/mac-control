@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key><string>com.local.maccontrol</string>
+  <key>CFBundleName</key><string>Mac Control</string>
+  <key>CFBundleDisplayName</key><string>Mac Control</string>
+  <key>CFBundleExecutable</key><string>Mac Control</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>2.8</string>
+  <key>CFBundleVersion</key><string>10</string>
+  <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
+  <key>LSUIElement</key><true/>
+  <key>NSDesktopFolderUsageDescription</key><string>So you can open your Desktop from your phone.</string>
+  <key>NSDocumentsFolderUsageDescription</key><string>So you can open your Documents from your phone.</string>
+  <key>NSDownloadsFolderUsageDescription</key><string>So you can open your Downloads from your phone.</string>
+  <key>NSRemovableVolumesUsageDescription</key><string>So you can open your external drives from your phone.</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSHumanReadableCopyright</key><string>Reach your Mac from your phone, over your own private network.</string>
+</dict>
+</plist>

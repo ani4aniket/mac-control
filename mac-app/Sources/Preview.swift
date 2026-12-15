@@ -1,0 +1,131 @@
+#if PREVIEW
+// Draws every state of the panel to PNG files: ./build.sh --preview <folder>
+import AppKit
+import SwiftUI
+
+@MainActor func renderPreviews(to folder: String) -> Never {
+    if folder == "--read" {  // prints what this Mac looks like right now; changes nothing
+        let s = Snapshot.read()
+        print(s.reach, "| dashboard", s.dashboardOn, "telegram", s.telegramOn, "awake", s.keepAwakeOn, "apps", s.net.apps.map { "\($0.title):\($0.port):\($0.running)" }, "phone", s.net.phone ?? "-", s.net.phoneOnline, "missing", s.missing.map(\.rawValue), "restart", s.restartNeeded)
+        exit(0)
+    }
+    if folder == "--ask" {  // shows the question; whatever is clicked, the test names and pretend home keep it harmless
+        guard ProcessInfo.processInfo.environment["MC_LABEL"] != nil, home.contains("scratchpad") else { exit(1) }
+        _ = NSApplication.shared; NSApp.setActivationPolicy(.accessory)
+        DispatchQueue.global().asyncAfter(deadline: .now() + 5) { exit(0) }
+        Model(preview: Snapshot()).askToUninstall()
+        exit(0)
+    }
+    if folder == "--uninstall" {  // only ever on a pretend home and app
+        guard ProcessInfo.processInfo.environment["MC_LABEL"] != nil, home.contains("scratchpad") else { print("refused"); exit(1) }
+        print(uninstall(app: URL(fileURLWithPath: CommandLine.arguments[2]), everything: CommandLine.arguments.contains("--everything")) ?? "ok")
+        exit(0)
+    }
+    if folder == "--choose" {  // "I chose folders", start to finish, in a pretend home
+        guard home.contains("scratchpad") else { print("refused"); exit(1) }
+        let m = Model(preview: Snapshot())
+        func show(_ what: String) { print(what, "| saved", Folders.saved, "| missing", Permission.missing().map(\.rawValue), "|", m.problem ?? "no problem") }
+        show("before"); m.useChosenFolders()
+        while m.busy.contains("folders") { RunLoop.main.run(until: Date().addingTimeInterval(0.1)) }
+        show("after"); exit(0)
+    }
+    if folder == "--chosen" { let t = Date(); print(Control.chosen(), "in", Date().timeIntervalSince(t), "s"); exit(0) }
+    if folder == "--trust" {  // would this installer be opened?
+        print(Package.isTrusted(URL(fileURLWithPath: CommandLine.arguments[2])))
+        exit(0)
+    }
+    if folder == "--bot" {  // the whole Telegram setup, against a pretend Telegram
+        let m = Model(preview: Snapshot())
+        func wait(_ s: Double) { RunLoop.main.run(until: Date().addingTimeInterval(s)) }
+        m.botSetup.token = "hello"; m.checkBot(); print("nonsense:", m.problem ?? "accepted")
+        m.botSetup.token = "99999:" + String(repeating: "b", count: 35); m.checkBot(); wait(1); print("unknown token:", m.problem ?? "accepted")
+        m.botSetup.token = " 12345:" + String(repeating: "a", count: 35) + "\n"; m.checkBot(); wait(1); print("bot:", m.botSetup.bot, "| person:", m.botSetup.person?.name ?? "waiting")
+        wait(3); print("then:", m.botSetup.person?.name ?? "waiting"); m.notMe(); wait(5); print("not me, then:", m.botSetup.person?.name ?? "waiting")
+        m.finishBot(); wait(6); print("finished:", m.problem ?? "ok", "| token forgotten:", m.botSetup.token.isEmpty)
+        exit(0)
+    }
+    if folder == "--code" {  // makes a real sign-in code and prints it, to check it against the dashboard
+        let m = Model(preview: Snapshot())
+        print(m.newCode() ? m.code : m.problem ?? "failed")
+        exit(0)
+    }
+    _ = NSApplication.shared
+    NSApp.setActivationPolicy(.prohibited)
+    let host = "my-mac.example.ts.net"
+    let good = Snapshot(net: Tailnet(state: .on, host: host, phone: "iPhone", dashboardLink: "https://" + host))
+    func with(_ f: (inout Snapshot) -> Void) -> Snapshot { var s = good; f(&s); return s }
+    func model(_ s: Snapshot, _ f: (Model) -> Void = { _ in }) -> Model { let m = Model(preview: s); f(m); return m }
+    let states: [(String, Model)] = [
+        ("01-ready", model(good)),
+        ("02-scan", model(good) { $0.extra = .link }),
+        ("03-apps", model(with { $0.net.apps = [.init(port: 3000, url: "https://\(host):3000", running: true, name: "web-frontend"), .init(port: 8000, url: "", running: true), .init(port: 5173, url: "", running: false)] })),
+        ("04-may-sleep", model(with { $0.keepAwake = .off })),
+        ("05-tailscale-off", model(with { $0.net = Tailnet(state: .off) })),
+        ("06-dashboard-off", model(with { $0.dashboard = .off })),
+        ("07-not-shared", model(with { $0.net.dashboardLink = nil })),
+        ("08-no-phone", model(with { $0.net.phone = nil; $0.telegramInstalled = false; $0.telegram = .off })),
+        ("09-permissions", model(with { $0.missing = Permission.allCases })),
+        ("10-set-up", model(with { $0.dashboardInstalled = false; $0.dashboard = .off; $0.telegramInstalled = false; $0.telegram = .off; $0.net = Tailnet() })),
+        ("11-move", model(with { $0.inApplications = false; $0.dashboardInstalled = false; $0.dashboard = .off })),
+        ("12-last-way-in", model(with { $0.net = Tailnet(state: .off) }) { $0.confirmOff = .telegram }),
+        ("13-failed", model(with { $0.telegram = .off }) { $0.problem = "Telegram didn't start. Its log says why."; $0.problemLogs = "/" }),
+        ("15-code", model(good) { $0.extra = .code; $0.code = "K7M4QX" }),
+        ("16-phone-offline", model(with { $0.net.phoneOnline = false })),
+        ("17-restart-needed", model(with { $0.restartNeeded = true })),
+        ("18-starting-again", model(with { $0.dashboard = .waiting; $0.telegram = .waiting })),
+        ("19-not-responding", model(with { $0.dashboardAnswering = false })),
+        ("14-working", model(with { $0.dashboard = .off }) { $0.busy = ["dashboard"] }),
+    ]
+    for dark in [true] {  // the panel looks the same in light mode
+        for (name, m) in states {
+            let v = NSHostingView(rootView: Panel(model: m).environment(\.controlActiveState, .key).background(Color(nsColor: .windowBackgroundColor)))
+            v.frame.size = v.fittingSize
+            let w = NSWindow(contentRect: NSRect(origin: NSPoint(x: -5000, y: -5000), size: v.fittingSize), styleMask: .borderless, backing: .buffered, defer: false)
+            w.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+            w.contentView = v
+            w.orderFrontRegardless()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.25))
+            v.layoutSubtreeIfNeeded()
+            let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds)!
+            v.cacheDisplay(in: v.bounds, to: rep)
+            try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "\(folder)/\(name)-\(dark ? "dark" : "light").png"))
+            w.orderOut(nil)
+        }
+    }
+    func fresh(_ f: (inout Snapshot) -> Void) -> Snapshot {
+        with { $0.dashboardInstalled = false; $0.dashboard = .off; $0.telegramInstalled = false; $0.telegram = .off; $0.keepAwake = .off; $0.net = Tailnet()
+               $0.missing = Permission.allCases; $0.hasBrew = false; $0.hasTmux = false; $0.hasCliclick = false; $0.hasClaude = false; f(&$0) }
+    }
+    func on(_ s: inout Snapshot) { s.dashboardInstalled = true; s.dashboard = .on }
+    let guides: [(String, Model)] = [
+        ("g1-set-up", model(fresh { _ in })),
+        ("g2-tailscale", model(fresh { on(&$0); $0.hasBrew = true; $0.hasTmux = true; $0.hasCliclick = true })),
+        ("g3-share", model(fresh { on(&$0); $0.hasBrew = true; $0.hasTmux = true; $0.hasCliclick = true; $0.net = Tailnet(state: .on, host: host) }) { $0.problem = "Accept on the Tailscale page that just opened, then share again." }),
+        ("g4-phone", model(fresh { on(&$0); $0.hasBrew = true; $0.hasTmux = true; $0.hasCliclick = true; $0.net = Tailnet(state: .on, host: host, dashboardLink: "https://" + host) })),
+        ("g5-permissions", model(with { $0.missing = [.accessibility, .disk]; $0.keepAwake = .off })),
+        ("g5b-folders", model(with { $0.missing = [.screen]; $0.apps = ["Finder", "Notes", "Safari"]; $0.folders = ["Desktop", "Documents", "Downloads"] })),
+        ("g6-connect", model(good) { $0.phoneConnected = false; $0.code = "K7M4QX"; $0.guideCode = true }),
+        ("g7-homebrew", model(fresh { on(&$0); $0.hasBrew = false })),
+        ("g8-done", model(good) { $0.phoneConnected = true; $0.guideStep = "none" }),
+        ("h1-bot-token", model(with { $0.telegramInstalled = false; $0.telegram = .off }) { $0.guideStep = "telegram" }),
+        ("h2-bot-wait", model(with { $0.telegramInstalled = false; $0.telegram = .off }) { $0.guideStep = "telegram"; $0.botSetup = BotSetup(token: "x", bot: "my_mac_bot") }),
+        ("h3-bot-person", model(with { $0.telegramInstalled = false; $0.telegram = .off }) { $0.guideStep = "telegram"; $0.botSetup = BotSetup(token: "x", bot: "my_mac_bot", person: .init(id: 1, name: "Sam Lee (@samlee)")) }),
+        ("h4-claude", model(with { $0.claudeSignedIn = false }) { $0.guideStep = "claude" }),
+    ]
+    for (name, m) in guides {
+        let v = NSHostingView(rootView: Guide(model: m).frame(height: 830))
+        v.frame.size = NSSize(width: Guide.width, height: 830)
+        let w = NSWindow(contentRect: NSRect(origin: NSPoint(x: -5000, y: -5000), size: v.frame.size), styleMask: .borderless, backing: .buffered, defer: false)
+        w.appearance = NSAppearance(named: .darkAqua); w.contentView = v; w.orderFrontRegardless()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.35))
+        let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds)!
+        v.cacheDisplay(in: v.bounds, to: rep)
+        try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "\(folder)/\(name).png"))
+        w.orderOut(nil)
+    }
+    for a in [false, true] {
+        try! statusIcon(attention: a).tiffRepresentation!.write(to: URL(fileURLWithPath: "\(folder)/icon-\(a).tiff"))
+    }
+    exit(0)
+}
+#endif

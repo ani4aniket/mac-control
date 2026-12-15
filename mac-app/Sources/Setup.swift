@@ -1,0 +1,240 @@
+// The setup work the app does for people, so nobody needs Terminal: official installers, tools, Telegram and Claude Code.
+import AppKit
+import SwiftUI
+
+/// Where a command line tool is installed, if it is.
+func tool(_ name: String) -> String? {
+    ["/opt/homebrew/bin/", "/usr/local/bin/", home + "/.local/bin/"].map { $0 + name }.first { FileManager.default.isExecutableFile(atPath: $0) }
+}
+
+#if PREVIEW
+let servicesFolder = ProcessInfo.processInfo.environment["MC_SERVICES"] ?? ""
+let telegramAPI = ProcessInfo.processInfo.environment["MC_TELEGRAM"] ?? "https://api.telegram.org"
+#else
+let servicesFolder = (Bundle.main.resourceURL?.path ?? "") + "/services"
+let telegramAPI = "https://api.telegram.org"
+#endif
+
+enum Package: String {
+    case tailscale = "https://pkgs.tailscale.com/stable/Tailscale-latest-macos.pkg"
+    case homebrew = "https://github.com/Homebrew/brew/releases/latest/download/Homebrew.pkg"
+    var name: String { self == .tailscale ? "Tailscale" : "Homebrew" }
+
+    /// Downloads the maker's own installer. Returns the file, or what went wrong.
+    func download() -> (URL?, String) {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appendingPathComponent(name + ".pkg")
+        let rc = sh("/usr/bin/curl", ["-fsSL", "--proto", "=https", "--proto-redir", "=https", "-o", file.path, rawValue], timeout: 1800).0
+        guard rc == 0 else { return (nil, "\(name) couldn't be downloaded. Check the internet connection and try again.") }
+        guard Package.isTrusted(file) else {
+            try? FileManager.default.removeItem(at: folder)
+            return (nil, "The \(name) download didn't pass Apple's check, so it wasn't opened. Try again later.")
+        }
+        return (file, "")
+    }
+    /// Signed by a known developer and checked by Apple, the same test macOS uses for downloads.
+    static func isTrusted(_ file: URL) -> Bool {
+        sh("/usr/sbin/pkgutil", ["--check-signature", file.path]).0 == 0 && sh("/usr/sbin/spctl", ["-a", "-t", "install", file.path], timeout: 60).0 == 0
+    }
+}
+
+/// Whether Claude Code is signed in. Asking takes a moment, so it is only asked while the guide is open, and a yes is kept.
+enum ClaudeSignIn {
+    static var guideOpen = false
+    private static let lock = NSLock()
+    private static var yes = false, asked = Date.distantPast
+    static func read() -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        guard !yes, guideOpen, Date().timeIntervalSince(asked) > 8, let claude = tool("claude") else { return yes }
+        asked = Date()
+        let out = sh(claude, ["auth", "status"], timeout: 10).1
+        if let a = out.firstIndex(of: "{"), let j = try? JSONSerialization.jsonObject(with: Data(out[a...].utf8)) as? [String: Any] { yes = j["loggedIn"] as? Bool == true }
+        return yes
+    }
+}
+
+/// What the Telegram form knows so far.
+struct BotSetup: Equatable {
+    var token = ""
+    var bot = ""                // its user name, once the token works
+    var person: Person?         // who wrote to it
+    var ignored: Set<Int> = []
+    struct Person: Equatable { var id: Int; var name: String }
+}
+
+extension Model {
+    func install(_ p: Package) {
+        perform("install", keep: true) {
+            let (file, failure) = p.download()
+            guard let file else { return failure }
+            DispatchQueue.main.async { NSWorkspace.shared.open(file) }  // Apple's Installer takes over
+            return nil
+        }
+    }
+
+    func installTools() {
+        perform("install", logs: logsFolder, keep: true) {
+            guard let brew = tool("brew") else { return "Install Homebrew first." }
+            let out = sh(brew, ["install", "tmux", "cliclick"], env: ["NONINTERACTIVE": "1", "HOMEBREW_NO_ENV_HINTS": "1"], timeout: 1800).1
+            if tool("tmux") != nil && tool("cliclick") != nil { return nil }
+            writeLog(out, "tools.log")
+            return "The tools couldn't be installed. tools.log says why."
+        }
+    }
+
+    func installClaude() {
+        perform("install", logs: logsFolder, keep: true) {
+            let out = sh("/bin/bash", ["-c", "set -o pipefail; curl -fsSL https://claude.ai/install.sh | bash"], timeout: 1200).1
+            if tool("claude") != nil { return nil }
+            writeLog(out, "claude.log")
+            return "Claude Code couldn't be installed. claude.log says why."
+        }
+    }
+
+    /// Signing in needs a terminal window, so open one that already runs it.
+    func signInToClaude() {
+        guard let claude = tool("claude") else { return }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("Sign in to Claude.command")
+        let script = "#!/bin/zsh\nclear\necho 'Your browser opens so you can sign in to Claude.'\necho\n'\(claude)' auth login\necho\necho 'You can close this window.'\n"
+        guard FileManager.default.createFile(atPath: file.path, contents: Data(script.utf8), attributes: [.posixPermissions: 0o700]) else { return }
+        NSWorkspace.shared.open(file)
+    }
+
+    /// Copies the app to Applications and opens that copy.
+    func moveToApplications() {
+        let dest = URL(fileURLWithPath: "/Applications/Mac Control.app")
+        perform("fix") {
+            let fm = FileManager.default
+            do {
+                if fm.fileExists(atPath: dest.path) { try fm.trashItem(at: dest, resultingItemURL: nil) }
+                try fm.copyItem(at: Bundle.main.bundleURL, to: dest)
+            } catch { return "macOS didn't allow that. Drag Mac Control to Applications in Finder instead." }
+            DispatchQueue.main.async {
+                let opener = Process()
+                opener.executableURL = URL(fileURLWithPath: "/bin/sh")
+                opener.arguments = ["-c", "sleep 1; open '\(dest.path)'"]
+                try? opener.run()
+                NSApp.terminate(nil)
+            }
+            return nil
+        }
+    }
+
+    // ---- Telegram
+    func checkBot() {
+        let token = botSetup.token.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard token.range(of: #"^\d{5,}:[A-Za-z0-9_-]{30,}$"#, options: .regularExpression) != nil else {
+            problem = "That doesn't look like a bot token. Copy the whole line BotFather sent, with the numbers and the colon."
+            return
+        }
+        problem = nil
+        Task {
+            busy.insert("bot"); defer { busy.remove("bot") }
+            let (me, failure) = await askTelegram(token, "getMe")
+            guard let name = (me as? [String: Any])?["username"] as? String else { problem = failure; return }
+            botSetup = BotSetup(token: token, bot: name)
+            waitForPerson()
+        }
+    }
+
+    /// Finds the person's Telegram ID from the first message they send to their new bot.
+    func waitForPerson() {
+        botWait?.cancel()
+        botWait = Task {
+            for _ in 0..<300 where !Task.isCancelled && botSetup.person == nil {
+                let (found, _) = await askTelegram(botSetup.token, "getUpdates")
+                let people = (found as? [[String: Any]] ?? []).compactMap { u -> BotSetup.Person? in
+                    guard let m = u["message"] as? [String: Any], (m["chat"] as? [String: Any])?["type"] as? String == "private",
+                          let f = m["from"] as? [String: Any], let id = f["id"] as? Int, f["is_bot"] as? Bool != true, !botSetup.ignored.contains(id) else { return nil }
+                    let name = [f["first_name"], f["last_name"]].compactMap { $0 as? String }.joined(separator: " ")
+                    return .init(id: id, name: name + ((f["username"] as? String).map { " (@\($0))" } ?? ""))
+                }
+                if !Task.isCancelled, let p = people.last { botSetup.person = p; return }
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+            }
+        }
+    }
+    func notMe() {
+        if let p = botSetup.person { botSetup.ignored.insert(p.id) }
+        botSetup.person = nil
+        waitForPerson()
+    }
+    func forgetBot() { botWait?.cancel(); botSetup = BotSetup() }
+
+    func finishBot() {
+        guard let p = botSetup.person else { return }
+        let token = botSetup.token
+        perform("telegram", logs: logsFolder, keep: true) {
+            let folder = home + "/.tg-agent", file = folder + "/.env"
+            let base = (try? String(contentsOfFile: file, encoding: .utf8)) ?? (try? String(contentsOfFile: servicesFolder + "/telegram-agent/.env.example", encoding: .utf8)) ?? ""
+            var lines = base.components(separatedBy: "\n")
+            for (key, value) in [("TELEGRAM_BOT_TOKEN", token), ("TELEGRAM_OWNER_ID", String(p.id))] {
+                if let i = lines.firstIndex(where: { $0.hasPrefix(key + "=") }) { lines[i] = key + "=" + value } else { lines.append(key + "=" + value) }
+            }
+            try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            let tmp = file + ".new"
+            guard FileManager.default.createFile(atPath: tmp, contents: Data(lines.joined(separator: "\n").utf8), attributes: [.posixPermissions: 0o600]),
+                  rename(tmp, file) == 0 else { return "The bot's settings couldn't be saved." }
+            let (rc, out) = sh("/bin/zsh", [servicesFolder + "/telegram-agent/install.sh"], timeout: 1800)
+            #if !PREVIEW
+            usleep(3_000_000)
+            guard rc == 0, Service.telegram.running else { writeLog(out, "telegram-setup.log"); return "The bot didn't start. telegram-setup.log says why." }
+            #else
+            guard rc == 0 else { return "stub failed: \(out)" }
+            #endif
+            DispatchQueue.main.async {
+                self.forgetBot()
+                Task { _ = await self.askTelegram(token, "sendMessage", ["chat_id": String(p.id), "text": "Mac Control is connected to this chat. Send /help to see what you can do."]) }
+            }
+            return nil
+        }
+    }
+
+    /// The answer, or what to tell the person. Never shows the address, because the token is part of it.
+    func askTelegram(_ token: String, _ method: String, _ values: [String: String] = [:]) async -> (Any?, String) {
+        guard var c = URLComponents(string: "\(telegramAPI)/bot\(token)/\(method)") else { return (nil, "That token doesn't work.") }
+        if !values.isEmpty { c.queryItems = values.map { URLQueryItem(name: $0, value: $1) } }
+        guard let url = c.url, let (d, _) = try? await URLSession.shared.data(for: URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)),
+              let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return (nil, "Couldn't reach Telegram. Check the internet connection and try again.") }
+        return j["ok"] as? Bool == true ? (j["result"], "") : (nil, "Telegram doesn't know that token. Copy it again from BotFather.")
+    }
+}
+
+/// Saves what a command printed, without any line that mentions a token.
+func writeLog(_ text: String, _ name: String) {
+    try? FileManager.default.createDirectory(atPath: logsFolder, withIntermediateDirectories: true)
+    try? text.split(separator: "\n").filter { !$0.lowercased().contains("token") }.joined(separator: "\n").write(toFile: logsFolder + "/" + name, atomically: true, encoding: .utf8)
+}
+
+struct TelegramForm: View {
+    @ObservedObject var model: Model
+    var body: some View {
+        let b = model.botSetup
+        VStack(alignment: .leading, spacing: 8) {
+            if b.bot.isEmpty {
+                Button("Open BotFather") { model.open("https://t.me/BotFather") }.buttonStyle(Pill())
+                SecureField("Paste the token here", text: $model.botSetup.token).textFieldStyle(.roundedBorder).onSubmit { model.checkBot() }
+                GuideButton(title: "Next", working: model.busy.contains("bot")) { model.checkBot() }
+            } else if let p = b.person {
+                Text("Is this you?").foregroundStyle(.secondary)
+                Text(p.name).font(.system(size: 14, weight: .semibold))
+                Text("This account will be able to control this Mac.").font(.system(size: 11)).foregroundStyle(.secondary)
+                HStack {
+                    GuideButton(title: "Yes, connect it", working: model.busy.contains("telegram")) { model.finishBot() }
+                    if !model.busy.contains("telegram") { Button("Not me") { model.notMe() }.buttonStyle(Pill()) }
+                }
+            } else {
+                HStack(spacing: 14) {
+                    QRCode(link: "https://t.me/\(b.bot)", size: 80, label: "Code for your bot")
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Found **@\(b.bot)**. Scan the code or open your bot, then press **Start**.").fixedSize(horizontal: false, vertical: true)
+                        Button("Open my bot") { model.open("https://t.me/\(b.bot)") }.buttonStyle(Pill())
+                    }
+                }
+                HStack(spacing: 6) { ProgressView().controlSize(.mini); Text("Waiting for your message…").foregroundStyle(.secondary) }
+                Button("Use another token") { model.forgetBot() }.buttonStyle(Pill())
+            }
+        }
+    }
+}

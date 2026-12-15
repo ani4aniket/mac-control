@@ -1,0 +1,36 @@
+MAC CONTROL
+Use your Mac from your phone: screen, terminal, web apps, and a Telegram bot.
+
+
+START HERE
+
+1. Drag Mac Control to Applications, then open it from Applications.
+
+2. macOS will say it can't check the app, because it isn't registered with Apple.
+   Click Done. Don't move it to the Trash.
+   Open System Settings > Privacy & Security, scroll down to Security, and click
+   Open Anyway next to Mac Control. Enter your password. You only do this once.
+   The button goes away after about an hour. If it's gone, open the app again.
+   Only do this if you trust the person who gave you this file.
+
+3. The Setup guide opens by itself and takes you through the rest, one step at a time.
+   You don't need to know anything about programming. Allow about 30 minutes,
+   mostly waiting for downloads. You'll need this Mac's password and your phone.
+
+   Closed it? Click the small Mac mini icon in the menu bar, then the gear, then Setup guide.
+
+
+GOOD TO KNOW
+
+- Needs a Mac with macOS 14 or later. It doesn't work on Windows.
+- Whoever can sign in to your dashboard or your Telegram account can control this Mac.
+  Never share your sign-in codes, login token or bot token.
+- Only devices on your own Tailscale account can open the dashboard.
+- A newer version of the app needs its permissions allowed again.
+
+
+REMOVE IT
+
+Click the Mac mini icon in the menu bar, then the gear, then Uninstall.
+Your setup is kept in case you come back, unless you tick the box to delete it too.
+Tailscale, Homebrew and Claude Code stay, because other things may use them.
