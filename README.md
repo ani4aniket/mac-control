@@ -34,6 +34,8 @@ You need a Mac with macOS 14 or later, its administrator password, a phone, and 
 | The private connection to your phone | [Tailscale](https://tailscale.com) |
 | Asking in plain words (optional) | [Claude Code](https://claude.com/claude-code), which needs a paid Claude plan |
 
+**Keep Claude signed in for a year (optional):** a normal sign-in ends after a while. Run `claude setup-token` on the Mac, then paste the token into the dashboard under **Services > Telegram agent > Settings**, save and restart the bot. [Full steps](https://ani4aniket.github.io/mac-control/setup.html#claude-token).
+
 On macOS 27.3 and later you can choose which apps and folders Mac Control may use, instead of giving it everything. That's the safer choice.
 
 **Before you travel:** restart the Mac once and check that your phone can still reach it. After any restart, someone has to log in to the Mac before it works again.
