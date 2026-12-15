@@ -32,6 +32,8 @@ p { margin:0 0 16px; }
 .lead { font-size:20px; color:var(--soft); max-width:33em; }
 .soft { color:var(--soft); }
 .btn { display:inline-block; background:var(--go); color:#fff; font-weight:650; text-decoration:none; padding:14px 26px; border-radius:12px; }
+.more { display:inline-block; padding:14px 0 14px 22px; font-weight:600; }
+@media (max-width:520px) { .more { display:block; padding-left:0; } header a { font-size:15px; padding-left:8px !important; } header b, header strong, header span { white-space:nowrap; } }
 .btn:hover { filter:brightness(1.1); }
 .small { font-size:15px; color:var(--soft); margin-top:14px; }
 .shot { width:310px; margin:0 auto; border-radius:13px; box-shadow:0 30px 70px rgba(0,0,0,.5); }
@@ -66,7 +68,7 @@ footer p { margin:14px 0 0; }
 <body>
 <header><div class="wrap">
   <img src="images/icon.png" alt="" width="34" height="34"><b>Mac Control</b>
-  <a href="#security">Security</a><a href="https://github.com/ani4aniket/mac-control">GitHub</a>
+  <a href="setup.html">Setup</a><a href="#security">Security</a><a href="https://github.com/ani4aniket/mac-control">GitHub</a>
 </div></header>
 
 <main>
@@ -75,6 +77,7 @@ footer p { margin:14px 0 0; }
     <h1>Your Mac, from your phone.</h1>
     <p class="lead">See the screen, use the terminal and open the web apps you're building, wherever you are. It runs over your own private network.</p>
     <a class="btn" href="https://github.com/ani4aniket/mac-control/releases/latest">Download for Mac</a>
+    <a class="more" href="setup.html">See every setup step</a>
     <p class="small">Free and open source. Needs macOS 14 or later.</p>
   </div>
   <img class="shot" src="images/panel.png" width="620" height="732" alt="Mac Control's menu bar panel. It says Ready for your iPhone and has switches for the dashboard, Telegram bot and Keep awake.">
@@ -112,9 +115,10 @@ footer p { margin:14px 0 0; }
     <h2>Set up without typing commands</h2>
     <ol>
       <li><h3>Drag it to Applications</h3>Download the disk image and open the app. The first time, macOS asks you to choose Open Anyway in Privacy &amp; Security.</li>
-      <li><h3>Follow the Setup guide</h3>It installs what's needed, one step at a time, and ticks off each one. Allow about 30 minutes.</li>
+      <li><h3>Follow the Setup guide</h3>It installs what's needed, one step at a time, and ticks off each one. Allow about 45 minutes.</li>
       <li><h3>Scan the code with your phone</h3>Type the sign-in code and you're in. Add it to your Home Screen to keep it like an app.</li>
     </ol>
+    <a href="setup.html"><b>Read every step, with pictures and fixes</b></a>
   </div>
   <img class="guide" loading="lazy" src="images/setup-guide.png" width="840" height="1390" alt="The Setup guide with three of ten steps done and an Install Homebrew button.">
 </div></section>

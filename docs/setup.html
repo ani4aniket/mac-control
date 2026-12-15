@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Set up Mac Control, step by step</title>
+<meta name="description" content="Every step to set up Mac Control on your Mac and phone, with pictures and fixes. No commands to type.">
+<meta name="theme-color" content="#1a1330">
+<link rel="icon" href="images/icon.png">
+<style>
+:root { --bg:#171127; --card:#211938; --line:#3a2f58; --ink:#f4f1fb; --soft:#bdb3d4; --go:linear-gradient(100deg,#6c4df2,#b53ac4); }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:24px; }
+body { margin:0; background:var(--bg); color:var(--ink); font:17px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; -webkit-text-size-adjust:100%; }
+a { color:#c3b2ff; }
+:focus-visible { outline:3px solid #c3b2ff; outline-offset:3px; border-radius:6px; }
+img { display:block; max-width:100%; height:auto; }
+code { font:.92em "SF Mono",ui-monospace,Menlo,monospace; background:#33284f; padding:2px 6px; border-radius:6px; }
+.wrap { max-width:1180px; margin:0 auto; padding:0 24px; }
+header .wrap { display:flex; align-items:center; gap:12px; padding-top:20px; padding-bottom:20px; }
+header img { width:34px; border-radius:8px; }
+header .home { flex:1; display:flex; align-items:center; gap:12px; color:var(--ink); font-weight:700; padding:0; }
+header a { color:var(--soft); text-decoration:none; padding:8px 0 8px 14px; }
+header a:hover { color:var(--ink); }
+.top { background:radial-gradient(900px 420px at 80% 0,#43308a 0,transparent 70%); padding:48px 0 52px; border-bottom:1px solid var(--line); }
+h1 { font-size:clamp(34px,5vw,54px); line-height:1.06; letter-spacing:-.03em; margin:0 0 16px; text-wrap:balance; }
+h2 { font-size:clamp(24px,3vw,30px); line-height:1.2; letter-spacing:-.02em; margin:0; display:flex; align-items:center; gap:14px; }
+h3 { font-size:17px; margin:0 0 6px; }
+p { margin:0 0 14px; }
+.lead { font-size:20px; color:var(--soft); max-width:36em; margin:0; }
+.layout { display:grid; grid-template-columns:270px minmax(0,1fr); gap:56px; align-items:start; }
+nav { position:sticky; top:0; max-height:100vh; overflow:auto; padding:40px 0; font-size:15px; }
+nav ul { list-style:none; margin:0; padding:0; }
+nav li a { display:flex; gap:10px; padding:6px 0; color:var(--soft); text-decoration:none; line-height:1.35; }
+nav li a:hover { color:var(--ink); }
+nav span { flex:none; width:22px; text-align:center; color:#a58cff; font-weight:650; }
+nav summary { font-weight:650; cursor:pointer; }
+main { padding:40px 0 80px; min-width:0; }
+.need { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:24px 26px; }
+.need h2,.after h2 { font-size:22px; margin-bottom:10px; }
+.need ul,.after ul { margin:0; padding-left:20px; } .need li,.after li { margin-bottom:8px; }
+article { padding:48px 0; border-bottom:1px solid var(--line); }
+.n { flex:none; width:38px; height:38px; border-radius:50%; background:var(--go); color:#fff; font-size:18px; letter-spacing:0; display:grid; place-items:center; }
+.time { color:var(--soft); font-size:15px; margin:6px 0 18px 52px; }
+.row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,390px); gap:36px; align-items:start; }
+.row.one { grid-template-columns:minmax(0,44em); }
+ol { margin:0 0 18px; padding-left:24px; } ol li { margin-bottom:10px; padding-left:4px; } ol li::marker { color:#a58cff; font-weight:650; }
+.ok { margin-bottom:18px; } .ok b { color:#7fdcb0; }
+.pics { display:grid; gap:16px; } .pics img { border-radius:12px; box-shadow:0 16px 40px rgba(0,0,0,.4); }
+.stuck { border-top:1px solid var(--line); padding-top:14px; }
+details { margin:0; } .stuck summary { cursor:pointer; padding:7px 0; color:#d9ceff; } .stuck details p { color:var(--soft); margin:0 0 10px 18px; }
+.part { margin:52px 0 0; font-size:16px; font-weight:650; color:var(--soft); }
+.after { padding-top:48px; }
+footer { border-top:1px solid var(--line); padding:32px 0 48px; color:var(--soft); font-size:15px; } footer a { margin-right:20px; }
+@media (max-width:1080px) { .row { grid-template-columns:minmax(0,1fr); } .pics { max-width:420px; } }
+@media (max-width:820px) {
+  .layout { display:block; }
+  nav { position:static; max-height:none; padding:24px 0 0; } nav details { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 18px; } nav ul { margin-top:8px; } nav li a { padding:9px 0; }
+  main { padding-top:24px; } article { padding:40px 0; } .time { margin-left:0; }
+}
+@media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+</style>
+</head>
+<body>
+<header><div class="wrap"><a class="home" href="./"><img src="images/icon.png" alt="" width="34" height="34">Mac Control</a><a href="https://github.com/ani4aniket/mac-control">GitHub</a></div></header>
+<div class="top"><div class="wrap"><h1>Set up Mac Control, step by step</h1>
+<p class="lead">About 45 minutes, much of it waiting for downloads. The app does the work, and you don't type any commands. You can stop and carry on later.</p></div></div>
+<div class="wrap layout">
+<nav aria-label="Steps"><details open><summary>All steps</summary><ul><li><a href="#download"><span>A</span>Download and open the app</a></li><li><a href="#open-anyway"><span>B</span>Let macOS open it</a></li><li><a href="#move"><span>1</span>Move the app to Applications</a></li><li><a href="#tools"><span>2</span>Install Apple's command line tools</a></li><li><a href="#dashboard"><span>3</span>Set up the dashboard</a></li><li><a href="#extras"><span>4</span>Add the screen and terminal tools</a></li><li><a href="#tailscale"><span>5</span>Connect this Mac to Tailscale</a></li><li><a href="#share"><span>6</span>Share the dashboard with your phone</a></li><li><a href="#phone"><span>7</span>Connect your phone to Tailscale</a></li><li><a href="#permissions"><span>8</span>Allow the permissions</a></li><li><a href="#awake"><span>9</span>Keep this Mac awake</a></li><li><a href="#connect"><span>10</span>Open it on your phone</a></li><li><a href="#telegram"><span>+</span>Connect a Telegram bot</a></li><li><a href="#claude"><span>+</span>Ask in plain words with Claude</a></li><li><a href="#after"><span></span>Before you travel</a></li><li><a href="#remove"><span></span>Update or remove it</a></li></ul></details></nav>
+<main>
+<section class="need"><h2>What you need</h2><ul>
+<li>A Mac with macOS 14 or later, and the password of an administrator account on it. It doesn't work on Windows.</li>
+<li>An iPhone or Android phone.</li>
+<li>An internet connection on both.</li>
+<li>Optional: the Telegram app, and a paid Claude plan to ask in plain words.</li></ul>
+<p style="margin:14px 0 0">This is an early version that has been used on only one Mac so far, so a screen may look a little different on yours. Whoever can sign in to your dashboard or Telegram account can control the Mac. Please read <a href="./#security">who can reach your Mac</a> first.</p></section>
+<p class="part">Get the app</p>
+<article id="download"><h2><span class="n" aria-hidden="true">A</span>Download and open the app</h2>
+<p class="time">About 3 minutes</p>
+<div class="row one"><div>
+<p>Mac Control comes as a disk image, like most Mac apps.</p>
+<ol><li>Open the <a href="https://github.com/ani4aniket/mac-control/releases/latest">latest release</a> on the Mac you want to control, and download <b>Mac-Control-2.8.dmg</b> under <b>Assets</b>.</li><li>Open the file from your Downloads folder.</li><li>Drag <b>Mac Control</b> onto the <b>Applications</b> folder next to it.</li><li>Open <b>Applications</b> and double-click <b>Mac Control</b>. macOS will stop it the first time. That's expected, and the next step fixes it.</li></ol>
+<p class="ok"><b>Done when:</b> You see a message that macOS couldn't check Mac Control.</p>
+</div></div></article>
+<article id="open-anyway"><h2><span class="n" aria-hidden="true">B</span>Let macOS open it</h2>
+<p class="time">About 2 minutes</p>
+<div class="row one"><div>
+<p>The app isn't registered with Apple yet, so macOS asks you to confirm once. Only do this if you downloaded it from the link above.</p>
+<ol><li>In the message, choose <b>Done</b>. Don't move the app to the Trash.</li><li>Open <b>System Settings</b> and choose <b>Privacy &amp; Security</b>.</li><li>Scroll down to <b>Security</b>. Next to the line about Mac Control, choose <b>Open Anyway</b>.</li><li>Confirm, and enter your Mac's password if asked.</li></ol>
+<p class="ok"><b>Done when:</b> The Setup guide opens in its own window.</p>
+<div class="stuck"><h3>If it gets stuck</h3><details><summary>There's no Open Anyway button</summary><p>It only shows for about an hour after you try to open the app. Open Mac Control again, then go back to Privacy &amp; Security.</p></details><details><summary>I closed the Setup guide</summary><p>Click the small Mac icon in the menu bar at the top of the screen, then the gear, then <b>Setup guide</b>.</p></details></div>
+</div></div></article>
+<p class="part">In the Setup guide</p>
+<article id="move"><h2><span class="n" aria-hidden="true">1</span>Move the app to Applications</h2>
+<p class="time">A few seconds</p>
+<div class="row"><div>
+<p>Mac Control has to run from the Applications folder. If you dragged it there, this step is already ticked.</p>
+<ol><li>Choose <b>Move it</b>. The app copies itself to Applications and opens again from there.</li></ol>
+<p class="ok"><b>Done when:</b> Step 1 has a tick.</p>
+<div class="stuck"><h3>If it gets stuck</h3><details><summary>macOS didn't allow it</summary><p>Drag Mac Control to Applications in Finder instead, then open that copy.</p></details></div>
+</div><div class="pics"><img loading="lazy" src="images/steps/move.png" width="840" height="344" alt="Step 1 in the Setup guide, with the Move it button"></div></div></article>
+<article id="tools"><h2><span class="n" aria-hidden="true">2</span>Install Apple's command line tools</h2>
+<p class="time">5 to 15 minutes</p>
+<div class="row"><div>
+<p>These free tools from Apple include Python, which runs the dashboard and the bot.</p>
+<ol><li>Choose <b>Install tools</b>.</li><li>A window from Apple appears. Choose <b>Install</b> and accept the licence.</li><li>Wait until it says the software was installed.</li></ol>
+<p class="ok"><b>Done when:</b> Step 2 ticks itself, usually within a minute of finishing.</p>
+<div class="stuck"><h3>If it gets stuck</h3><details><summary>No window appears</summary><p>Look behind your other windows. If it isn't there, choose <b>Install tools</b> again.</p></details><details><summary>It says the software isn't available right now</summary><p>Check your internet connection and try again a little later.</p></details></div>
+</div><div class="pics"><img loading="lazy" src="images/steps/tools.png" width="840" height="344" alt="Step 2 in the Setup guide, with the Install tools button"></div></div></article>
+<article id="dashboard"><h2><span class="n" aria-hidden="true">3</span>Set up the dashboard</h2>
+<p class="time">About a minute</p>
+<div class="row"><div>
+<p>The dashboard is the page you'll open on your phone. It's created on your Mac, with its own private sign-in.</p>
+<ol><li>Choose <b>Set up</b> and wait. It needs the internet.</li></ol>
+<p class="ok"><b>Done when:</b> Step 3 has a tick.</p>
+<div class="stuck"><h3>If it gets stuck</h3><details><summary>It says something went wrong</summary><p>Choose <b>Show log</b> to see why, check the internet connection, then choose <b>Set up</b> again.</p></details></div>
+</div><div class="pics"><img loading="lazy" src="images/steps/dashboard.png" width="840" height="268" alt="Step 3 in the Setup guide, with the Set up button"></div></div></article>
+<article id="extras"><h2><span class="n" aria-hidden="true">4</span>Add the screen and terminal tools</h2>
+<p class="time">5 to 15 minutes</p>
+<div class="row"><div>
+<p>Two small free tools let your phone click the Mac's screen (cliclick) and use its terminal (tmux). They're installed with Homebrew, so that comes first.</p>
+<ol><li>Choose <b>Install Homebrew</b>. It's a large download (about 160 MB), so give it a few minutes.</li><li>Apple's Installer opens. Click <b>Continue</b> through it, choose <b>Install</b>, and type your Mac's password. It has to be an administrator account.</li><li>Go back to the Setup guide. The button now says <b>Install the tools</b>. Choose it and wait a few minutes.</li></ol>
+<p class="ok"><b>Done when:</b> Step 4 has a tick.</p>
+<div class="stuck"><h3>If it gets stuck</h3><details><summary>The button still says Install Homebrew</summary><p>Finish Apple's Installer first, then wait up to a minute.</p></details><details><summary>The tools couldn't be installed</summary><p>Choose <b>Show log</b> and open <code>tools.log</code>. Most often it's the internet connection.</p></details></div>
+</div><div class="pics"><img loading="lazy" src="images/steps/homebrew.png" width="840" height="450" alt="Step 4 before Homebrew is installed, with the Install Homebrew button"><img loading="lazy" src="images/steps/extras.png" width="840" height="314" alt="Step 4 after Homebrew is installed, with the Install the tools button"></div></div></article>
+<article id="tailscale"><h2><span class="n" aria-hidden="true">5</span>Connect this Mac to Tailscale</h2>
+<p class="time">About 5 minutes</p>
+<div class="row"><div>
+<p>Tailscale is a free service that links your own devices privately, so your phone can reach the Mac from anywhere without putting it on the public internet.</p>
+<ol><li>Choose <b>Install Tailscale</b>. When Apple's Installer opens, click through it and type your Mac's password.</li><li>Open <b>Tailscale</b> from Applications.</li><li>Say yes when macOS asks to allow its extension and its VPN configuration.</li><li>Sign in or create a free account, for example with Google or Apple. <b>Remember which account you use.</b> Your phone needs the same one.</li></ol>
+<p class="ok"><b>Done when:</b> Tailscale's menu bar icon says it's connected, and step 5 has a tick.</p>
+<div class="stuck"><h3>If it gets stuck</h3><details><summary>macOS blocked the extension</summary><p>Open <b>System Settings</b>, search for <b>extensions</b>, and allow Tailscale there.</p></details></div>
+</div><div class="pics"><img loading="lazy" src="images/steps/tailscale.png" width="840" height="572" alt="Step 5 in the Setup guide, with the Install Tailscale button"></div></div></article>
+<article id="share"><h2><span class="n" aria-hidden="true">6</span>Share the dashboard with your phone</h2>
+<p class="time">About 2 minutes</p>
+<div class="row"><div>
+<p>This makes the dashboard available to devices on your own Tailscale account, and nobody else.</p>
+<ol><li>Choose <b>Share with my devices</b>.</li><li>The first time, a Tailscale page may open in your browser and ask to turn on HTTPS. Accept it.</li><li>Come back to the Setup guide and choose <b>Share with my devices</b> again.</li></ol>
+<p class="ok"><b>Done when:</b> Step 6 has a tick.</p>
+<div class="stuck"><h3>If it gets stuck</h3><details><summary>No Tailscale page opened</summary><p>Choose <b>Tailscale DNS page</b>, scroll to the bottom and choose <b>Enable HTTPS</b>. Then share again.</p></details><details><summary>Is anything made public?</summary><p>Only your Mac's network name, which appears in a public list of HTTPS certificates. The dashboard itself stays private. If your Mac's name includes your own name, you can rename it in Tailscale first.</p></details></div>
+</div><div class="pics"><img loading="lazy" src="images/steps/share.png" width="840" height="584" alt="Step 6 in the Setup guide, with the Share with my devices button"></div></div></article>
+<article id="phone"><h2><span class="n" aria-hidden="true">7</span>Connect your phone to Tailscale</h2>
+<p class="time">About 3 minutes</p>
+<div class="row"><div>
+<p>Your phone joins the same private network as the Mac.</p>
+<ol><li>Scan the code in the Setup guide with your phone's camera, or search for <b>Tailscale</b> in the App Store or Google Play.</li><li>Open Tailscale and allow it to add a VPN configuration.</li><li>Sign in with the <b>same account</b> you used on the Mac.</li></ol>
+<p class="ok"><b>Done when:</b> Your Mac shows up in the Tailscale app on your phone, and step 7 has a tick.</p>
+<div class="stuck"><h3>If it gets stuck</h3><details><summary>The Mac isn't listed on the phone</summary><p>The two are signed in to different accounts. Sign out on the phone and use the Mac's account.</p></details></div>
+</div><div class="pics"><img loading="lazy" src="images/steps/phone.png" width="840" height="512" alt="Step 7 in the Setup guide, with a code that opens Tailscale&#x27;s download page"></div></div></article>
+<article id="permissions"><h2><span class="n" aria-hidden="true">8</span>Allow the permissions</h2>
+<p class="time">About 5 minutes</p>
+<div class="row"><div>
+<p>macOS protects your screen, apps and files. Choose what your phone may use.</p>
+<ol><li><b>Screen Recording</b> lets you see the screen. Choose <b>Allow…</b>, then switch on <b>Mac Control</b>.</li><li><b>Accessibility</b> lets you click and type. Choose <b>Allow…</b>. On macOS 27.3 and later it's called <b>System &amp; App Protection Override</b>: choose <b>Choose Apps</b> and pick only the apps you'll use from your phone. On older versions, switch on <b>Mac Control</b>.</li><li><b>Full Disk Access</b> lets you open your files. Choose <b>Allow…</b>. On macOS 27.3 and later, choose <b>Choose Folders</b>, pick your folders, come back and choose <b>I chose folders</b>. On older versions, switch on <b>Mac Control</b>.</li><li>Choose <b>Restart services</b> if that button appears.</li></ol>
+<p class="ok"><b>Done when:</b> All three have a tick.</p>
+<div class="stuck"><h3>If it gets stuck</h3><details><summary>Mac Control isn't in the list</summary><p>Choose <b>+</b> and pick Mac Control from Applications.</p></details><details><summary>It's switched on but still listed as missing</summary><p>Remove it with <b>–</b>, then add it again with <b>+</b>. This is common after an update.</p></details><details><summary>Clicking doesn't work in one app</summary><p>That app isn't among the ones you chose. Choose <b>Change…</b> in this step, then the <b>info button (i)</b> next to Mac Control, and add it.</p></details><details><summary>Should I give full access instead?</summary><p>Chosen apps and folders are safer. Leave out System Settings and password apps unless you really need them.</p></details></div>
+</div><div class="pics"><img loading="lazy" src="images/steps/permissions.png" width="840" height="924" alt="Step 8 in the Setup guide, listing the three permissions with their Allow buttons"></div></div></article>
+<article id="awake"><h2><span class="n" aria-hidden="true">9</span>Keep this Mac awake</h2>
+<p class="time">A few seconds</p>
+<div class="row"><div>
+<p>A sleeping Mac can't be reached.</p>
+<ol><li>Choose <b>Keep it awake</b>.</li><li>Leave the Mac plugged in. This works only on power.</li><li>On a MacBook, also leave the lid open.</li></ol>
+<p class="ok"><b>Done when:</b> Step 9 has a tick.</p>
+</div><div class="pics"><img loading="lazy" src="images/steps/awake.png" width="840" height="284" alt="Step 9 in the Setup guide, with the Keep it awake button"></div></div></article>
+<article id="connect"><h2><span class="n" aria-hidden="true">10</span>Open it on your phone</h2>
+<p class="time">About 2 minutes</p>
+<div class="row"><div>
+<p>The last step: sign in from your phone.</p>
+<ol><li>Make sure Tailscale is on, on your phone.</li><li>Point the phone's camera at the code in the Setup guide and open the link.</li><li>On the Mac, choose <b>Get a sign-in code</b>. Type the 6 characters on your phone.</li><li>To keep it like an app on iPhone, use Safari: choose <b>Share</b>, then <b>Add to Home Screen</b>. You'll sign in once more inside it.</li><li>On the Mac, choose <b>It works on my phone</b>.</li></ol>
+<p class="ok"><b>Done when:</b> You see your dashboard on your phone, and the Setup guide says <b>All set</b>.</p>
+<div class="stuck"><h3>If it gets stuck</h3><details><summary>The page doesn't load</summary><p>Check that Tailscale is on, on both the phone and the Mac, with the same account.</p></details><details><summary>The code doesn't work</summary><p>Each code works once, for 5 minutes. Choose <b>New code</b> and try again.</p></details></div>
+</div><div class="pics"><img loading="lazy" src="images/steps/connect.png" width="840" height="656" alt="Step 10 in the Setup guide, with an example code to scan and an example sign-in code"></div></div></article>
+<p class="part">Optional</p>
+<article id="telegram"><h2><span class="n" aria-hidden="true">+</span>Connect a Telegram bot</h2>
+<p class="time">About 5 minutes</p>
+<div class="row"><div>
+<p>Optional. Control the Mac from a chat, which works even when Tailscale is off on your phone. The bot is your own, and it's free.</p>
+<ol><li>On the Mac, choose <b>Open BotFather</b>. This is Telegram's own tool for making bots.</li><li>Send it <code>/newbot</code>. Answer its two questions: any name, then a user name that ends in <b>bot</b>.</li><li>Copy the long token it sends you, paste it into the Setup guide and choose <b>Next</b>. <b>Keep the token secret.</b></li><li>Choose <b>Open my bot</b>, or scan the code, and press <b>Start</b> in Telegram.</li><li>The Setup guide asks <b>Is this you?</b> Check that it's your name, then choose <b>Yes, connect it</b>.</li></ol>
+<p class="ok"><b>Done when:</b> The bot sends you a message. Send it <code>/help</code> to see what it can do.</p>
+<div class="stuck"><h3>If it gets stuck</h3><details><summary>It says Telegram doesn't know the token</summary><p>Copy it again from BotFather, the whole line with the numbers and the colon.</p></details><details><summary>It shows someone else's name</summary><p>Choose <b>Not me</b>, then press <b>Start</b> in the bot from your own account.</p></details></div>
+</div><div class="pics"><img loading="lazy" src="images/steps/telegram-token.png" width="840" height="616" alt="The Telegram step, with a box to paste the token"><img loading="lazy" src="images/steps/telegram-start.png" width="840" height="732" alt="The Telegram step waiting for your first message, with an example code"><img loading="lazy" src="images/steps/telegram-you.png" width="840" height="636" alt="The Telegram step asking Is this you, with an example name"></div></div></article>
+<article id="claude"><h2><span class="n" aria-hidden="true">+</span>Ask in plain words with Claude</h2>
+<p class="time">About 5 minutes</p>
+<div class="row"><div>
+<p>Optional. Tell your Telegram bot what you want in your own words. This needs the Telegram bot and a paid Claude plan. Your messages, and what Claude looks at on the Mac, are sent to Claude.</p>
+<ol><li>Choose <b>Install Claude Code</b> and wait a minute or two.</li><li>Choose <b>Sign in to Claude</b>. A Terminal window opens, then your browser. You don't need to type anything in the Terminal window.</li><li>Sign in to Claude in the browser, then close the Terminal window.</li></ol>
+<p class="ok"><b>Done when:</b> The step has a tick. Try telling your bot: "send me the newest PDF in Documents".</p>
+</div><div class="pics"><img loading="lazy" src="images/steps/claude-install.png" width="840" height="374" alt="The Claude step with the Install Claude Code button"><img loading="lazy" src="images/steps/claude-sign-in.png" width="840" height="374" alt="The Claude step with the Sign in to Claude button"></div></div></article>
+<section class="after" id="after"><h2>Before you travel</h2><ul>
+<li>Turn Wi-Fi off on your phone and open the dashboard over mobile data, to be sure it works from outside.</li>
+<li>Try each app you'll need from your phone, and add any that don't respond in step 8.</li>
+<li>Restart the Mac once, log in, and check that your phone can reach it again.</li>
+<li>After any restart or power cut, someone has to log in at the Mac before you can reach it.</li>
+<li>Tailscale signs devices out after some months. On its <a href="https://login.tailscale.com/admin/machines">Machines page</a>, open the menu next to your Mac and choose <b>Disable key expiry</b>.</li>
+<li>Turn on two-step verification for Tailscale's sign-in account and for Telegram.</li></ul></section>
+<section class="after" id="remove"><h2>Update or remove it</h2>
+<p><b>Update:</b> download the new version and drag it to Applications, replacing the old one. Then open it, choose <b>Restart</b>, and check step 8 again, because macOS may forget the permissions.</p>
+<p><b>Remove:</b> click the menu bar icon, then the gear, then <b>Uninstall…</b>. Your setup is kept unless you tick the box to delete it too. Don't do this while you're away, because your phone loses access at once.</p></section>
+<section class="after"><h2>Still stuck?</h2><p>Open an <a href="https://github.com/ani4aniket/mac-control/issues">issue on GitHub</a> with the step number, your macOS version and what you saw. Hide any tokens, codes and addresses in pictures first.</p></section>
+</main></div>
+<footer><div class="wrap"><a href="./">Home</a><a href="https://github.com/ani4aniket/mac-control/releases/latest">Download</a><a href="https://github.com/ani4aniket/mac-control">Source code</a></div></footer>
+<script>if (innerWidth <= 820) document.querySelector('nav details').open = false;</script>
+</body>
+</html>

@@ -17,7 +17,9 @@
 
 ## Install
 
-You need a Mac with macOS 14 or later, its administrator password, a phone, and a free [Tailscale](https://tailscale.com) account. Allow about 30 minutes, mostly waiting for downloads.
+You need a Mac with macOS 14 or later, its administrator password, a phone, and a free [Tailscale](https://tailscale.com) account. Allow about 45 minutes, much of it waiting for downloads.
+
+**[Every step with pictures and fixes](https://ani4aniket.github.io/mac-control/setup.html)**, or in short:
 
 1. Download the disk image from [Releases](https://github.com/ani4aniket/mac-control/releases/latest), open it, and drag **Mac Control** to **Applications**.
 2. Open it. macOS will say it can't check the app, because it isn't registered with Apple yet. Choose **Done**, then go to **System Settings > Privacy & Security** and choose **Open Anyway**.

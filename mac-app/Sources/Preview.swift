@@ -112,6 +112,39 @@ import SwiftUI
         ("h3-bot-person", model(with { $0.telegramInstalled = false; $0.telegram = .off }) { $0.guideStep = "telegram"; $0.botSetup = BotSetup(token: "x", bot: "my_mac_bot", person: .init(id: 1, name: "Sam Lee (@samlee)")) }),
         ("h4-claude", model(with { $0.claudeSignedIn = false }) { $0.guideStep = "claude" }),
     ]
+    // One picture per step, for the setup page in docs/
+    func open(_ change: (inout Snapshot) -> Void, _ set: (Model) -> Void = { _ in }) -> Model { model(with { $0.net = good.net; change(&$0) }, set) }
+    let steps: [(String, Step, Model)] = [
+        ("move", .move, open { $0.inApplications = false }),
+        ("tools", .tools, open { $0.hasTools = false }),
+        ("dashboard", .setUp, open { $0.dashboardInstalled = false; $0.dashboard = .off }),
+        ("homebrew", .extras, open { $0.hasBrew = false; $0.hasTmux = false; $0.hasCliclick = false }),
+        ("extras", .extras, open { $0.hasTmux = false; $0.hasCliclick = false }),
+        ("tailscale", .tailscale, open { $0.net = Tailnet() }),
+        ("share", .share, open { $0.net = Tailnet(state: .on, host: host) }),
+        ("phone", .phone, open { $0.net.phone = nil }),
+        ("permissions", .permissions, open { $0.missing = [.accessibility, .disk] }),
+        ("awake", .awake, open { $0.keepAwake = .off }),
+        ("connect", .connect, open({ _ in }) { $0.phoneConnected = false; $0.code = "K7M4QX"; $0.guideCode = true }),
+        ("telegram-token", .telegram, open { $0.telegramInstalled = false; $0.telegram = .off }),
+        ("telegram-start", .telegram, open({ $0.telegramInstalled = false; $0.telegram = .off }) { $0.botSetup = BotSetup(token: "x", bot: "my_mac_bot") }),
+        ("telegram-you", .telegram, open({ $0.telegramInstalled = false; $0.telegram = .off }) { $0.botSetup = BotSetup(token: "x", bot: "my_mac_bot", person: .init(id: 1, name: "Sam Lee (@samlee)")) }),
+        ("claude-install", .claude, open { $0.hasClaude = false; $0.claudeSignedIn = false }),
+        ("claude-sign-in", .claude, open { $0.claudeSignedIn = false }),
+    ]
+    for (name, step, m) in steps {
+        let number = Step.needed.firstIndex(of: step).map { $0 + 1 }
+        let v = NSHostingView(rootView: Card { StepRow(model: m, step: step, snap: m.snap!, number: number, open: true).padding(.vertical, 4) }
+            .font(.system(size: 12)).frame(width: 408).padding(6).background(Backdrop()).environment(\.colorScheme, .dark))
+        v.frame.size = v.fittingSize
+        let w = NSWindow(contentRect: NSRect(origin: NSPoint(x: -5000, y: -5000), size: v.fittingSize), styleMask: .borderless, backing: .buffered, defer: false)
+        w.appearance = NSAppearance(named: .darkAqua); w.contentView = v; w.orderFrontRegardless()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.35))
+        let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds)!
+        v.cacheDisplay(in: v.bounds, to: rep)
+        try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "\(folder)/step-\(name).png"))
+        w.orderOut(nil)
+    }
     for (name, m) in guides {
         let v = NSHostingView(rootView: Guide(model: m).frame(height: 830))
         v.frame.size = NSSize(width: Guide.width, height: 830)
