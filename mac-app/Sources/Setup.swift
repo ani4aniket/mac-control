@@ -54,6 +54,29 @@ enum ClaudeSignIn {
     }
 }
 
+/// The bot's own settings file. Only this account can read it.
+enum BotSettings {
+    static let folder = home + "/.tg-agent", file = folder + "/.env"
+    static func has(_ key: String) -> Bool {
+        ((try? String(contentsOfFile: file, encoding: .utf8)) ?? "").components(separatedBy: "\n")
+            .contains { $0.hasPrefix(key + "=") && !$0.dropFirst(key.count + 1).trimmingCharacters(in: .whitespaces).isEmpty }
+    }
+    /// Changes these values and leaves every other line as it is.
+    static func save(_ values: [(String, String)]) -> Bool {
+        let fm = FileManager.default
+        var base = try? String(contentsOfFile: file, encoding: .utf8)
+        if base == nil && fm.fileExists(atPath: file) { return false }  // never replace settings that can't be read
+        base = base ?? (try? String(contentsOfFile: servicesFolder + "/telegram-agent/.env.example", encoding: .utf8))
+        var lines = (base ?? "").components(separatedBy: "\n")
+        for (key, value) in values {
+            if let i = lines.firstIndex(where: { $0.hasPrefix(key + "=") }) { lines[i] = key + "=" + value } else { lines.append(key + "=" + value) }
+        }
+        try? fm.createDirectory(atPath: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        let tmp = file + ".new"
+        return fm.createFile(atPath: tmp, contents: Data(lines.joined(separator: "\n").utf8), attributes: [.posixPermissions: 0o600]) && rename(tmp, file) == 0
+    }
+}
+
 /// What the Telegram form knows so far.
 struct BotSetup: Equatable {
     var token = ""
@@ -94,11 +117,35 @@ extension Model {
 
     /// Signing in needs a terminal window, so open one that already runs it.
     func signInToClaude() {
+        runClaude("auth login", window: "Sign in to Claude", first: "Your browser opens so you can sign in to Claude.", last: "You can close this window.")
+    }
+    /// The window is made wide, so the token stays on one line.
+    func getClaudeToken() {
+        runClaude("setup-token", window: "Get a Claude token", first: "Your browser opens. Approve there, then come back here for the token.",
+                  last: "Copy the whole token above and paste it in the Setup guide. It is shown only once.")
+    }
+    private func runClaude(_ command: String, window: String, first: String, last: String) {
         guard let claude = tool("claude") else { return }
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent("Sign in to Claude.command")
-        let script = "#!/bin/zsh\nclear\necho 'Your browser opens so you can sign in to Claude.'\necho\n'\(claude)' auth login\necho\necho 'You can close this window.'\n"
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(window + ".command")
+        let script = "#!/bin/zsh\nprintf '\\e[8;32;170t'\nclear\necho '\(first)'\necho\n'\(claude)' \(command)\necho\necho '\(last)'\n"
         guard FileManager.default.createFile(atPath: file.path, contents: Data(script.utf8), attributes: [.posixPermissions: 0o700]) else { return }
         NSWorkspace.shared.open(file)
+    }
+
+    /// Gives the bot its own sign-in to Claude, good for a year. A copied token may have picked up line breaks, so those go.
+    func saveClaudeToken() {
+        let token = claudeToken.components(separatedBy: .whitespacesAndNewlines).joined()
+        guard token.range(of: #"^sk-ant-oat\d+-[A-Za-z0-9_-]{40,}$"#, options: .regularExpression) != nil else {
+            problem = "That doesn't look like a Claude token. It starts with sk-ant-oat. Copy all of it from the Terminal window."
+            return
+        }
+        perform("claudeToken", logs: Service.telegram.logs, keep: true) {
+            guard BotSettings.save([("CLAUDE_CODE_OAUTH_TOKEN", token)]) else { return "The token couldn't be saved." }
+            DispatchQueue.main.async { self.claudeToken = "" }
+            guard Service.telegram.loaded else { return nil }  // turned off: it reads the token when it starts
+            Service.telegram.stop()
+            return Service.telegram.start() ? nil : "The token is saved, but the bot didn't start again. Its log says why."
+        }
     }
 
     /// Copies the app to Applications and opens that copy.
@@ -166,16 +213,7 @@ extension Model {
         guard let p = botSetup.person else { return }
         let token = botSetup.token
         perform("telegram", logs: logsFolder, keep: true) {
-            let folder = home + "/.tg-agent", file = folder + "/.env"
-            let base = (try? String(contentsOfFile: file, encoding: .utf8)) ?? (try? String(contentsOfFile: servicesFolder + "/telegram-agent/.env.example", encoding: .utf8)) ?? ""
-            var lines = base.components(separatedBy: "\n")
-            for (key, value) in [("TELEGRAM_BOT_TOKEN", token), ("TELEGRAM_OWNER_ID", String(p.id))] {
-                if let i = lines.firstIndex(where: { $0.hasPrefix(key + "=") }) { lines[i] = key + "=" + value } else { lines.append(key + "=" + value) }
-            }
-            try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-            let tmp = file + ".new"
-            guard FileManager.default.createFile(atPath: tmp, contents: Data(lines.joined(separator: "\n").utf8), attributes: [.posixPermissions: 0o600]),
-                  rename(tmp, file) == 0 else { return "The bot's settings couldn't be saved." }
+            guard BotSettings.save([("TELEGRAM_BOT_TOKEN", token), ("TELEGRAM_OWNER_ID", String(p.id))]) else { return "The bot's settings couldn't be saved." }
             let (rc, out) = sh("/bin/zsh", [servicesFolder + "/telegram-agent/install.sh"], timeout: 1800)
             #if !PREVIEW
             usleep(3_000_000)
@@ -205,6 +243,19 @@ extension Model {
 func writeLog(_ text: String, _ name: String) {
     try? FileManager.default.createDirectory(atPath: logsFolder, withIntermediateDirectories: true)
     try? text.split(separator: "\n").filter { !$0.lowercased().contains("token") }.joined(separator: "\n").write(toFile: logsFolder + "/" + name, atomically: true, encoding: .utf8)
+}
+
+struct ClaudeTokenForm: View {
+    @ObservedObject var model: Model
+    let saved: Bool
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button("Get a token") { model.getClaudeToken() }.buttonStyle(Pill())
+            SecureField(saved ? "Paste a new token here" : "Paste the token here", text: $model.claudeToken).textFieldStyle(.roundedBorder).onSubmit { model.saveClaudeToken() }
+            GuideButton(title: saved ? "Replace it" : "Save", working: model.busy.contains("claudeToken")) { model.saveClaudeToken() }
+            if saved { Text("The bot has a token. Set a reminder to replace it within a year.").font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+        }
+    }
 }
 
 struct TelegramForm: View {

@@ -44,6 +44,14 @@ import SwiftUI
         m.finishBot(); wait(6); print("finished:", m.problem ?? "ok", "| token forgotten:", m.botSetup.token.isEmpty)
         exit(0)
     }
+    if folder == "--claude-token" {  // only ever in a pretend home
+        guard ProcessInfo.processInfo.environment["MC_LABEL"] != nil, home.contains("scratchpad") else { print("refused"); exit(1) }
+        let m = Model(preview: Snapshot())
+        func go(_ t: String) { m.claudeToken = t; m.saveClaudeToken(); while m.busy.contains("claudeToken") { RunLoop.main.run(until: Date().addingTimeInterval(0.1)) }
+            RunLoop.main.run(until: Date().addingTimeInterval(0.3)); print(m.problem ?? "saved", "| box empty:", m.claudeToken.isEmpty, "| ticked:", m.snap!.claudeToken) }
+        go("hello"); go("12345:" + String(repeating: "a", count: 35)); go(" sk-ant-oat01-" + String(repeating: "x", count: 40) + "\n  " + String(repeating: "y", count: 40) + "\n")
+        exit(0)
+    }
     if folder == "--code" {  // makes a real sign-in code and prints it, to check it against the dashboard
         let m = Model(preview: Snapshot())
         print(m.newCode() ? m.code : m.problem ?? "failed")
@@ -111,6 +119,7 @@ import SwiftUI
         ("h2-bot-wait", model(with { $0.telegramInstalled = false; $0.telegram = .off }) { $0.guideStep = "telegram"; $0.botSetup = BotSetup(token: "x", bot: "my_mac_bot") }),
         ("h3-bot-person", model(with { $0.telegramInstalled = false; $0.telegram = .off }) { $0.guideStep = "telegram"; $0.botSetup = BotSetup(token: "x", bot: "my_mac_bot", person: .init(id: 1, name: "Sam Lee (@samlee)")) }),
         ("h4-claude", model(with { $0.claudeSignedIn = false }) { $0.guideStep = "claude" }),
+        ("h5-all", model(good) { $0.guideStep = "none" }),
     ]
     // One picture per step, for the setup page in docs/
     func open(_ change: (inout Snapshot) -> Void, _ set: (Model) -> Void = { _ in }) -> Model { model(with { $0.net = good.net; change(&$0) }, set) }
@@ -131,6 +140,8 @@ import SwiftUI
         ("telegram-you", .telegram, open({ $0.telegramInstalled = false; $0.telegram = .off }) { $0.botSetup = BotSetup(token: "x", bot: "my_mac_bot", person: .init(id: 1, name: "Sam Lee (@samlee)")) }),
         ("claude-install", .claude, open { $0.hasClaude = false; $0.claudeSignedIn = false }),
         ("claude-sign-in", .claude, open { $0.claudeSignedIn = false }),
+        ("claude-token", .claudeToken, open { _ in }),
+        ("claude-token-saved", .claudeToken, open { $0.claudeToken = true }),
     ]
     for (name, step, m) in steps {
         let number = Step.needed.firstIndex(of: step).map { $0 + 1 }

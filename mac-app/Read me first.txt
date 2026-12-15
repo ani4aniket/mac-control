@@ -14,8 +14,11 @@ START HERE
    Only do this if you trust the person who gave you this file.
 
 3. The Setup guide opens by itself and takes you through the rest, one step at a time.
-   You don't need to know anything about programming. Allow about 30 minutes,
-   mostly waiting for downloads. You'll need this Mac's password and your phone.
+   You don't need to know anything about programming. Allow about 45 minutes,
+   much of it waiting for downloads. You'll need this Mac's password and your phone.
+   The guide lists everything you'll be asked for, and where each thing comes from.
+
+   Every step with pictures: https://ani4aniket.github.io/mac-control/setup.html
 
    Closed it? Click the small Mac mini icon in the menu bar, then the gear, then Setup guide.
 

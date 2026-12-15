@@ -34,7 +34,19 @@ You need a Mac with macOS 14 or later, its administrator password, a phone, and 
 | The private connection to your phone | [Tailscale](https://tailscale.com) |
 | Asking in plain words (optional) | [Claude Code](https://claude.com/claude-code), which needs a paid Claude plan |
 
-**Keep Claude signed in for a year (optional):** a normal sign-in ends after a while. Run `claude setup-token` on the Mac, then paste the token into the dashboard under **Services > Telegram agent > Settings**, save and restart the bot. [Full steps](https://ani4aniket.github.io/mac-control/setup.html#claude-token).
+### What you'll be asked for
+
+| What | Where it comes from |
+|---|---|
+| Your Mac's password | Yours. Type it only in windows from Apple or macOS |
+| Tailscale account | Free. Use the same one on the Mac and the phone |
+| Sign-in code | Made by the app. Also from `/mac` in the bot. Works once, for 5 minutes |
+| Login token (spare way in) | Gear menu > **Copy login token**. Keep it in a password manager |
+| Bot token (optional) | Send `/newbot` to [@BotFather](https://t.me/BotFather) in Telegram. Your Telegram ID is found for you |
+| Claude sign-in (optional) | Your account with a paid plan, in the browser |
+| Claude token (optional, lasts a year) | **Get a token** in the Setup guide, or `claude setup-token` |
+
+[How to get each one, step by step](https://ani4aniket.github.io/mac-control/setup.html#asked).
 
 On macOS 27.3 and later you can choose which apps and folders Mac Control may use, instead of giving it everything. That's the safer choice.
 

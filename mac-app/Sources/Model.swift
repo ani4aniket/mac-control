@@ -20,6 +20,7 @@ struct Snapshot: Equatable {
     var apps: [String] = []     // chosen instead of control over every app
     var folders: [String] = []  // chosen instead of Full Disk Access
     var hasBrew = true, hasTmux = true, hasCliclick = true, hasClaude = true, claudeSignedIn = true
+    var claudeToken = false     // the bot has a one-year token, so it doesn't need the normal sign-in
     var restartNeeded = false   // a permission was allowed after the services started
     var dashboardOn: Bool { dashboard == .on }
     var telegramOn: Bool { telegram == .on }
@@ -40,7 +41,7 @@ struct Snapshot: Equatable {
                  keepAwake: Service.keepAwake.state, neverSleeps: macNeverSleeps(),
                  net: .read(), missing: missing, apps: permissions.apps, folders: Folders.saved,
                  hasBrew: tool("brew") != nil, hasTmux: tool("tmux") != nil, hasCliclick: tool("cliclick") != nil,
-                 hasClaude: tool("claude") != nil, claudeSignedIn: ClaudeSignIn.read(),
+                 hasClaude: tool("claude") != nil, claudeSignedIn: ClaudeSignIn.read(), claudeToken: BotSettings.has("CLAUDE_CODE_OAUTH_TOKEN"),
                  restartNeeded: Permission.restartNeeded(missing: missing))
     }
     var reach: Reach { Reach(self) }
@@ -132,6 +133,7 @@ enum Switch: String, CaseIterable, Identifiable {
         didSet { UserDefaults.standard.set(phoneConnected, forKey: "phoneConnected") }
     }
     @Published var botSetup = BotSetup()
+    @Published var claudeToken = ""                 // being pasted in the guide
     var botWait: Task<Void, Never>?
     var showGuide: ((Step?) -> Void)?
     var onChange: ((Snapshot) -> Void)?

@@ -3,10 +3,10 @@ import SwiftUI
 
 enum Step: String, CaseIterable, Identifiable {
     case move, tools, setUp, extras, tailscale, share, phone, permissions, awake, connect   // needed
-    case telegram, claude                                                                   // optional
+    case telegram, claude, claudeToken                                                      // optional
     var id: String { rawValue }
     static let needed: [Step] = [.move, .tools, .setUp, .extras, .tailscale, .share, .phone, .permissions, .awake, .connect]
-    static let optional: [Step] = [.telegram, .claude]
+    static let optional: [Step] = [.telegram, .claude, .claudeToken]
 
     var title: String {
         switch self {
@@ -22,6 +22,7 @@ enum Step: String, CaseIterable, Identifiable {
         case .extras: return "Add the screen and terminal tools"
         case .telegram: return "Telegram bot"
         case .claude: return "Ask in plain words with Claude"
+        case .claudeToken: return "Keep Claude signed in for a year"
         }
     }
 
@@ -38,7 +39,8 @@ enum Step: String, CaseIterable, Identifiable {
         case .connect: return connected
         case .extras: return s.hasTmux && s.hasCliclick
         case .telegram: return s.telegramInstalled
-        case .claude: return s.hasClaude && s.claudeSignedIn
+        case .claude: return s.hasClaude && (s.claudeSignedIn || s.claudeToken)
+        case .claudeToken: return s.claudeToken
         }
     }
 
@@ -46,38 +48,48 @@ enum Step: String, CaseIterable, Identifiable {
     func how(_ s: Snapshot) -> [String] {
         switch self {
         case .move: return ["Choose **Move it**. The app copies itself to your **Applications** folder and opens again from there.", "Doesn't work? Drag Mac Control to Applications in Finder, then open it there."]
-        case .tools: return ["Choose **Install tools**, then **Install** in the window that appears.", "Wait for it to finish. It's a free download from Apple and can take several minutes."]
+        case .tools: return ["Choose **Install tools**, then **Install** in the window that appears. No window? Look behind your other windows.", "Wait for it to finish. It's a free download from Apple and can take several minutes."]
         case .setUp: return ["Choose **Set up** and wait about a minute. It needs the internet."]
         case .tailscale: return ["Tailscale is a free, private connection between your own devices.",
                                  "Choose **Install Tailscale**. It downloads, then Apple's Installer opens: click through it and type this Mac's password.",
                                  "Open **Tailscale** from Applications.",
-                                 "Say yes when macOS asks to allow its extension and VPN configuration.",
-                                 "Sign in, for example with Google or Apple. Remember which account you use."]
+                                 "Say yes when macOS asks to allow its extension and VPN configuration. Blocked? Search for **extensions** in System Settings and allow Tailscale.",
+                                 "Sign in or create a free account, for example with Google or Apple. Remember which account you use: your phone needs the same one."]
         case .share: return ["Choose **Share with my devices**. Only devices on your own Tailscale account can open it.",
                              "The first time, a Tailscale page may open and ask to turn on HTTPS. Accept it, then come back and choose **Share with my devices** again.",
                              "No page? Choose **Tailscale DNS page**, then **Enable HTTPS** near the bottom.",
                              "HTTPS puts this Mac's network name in a public list. The dashboard itself stays private."]
-        case .phone: return ["Scan this code, or search for **Tailscale** in the App Store or Google Play.", "Open it and allow the VPN configuration.", "Sign in with the **same account** as on this Mac."]
+        case .phone: return ["Scan this code, or search for **Tailscale** in the App Store or Google Play.", "Open it and allow the VPN configuration.", "Sign in with the **same account** as on this Mac. If this Mac isn't in the list on your phone, the accounts are different."]
         case .permissions: return ["Choose **Allow…** for each one, then switch on **Mac Control** in the window that opens.",
                                    "Not in the list? Choose **+** and pick Mac Control from Applications.",
                                    "Switched on but still listed here? Remove it with **–**, then add it again with **+**.",
                                    "For Accessibility, macOS may call it **System & App Protection Override** and offer **Choose Apps**. That's the safer choice: you can then click and type only in those apps.",
                                    "For Full Disk Access, macOS may offer **Choose Folders**. That's the safer choice: pick the folders you need, come back and choose **I chose folders**.",
+                                   "To add an app later, choose **Change…** here, then the **info button (i)** next to Mac Control.",
                                    "Then choose **Restart services**, if it shows up here."]
-        case .awake: return ["A sleeping Mac can't be reached. Choose **Keep it awake**.", "It works while the Mac is plugged in."]
-        case .connect: return ["Make sure Tailscale is on, on your phone.", "Point your phone's camera at the code below and open the link.", "Choose **Get a sign-in code** and type it on your phone.",
-                               "In Safari, choose Share, then **Add to Home Screen**, to keep it like an app."]
+        case .awake: return ["A sleeping Mac can't be reached. Choose **Keep it awake**.", "It works while the Mac is plugged in. On a MacBook, also leave the lid open."]
+        case .connect: return ["Make sure Tailscale is on, on your phone.", "Point your phone's camera at the code below and open the link.", "Choose **Get a sign-in code** and type the 6 characters on your phone.",
+                               "In Safari, choose Share, then **Add to Home Screen**, to keep it like an app. You sign in once more inside it, with a new code.",
+                               "Page doesn't load? Check that Tailscale is on, on both the phone and this Mac."]
         case .extras: return s.hasBrew
             ? ["Two small free tools let you click the screen and use the terminal from your phone.", "Choose **Install the tools** and wait a few minutes."]
             : ["Two small free tools let you click the screen and use the terminal from your phone. They come from **Homebrew**, so that goes first.",
                "Choose **Install Homebrew**. It's a large download, so give it a few minutes. Then Apple's Installer opens: click through it and type this Mac's password.",
                "When it's done, a button to install the tools shows up here."]
         case .telegram: return ["Control this Mac from a chat, even without Tailscale. You make your own private bot, for free.",
-                                "Do this on this Mac, so you can copy and paste. Open **BotFather** in Telegram and send **/newbot**.",
-                                "Answer its two questions: any name, then a user name that ends in **bot**.",
-                                "Copy the long token it sends you, and paste it here. Keep it secret."]
+                                "No Telegram yet? Get the free app on your phone and sign up with your phone number. Then get it on this Mac too, from **telegram.org**, so you can copy and paste.",
+                                "Choose **Open BotFather**, Telegram's own tool for making bots. Press **Start**, then send **/newbot**.",
+                                "Answer its two questions: any name, then a user name that nobody uses yet and that ends in **bot**.",
+                                "It answers with a token: numbers, a colon, then many letters, like **123456789:AAH…** Copy all of it, paste it here and choose **Next**. Keep it secret.",
+                                "Then press **Start** in your new bot. Your Telegram ID is filled in for you.",
+                                "Lost the token? Send BotFather **/mybots**, choose your bot, then **API Token**."]
         case .claude: return ["Tell your Telegram bot what you want in your own words, and Claude does it. This needs the Telegram bot and a paid Claude plan.",
-                              s.hasClaude ? "Choose **Sign in to Claude**. A window opens, then your browser." : "Choose **Install Claude Code** and wait a minute or two. Then you can sign in here."]
+                              s.hasClaude ? "Choose **Sign in to Claude**. A window opens, then your browser. Sign in with the account that has the paid plan. You don't type anything in the window." : "Choose **Install Claude Code** and wait a minute or two. Then you can sign in here."]
+        case .claudeToken: return ["A normal Claude sign-in ends after a while, and you'd need this Mac to sign in again. A token lasts a year. Making one changes nothing else.",
+                                   "Choose **Get a token**. A window opens, then your browser. Sign in with the account that has the paid plan, and approve.",
+                                   "Go back to the window. The token is the long line that starts with **sk-ant-oat**. Copy all of it. It's shown only once.",
+                                   "Paste it here and choose **Save**. The bot restarts by itself. Then close the window, and send your bot a message to try it.",
+                                   "Keep it secret: anyone who has it can use your Claude plan."]
         }
     }
 }
@@ -120,6 +132,7 @@ struct Guide: View {
                     if let p = model.problem { Card { Problem(model: model, text: p) } }
                     Card { list(Step.needed, s, open, numbered: true) }
                     Card { SectionTitle("Optional"); list(Step.optional, s, open, numbered: false) }
+                    Card { Asked() }
                     Card { Travel() }
                 }
                 .padding(EdgeInsets(top: 0, leading: 6, bottom: 6, trailing: 6))
@@ -227,12 +240,17 @@ struct StepRow: View {
         case .extras:
             if !done { GuideButton(title: snap.hasBrew ? "Install the tools" : "Install Homebrew", working: !model.busy.isEmpty) { if snap.hasBrew { model.installTools() } else { model.install(.homebrew) } } }
         case .telegram:
-            if done { Text("Your bot is set up. Send it **/help** in Telegram.").foregroundStyle(.secondary) }
+            if done { 
+                Text("Your bot is set up. Send it **/help** in Telegram. To change its starting folder, pictures or Claude model, open the dashboard, then **Services**, then the Telegram agent's **Settings**.").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
             else if snap.dashboardInstalled { TelegramForm(model: model) }
             else { Text("Finish step 3 first.").foregroundStyle(Color.fault) }
         case .claude:
             if !snap.hasClaude { GuideButton(title: "Install Claude Code", working: !model.busy.isEmpty) { model.installClaude() } }
-            else if !snap.claudeSignedIn { GuideButton(title: "Sign in to Claude", working: false) { model.signInToClaude() } }
+            else if !snap.claudeSignedIn && !snap.claudeToken { GuideButton(title: "Sign in to Claude", working: false) { model.signInToClaude() } }
+        case .claudeToken:
+            if snap.telegramInstalled && snap.hasClaude { ClaudeTokenForm(model: model, saved: snap.claudeToken) }
+            else { Text("Set up the Telegram bot and Claude above first.").foregroundStyle(Color.fault) }
         }
     }
     @ViewBuilder private func main(_ title: String, _ fix: Fix, ready: Bool = true, wait: String = "") -> some View {
@@ -251,6 +269,30 @@ struct GuideButton: View {
                 .background(Duo.good.gradient, in: RoundedRectangle(cornerRadius: 7)).contentShape(Rectangle())
         }
         .buttonStyle(Press()).disabled(working)
+    }
+}
+
+/// Everything a person has to type or paste at some point, and where it comes from.
+struct Asked: View {
+    private let items = [("This Mac's password", "Only in windows from Apple or macOS. The steps here never ask for it."),
+                         ("Your Tailscale account", "Free. You make it in step 5 and use the same one on your phone in step 7."),
+                         ("A sign-in code", "6 characters, for the dashboard. From step 10, from **Sign-in code** in the menu bar panel, or by sending **/mac** to your bot. Works once, for 5 minutes."),
+                         ("A bot token", "Optional. From **BotFather** in Telegram."),
+                         ("A Claude account", "Optional. Needs a paid plan. The one-year token comes from **Get a token**."),
+                         ("The login token", "A spare way into the dashboard when you can't get a code. In the menu bar panel, choose the gear, then **Copy login token**. Keep it in your password manager, above all if you don't use the bot.")]
+    var body: some View {
+        SectionTitle("What you'll be asked for")
+        VStack(alignment: .leading, spacing: 9) {
+            ForEach(items, id: \.0) { name, from in
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(name).fontWeight(.semibold)
+                    Text(LocalizedStringKey(from)).foregroundStyle(.white.opacity(0.75)).fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(EdgeInsets(top: 2, leading: 14, bottom: 12, trailing: 14))
     }
 }
 
