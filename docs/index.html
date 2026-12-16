@@ -153,17 +153,23 @@ pre { font:.82rem/1.5 var(--mono); overflow:hidden; display:flex; align-items:fl
 .safe li { padding:13px 0; border-top:1px solid var(--line); color:var(--soft); } .note { border:1px solid var(--ink); border-radius:20px; padding:28px 30px; } .note p { margin-top:10px; }
 
 /* ---- last scene */
-.end { position:relative; overflow:hidden; padding:clamp(112px,12vw,176px) 0 min(47vw,820px); text-align:center; } .end .wrap { position:relative; } .end h2 { font-size:clamp(3rem,7.6vw,7rem); line-height:.96; letter-spacing:-.052em; }
-.photo { position:absolute; left:0; right:0; bottom:0; height:min(62.5vw,1090px); -webkit-mask-image:linear-gradient(transparent,#000 34%); mask-image:linear-gradient(transparent,#000 34%); }
-.photo img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 78%; }
-.photo i { position:absolute; left:50%; top:64%; width:1px; height:20%; } /* where the key is */
-.photo .off { opacity:0; transition:opacity 900ms var(--out) 150ms; } .photo.wait .off { opacity:1; } /* the key lights up when you get here */ .end .lead { max-width:31em; margin:32px auto; } .end .acts { justify-content:center; }
-.fname { display:flex; align-items:center; gap:12px; margin-bottom:18px; } .fname img { border-radius:8px; } footer .fname p { margin:0; line-height:1.4; } .fname b { color:var(--ink); font-size:1.15rem; letter-spacing:-.01em; }
-footer { padding:56px 0 0; overflow:hidden; font-size:.92rem; color:var(--soft); } footer a { display:inline-block; padding:8px 0; margin-right:24px; text-decoration:none; } footer a:hover { text-decoration:underline; } footer p { margin-top:12px; }
-.big { display:block; width:100%; height:auto; margin-top:clamp(40px,6vw,88px); overflow:hidden; } .big text { font:660 266px system-ui,-apple-system,"Segoe UI",sans-serif; fill:var(--ink); }
+/* One dark scene: the last words and the links, a quiet keyboard behind them, and the name running off the bottom of the page. */
+#end { position:relative; margin-bottom:-1px; overflow:hidden; font-size:.92rem; color:var(--soft); }
+.desk { position:relative; } .desk .wrap { position:relative; padding-top:clamp(84px,7vw,120px); }
+.close { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:48px 64px; align-items:start; padding-bottom:min(16.5vw,300px); /* room for the key */ }
+.close h2 { color:var(--ink); font-size:clamp(2.9rem,5.6vw,5.6rem); line-height:.98; letter-spacing:-.05em; } .close .lead { max-width:27em; margin:24px 0 28px; font-size:1.1rem; }
+.close nav { display:flex; gap:clamp(40px,5vw,84px); padding-top:.6rem; } .close ul { margin:0; padding:0; list-style:none; } .close nav a { display:block; padding:7px 0; color:var(--ink); font-size:1.05rem; text-decoration:none; }
+.legal { display:flex; justify-content:space-between; align-items:baseline; gap:8px 32px; font-size:.84rem; } .legal p { margin:0; } .legal a { padding:8px 0; text-decoration:none; white-space:nowrap; } .close nav a:hover,.legal a:hover { text-decoration:underline; }
+.photo { position:absolute; left:0; right:0; bottom:-4.5vw; height:min(36vw,700px); opacity:.36; pointer-events:none; -webkit-mask-image:linear-gradient(transparent,#000 46%,#000 78%,transparent); mask-image:linear-gradient(transparent,#000 46%,#000 78%,transparent); }
+@media (min-width:1801px) { .photo { width:1800px; margin-inline:auto; bottom:-80px; mask-image:linear-gradient(transparent,#000 46%,#000 78%,transparent),linear-gradient(90deg,transparent,#000 16%,#000 84%,transparent); mask-composite:intersect; } }
+.photo img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 100%; }
+/* At the very end of the page the ctrl key is lit. */
+.photo .on { opacity:0; transition:opacity 380ms var(--out); } .photo.lit .on { opacity:1; transition-duration:800ms; }
+#last { position:absolute; right:0; bottom:0; width:1px; height:120px; } /* on screen only at the end of the page */
+.big { position:relative; display:block; width:100%; height:auto; margin-top:clamp(10px,1.2vw,22px); } .big text { font:660 262px system-ui,-apple-system,"Segoe UI",sans-serif; fill:var(--ink); opacity:.14; }
 
 @media (max-width:860px) {
-  .end { padding-bottom:92vw; } .photo { height:125vw; }
+  .close { grid-template-columns:minmax(0,1fr); gap:36px; padding-bottom:47vw; } .close nav { gap:56px; padding:0; } .close nav a { padding:10px 0; } .photo { height:84vw; bottom:calc(104px - 12vw); } .legal { flex-direction:column; }
   .opt { display:none; } .days .wrap { display:flex; flex-direction:column; } .show { order:0; align-self:stretch; top:56px; z-index:2; background:var(--paper); margin:0 -24px; padding-top:10px; border-bottom:1px solid var(--line); } .crop { height:316px; overflow:hidden; } .days .show .phone { --w:min(330px,calc(100vw - 48px)); margin:0 auto; } .show .try { margin:0; padding:9px 0 10px; border-top:1px solid var(--line); font-size:.94rem; } .views { flex:none; height:194px; } .site .url { margin-bottom:10px; } .site b { font-size:1.4rem; } .site p { margin-bottom:10px; } .site i { height:30px; } pre { font-size:.76rem; } .key { min-height:46px; } .when div { padding:clamp(44px,9vh,72px) 0; } .days h2 { margin-bottom:28px; } .signal .wrap,.days .wrap,.two { grid-template-columns:minmax(0,1fr); } .all { columns:1; } .asks,.steps { grid-template-columns:minmax(0,1fr); } .steps li::before { margin-bottom:12px; }
   .days .when { order:1; border-bottom:0; } .when div:first-child { border-top:0; } .two .chat { order:1; }
   .fx .hero.pin .pocket { grid-template-columns:minmax(0,1fr); align-content:start; justify-items:center; text-align:center; gap:28px; padding-top:88px; } .fx .hero.pin .pocket .phone { --w:min(76vw,330px); margin:0; } .pocket .lead { margin-top:10px; font-size:1.05rem; }
@@ -334,18 +340,23 @@ footer { padding:56px 0 0; overflow:hidden; font-size:.92rem; color:var(--soft);
 
 </div></section>
 
-<section class="end dark" id="end"><div class="photo" id="photo"><picture><source media="(max-width:860px)" srcset="images/landing/keyboard-phone.webp" width="960" height="1200"><img class="on" src="images/landing/keyboard.webp" width="2400" height="1500" alt="" loading="lazy"></picture><picture><source media="(max-width:860px)" srcset="images/landing/keyboard-off-phone.webp" width="960" height="1200"><img class="off" src="images/landing/keyboard-off.webp" width="2400" height="1500" alt="" loading="lazy"></picture><i></i></div><div class="wrap">
-  <h2>Travel light. Keep your Mac.</h2>
-  <p class="lead">It's free, and the code is open. If it helps you on a trip, a star on GitHub helps other developers find it.</p>
-  <div class="acts"><a class="btn" href="https://github.com/ani4aniket/mac-control/releases/latest">Download for Mac</a><a class="btn quiet" href="https://github.com/ani4aniket/mac-control">Star it on GitHub</a></div>
-</div></section>
 </main>
 
-<footer><div class="wrap"><div class="fname"><img src="images/logo.png" alt="" width="36" height="36" loading="lazy"><p><b>Mac Ctrl</b><br>Control your Mac from your phone, wherever you are.</p></div>
-  <a href="setup.html">Setup</a><a href="https://github.com/ani4aniket/mac-control">Source code</a><a href="https://github.com/ani4aniket/mac-control/issues">Get help</a><a href="https://github.com/ani4aniket/mac-control/blob/main/LICENSE">MIT license</a>
-  <p>Not affiliated with Apple, Tailscale, Telegram or Anthropic. Pictures use example projects.</p>
-  <svg class="big" viewBox="0 0 1000 196" aria-hidden="true"><text x="-14" y="193" textLength="1020" lengthAdjust="spacing">Mac Ctrl</text></svg>
-</div></footer>
+<footer class="dark" id="end">
+<div class="desk"><div class="photo" id="photo" aria-hidden="true"><picture><source media="(max-width:860px)" srcset="images/landing/keyboard-off-phone.webp" width="960" height="1200"><img src="images/landing/keyboard-off.webp" width="2400" height="1500" alt="" loading="lazy"></picture><picture><source media="(max-width:860px)" srcset="images/landing/keyboard-phone.webp" width="960" height="1200"><img class="on" src="images/landing/keyboard.webp" width="2400" height="1500" alt="" loading="lazy"></picture></div><div class="wrap">
+  <div class="close">
+    <div><h2>Travel light.<br>Keep your Mac.</h2>
+      <p class="lead">It's free, and the code is open. If it helps you on a trip, a star on GitHub helps other developers find it.</p>
+      <div class="acts"><a class="btn" href="https://github.com/ani4aniket/mac-control/releases/latest">Download for Mac</a><a class="btn quiet" href="https://github.com/ani4aniket/mac-control">Star it on GitHub</a></div></div>
+    <nav aria-label="Footer">
+      <ul><li><a href="#features">Features</a></li><li><a href="setup.html">Setup guide</a></li><li><a href="#security">Security</a></li></ul>
+      <ul><li><a href="https://github.com/ani4aniket/mac-control">Source code</a></li><li><a href="https://github.com/ani4aniket/mac-control/releases">Versions</a></li><li><a href="https://github.com/ani4aniket/mac-control/issues">Get help</a></li></ul>
+    </nav>
+  </div>
+  <div class="legal"><p>Not affiliated with Apple, Tailscale, Telegram or Anthropic. Pictures use example projects.</p><a href="https://github.com/ani4aniket/mac-control/blob/main/LICENSE">MIT license</a></div>
+</div></div>
+<svg class="big" viewBox="0 0 1000 170" aria-hidden="true"><text x="3" y="190" textLength="994" lengthAdjust="spacing">Mac Ctrl</text></svg><i id="last"></i>
+</footer>
 
 <script>
 // Light or dark: white until someone chooses, then their choice is remembered on both pages.
@@ -435,6 +446,9 @@ $('speed').addEventListener('input', () => { held = true; signal(); });
 if (!document.documentElement.classList.contains('fx')) $('speed').value = 135;
 signal();
 
+/* The ctrl key is a switch: on at the very end of the page, off once you move up. The gap between the two keeps a bounce at the end from flickering. */
+new IntersectionObserver(([e]) => { if (e.intersectionRatio >= .7) $('photo').classList.add('lit'); else if (e.intersectionRatio < .15) $('photo').classList.remove('lit'); }, { threshold: [0, .15, .7, 1] }).observe($('last'));
+
 /* Scroll scenes. Sizes are measured once per layout; scrolling only moves, fades and clips. */
 if (document.documentElement.classList.contains('fx')) {
   const clamp = (v) => Math.min(1, Math.max(0, v)), part = (p, a, b) => clamp((p - a) / (b - a)), soft = (t) => t * t * (3 - 2 * t), mix = (a, b, t) => a + (b - a) * t;
@@ -512,8 +526,6 @@ if (document.documentElement.classList.contains('fx')) {
   /* A conversation has an order, so the messages arrive in it, once. */
   const chat = document.querySelector('.chat'); chat.classList.add('wait');
   [0, 260, 620, 840, 1260, 1480].forEach((d, i) => chat.children[i].style.setProperty('--d', d + 'ms'));
-  const photo = $('photo'); photo.classList.add('wait');
-  new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { photo.classList.remove('wait'); o.disconnect(); } }, { threshold:.5 }).observe(photo.lastElementChild);
   new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { chat.classList.remove('wait'); o.disconnect(); } }, { threshold: .35 }).observe(chat);
   const steps = document.querySelector('.steps'); steps.classList.add('wait');
   new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { steps.classList.remove('wait'); o.disconnect(); } }, { threshold: .6 }).observe(steps);
