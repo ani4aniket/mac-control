@@ -11,6 +11,7 @@ import json
 import os
 import re
 import shlex
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from dotenv import dotenv_values
@@ -22,13 +23,13 @@ CHAT_TIMEOUT = int(os.environ.get("CHAT_TIMEOUT_SEC", "120"))
 MAX_STEPS = 25
 
 ACTIONS = ["done", "shell", "cd", "screenshot", "send_file", "open",
-           "mac_control", "terminal_show", "terminal_view", "terminal_type", "terminal_keys", "look", "picture", "click", "double_click", "scroll",
-           "type_text", "press_key"]
+           "mac_control", "terminal_show", "terminal_view", "terminal_type", "terminal_keys", "look", "picture", "click", "double_click", "right_click",
+           "hover", "drag", "scroll", "type_text", "press_key", "save_task", "saved_tasks"]
 SCHEMA = {
     "type": "object", "additionalProperties": False, "required": ["action", "arg", "message"],
     "properties": {
         "action": {"type": "string", "enum": ACTIONS},
-        "arg": {"type": "string", "description": "What the action needs; empty for done, screenshot, look, picture, mac_control, terminal_show, terminal_view"},
+        "arg": {"type": "string", "description": "What the action needs; empty for done, screenshot, look, picture, mac_control, terminal_show, terminal_view, saved_tasks"},
         "message": {"type": "string", "description": "done: the reply to the user. Otherwise: a few words on what this step does"},
     },
 }
@@ -56,9 +57,19 @@ Actions (arg):
 - picture: get an image of the Mac's screen. Only when the list doesn't show what you need, such as images or layout.
 - click, double_click: an item's number from the list, e.g. "12". If it has no number: "x,y" in pixels, which only works
   when the latest RESULT came with an image.
+- right_click: the same, with the right button. It opens the item's menu, and you then get that menu as the list: click what
+  you need in it, or press_key esc to close it. Use it when the user asks for it or the thing is only in that menu.
+- hover: the same, but only points at it, for things that appear when the pointer is there
+- drag: from one item to another, "12 to 15", or "x,y to x,y" on an image. The user always has to approve it, so use it only
+  when nothing else does the job. To move files, use shell.
 - scroll: "12,up" or "12,down" to scroll the area that item is in (or "x,y,down" on an image)
 - type_text: types into whatever has the cursor on the Mac's screen
 - press_key: key or shortcut on the Mac, e.g. return, cmd+t
+- save_task: something to do later or again and again, also reminders. arg: "HH:MM when | what to do", where when is daily,
+  weekdays, weekends, days such as mon,thu, or one date such as 2026-12-31. E.g. "09:00 daily | Read my unread Slack messages
+  and tell me who wrote what". "What to do" is a message to you in the user's name that has to make sense on its own: include
+  names and details from this conversation. Ask if the time is missing. The program shows it to the user to approve.
+- saved_tasks: sends the user the list of saved tasks, with buttons to run, pause or delete them
 - done: finished, or a question, or nothing to do. Put the reply in "message".
   It ends the job, so never use it to say what you are about to do or are checking: take that step instead.
 
@@ -105,44 +116,114 @@ def current_model():
     return dotenv_values(Path(__file__).with_name(".env")).get("CHAT_MODEL") or "sonnet"
 
 
+class Claude:
+    """A running Claude Code that answers one message after another. Starting it takes a second, so it is kept between steps."""
+
+    def __init__(self, model, session, cwd):
+        self.model, self.session, self.cwd, self.proc, self.errors, self.used = model, session, cwd, None, b"", 0
+
+    async def start(self):
+        cmd = [CLAUDE_BIN, "-p", "--model", self.model, "--tools", "", "--strict-mcp-config", "--setting-sources", "",
+               "--disable-slash-commands", "--system-prompt", SYSTEM, "--json-schema", json.dumps(SCHEMA),
+               "--input-format", "stream-json", "--output-format", "stream-json", "--verbose"]
+        if self.session:
+            cmd += ["--resume", self.session]
+        env = dict(os.environ)
+        if CLAUDE_TOKEN:
+            env["CLAUDE_CODE_OAUTH_TOKEN"] = CLAUDE_TOKEN
+        try:
+            self.proc = await asyncio.create_subprocess_exec(
+                *cmd, cwd=self.cwd, env=env, stdin=asyncio.subprocess.PIPE, limit=2 ** 26,
+                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+        except FileNotFoundError:
+            raise ChatError("Claude Code isn't installed on the Mac ({}), so direct chat is off. Commands still work: /help".format(CLAUDE_BIN))
+        self.reading = asyncio.create_task(self.read_errors())
+
+    async def read_errors(self):
+        while True:
+            part = await self.proc.stderr.read(4096)
+            if not part:
+                return
+            self.errors = (self.errors + part)[-1000:]
+
+    def alive(self):
+        return self.proc is not None and self.proc.returncode is None
+
+    async def answer(self, message):
+        """The result event for this message, or None if Claude ended without one."""
+        try:
+            self.proc.stdin.write(message)
+            await self.proc.stdin.drain()
+        except (ConnectionError, RuntimeError):
+            return None
+        while True:
+            line = await self.proc.stdout.readline()
+            if not line:
+                return None
+            try:
+                event = json.loads(line)
+            except ValueError:
+                self.errors = (self.errors + line)[-1000:]
+                continue
+            if isinstance(event, dict) and event.get("type") == "result":
+                return event
+
+    def kill(self):
+        if self.alive():
+            self.proc.kill()
+
+
+KEPT = None        # the Claude that is waiting for the next step
+KEEP_IDLE = 600    # seconds
+
+
+def keep(claude):
+    global KEPT
+    if KEPT:
+        KEPT.kill()
+    KEPT, claude.used = claude, claude.used + 1
+    asyncio.get_running_loop().call_later(KEEP_IDLE, forget_idle, claude, claude.used)
+
+
+def forget_idle(claude, used):
+    global KEPT
+    if KEPT is claude and claude.used == used:
+        KEPT = None
+        claude.kill()
+
+
 async def ask(prompt, session, cwd, image=None):
     """One turn with Claude, optionally with a JPEG of the screen. Returns (step dict, session id)."""
+    global KEPT
     content = [{"type": "text", "text": prompt}]
     if image:
         content.insert(0, {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
                                                        "data": base64.b64encode(image).decode()}})
-    message = json.dumps({"type": "user", "message": {"role": "user", "content": content}}) + "\n"
-    cmd = [CLAUDE_BIN, "-p", "--model", current_model(), "--tools", "", "--strict-mcp-config", "--setting-sources", "",
-           "--disable-slash-commands", "--system-prompt", SYSTEM, "--json-schema", json.dumps(SCHEMA),
-           "--input-format", "stream-json", "--output-format", "stream-json", "--verbose"]
-    if session:
-        cmd += ["--resume", session]
-    env = dict(os.environ)
-    if CLAUDE_TOKEN:
-        env["CLAUDE_CODE_OAUTH_TOKEN"] = CLAUDE_TOKEN
+    message = (json.dumps({"type": "user", "message": {"role": "user", "content": content}}) + "\n").encode()
+    model = current_model()
+    claude, KEPT = KEPT, None  # taken out while it works, so nothing else can talk to it
+    if claude and not (claude.alive() and session and (claude.session, claude.model) == (session, model)):
+        claude.kill()  # another conversation or model
+        claude = None
+    kept, data = claude is not None, None
+    claude = claude or Claude(model, session, cwd)
     try:
-        proc = await asyncio.create_subprocess_exec(
-            *cmd, cwd=cwd, env=env, stdin=asyncio.subprocess.PIPE,
-            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
-    except FileNotFoundError:
-        raise ChatError("Claude Code isn't installed on the Mac ({}), so direct chat is off. Commands still work: /help".format(CLAUDE_BIN))
-    try:
-        out, err = await asyncio.wait_for(proc.communicate(message.encode()), CHAT_TIMEOUT)
+        if not kept:
+            await claude.start()
+        data = await asyncio.wait_for(claude.answer(message), CHAT_TIMEOUT)
+        if data is None and kept:  # it had ended in the meantime: start it again
+            claude.kill()
+            claude = Claude(model, session, cwd)
+            await claude.start()
+            data = await asyncio.wait_for(claude.answer(message), CHAT_TIMEOUT)
     except asyncio.TimeoutError:
         raise ChatError("No answer after {} s. Please try again.".format(CHAT_TIMEOUT))
     finally:
-        if proc.returncode is None:
-            proc.kill()
-    data = None
-    for line in out.decode("utf-8", "replace").splitlines():
-        try:
-            event = json.loads(line)
-        except ValueError:
-            continue
-        if isinstance(event, dict) and event.get("type") == "result":
-            data = event
+        if data is None or data.get("is_error"):  # also after /stop: a late answer must not be taken for the next one
+            claude.kill()
     if data is None:
-        raise ChatError("Couldn't understand Claude's answer: " + (err or out).decode("utf-8", "replace").strip()[-300:])
+        await asyncio.wait([claude.reading], timeout=2)
+        raise ChatError("Couldn't understand Claude's answer: " + claude.errors.decode("utf-8", "replace").strip()[-300:])
     if data.get("is_error"):
         text = str(data.get("result") or data.get("subtype") or "unknown error")
         if re.search(r"authenticat|login|log in|sign in", text, re.I):
@@ -151,10 +232,12 @@ async def ask(prompt, session, cwd, image=None):
                              "Claude is signed out on the Mac. Run this in the Mac's terminal:\nclaude auth login\n\n") +
                             "Commands still work: /help")
         raise ChatError("Claude had a problem: " + text[:300])
+    claude.session = data.get("session_id") or session
+    keep(claude)
     step = data.get("structured_output")
     if not isinstance(step, dict) or step.get("action") not in ACTIONS:
         raise ChatError("Claude gave an answer I couldn't use. Please try rewording it.")
-    return {k: str(step.get(k) or "") for k in ("action", "arg", "message")}, data.get("session_id") or session
+    return {k: str(step.get(k) or "") for k in ("action", "arg", "message")}, claude.session
 
 
 def guessed_address(url, known):
@@ -280,7 +363,7 @@ def _drop_safe_exec(args):
 
 def needs_ok(action, arg, step_no, cwd):
     arg = arg.strip()
-    if action in ("done", "cd", "screenshot", "mac_control", "terminal_show", "terminal_view"):
+    if action in ("done", "cd", "screenshot", "mac_control", "terminal_show", "terminal_view", "saved_tasks"):
         return False
     if action == "shell":
         return bool(SECRET.search(os.path.realpath(cwd))) or not shell_is_safe(arg)
@@ -300,7 +383,7 @@ def needs_ok(action, arg, step_no, cwd):
 
 # ------------------------------------------------------------------ the same question for the screen
 # "info" is what macOS itself says is on the screen (axscreen.swift), not what Claude says. No info means ask.
-SCREEN_ACTIONS = {"look", "picture", "click", "double_click", "scroll", "type_text", "press_key"}
+SCREEN_ACTIONS = {"look", "picture", "click", "double_click", "right_click", "hover", "drag", "scroll", "type_text", "press_key"}
 NEVER_LOOK = re.compile(r"1password|bitwarden|keychain|passwords|lastpass|dashlane|SecurityAgent|loginwindow", re.I)
 ALWAYS_ASK = re.compile(r"systempreferences|systemsettings|terminal|iterm|warp|ghostty|claude|anthropic|mac-?control|scripteditor"
                         r"|automator|shortcuts|ActivityMonitor|installer|UserNotificationCenter|CoreServicesUIAgent", re.I)
@@ -314,6 +397,9 @@ SAFE_BUTTON = re.compile(r"\b(search|find|back|next|previous|home|dms|direct mes
                          r"|expand|collapse|menu|more|filter|view|close|scroll|jump|details|latest|unreads?|channels?|people)\b", re.I)
 OPEN_ROLES = {"AXTextField", "AXTextArea", "AXComboBox", "AXSearchField", "AXLink", "AXRow", "AXCell", "AXStaticText",
               "AXMenuBarItem", "AXDisclosureTriangle", "AXRadioButton"}
+# Things in a menu that only copy, show or sort. Everything else in a menu asks.
+SAFE_MENU = re.compile(r"(copy( [\w ]+)?|open( link)? in (a )?new (tab|window)|get info|quick look.*|select all|find.*|look up.*"
+                       r"|(show|hide|view|sort|group|use groups?)\b.*|zoom (in|out)|actual size|inspect( element)?|back|forward)", re.I)
 SAFE_SHORTCUTS = {"cmd+k", "cmd+f", "cmd+l", "cmd+t", "cmd+n", "tab", "shift+tab"}
 SEARCH_FIELD = re.compile(r"\b(search|find|query|address|jump to|looking for)\b", re.I)
 
@@ -332,10 +418,14 @@ def screen_blocked(info):
 
 
 def screen_needs_ok(action, arg, info):
-    if action in ("look", "picture", "scroll"):
+    if action in ("look", "picture", "scroll", "hover"):
         return False
+    if action == "drag":
+        return True
     if not info or info.get("error") or ALWAYS_ASK.search(info.get("bundle", "") + " " + info.get("app", "")):
         return True
+    if action == "right_click":
+        return False  # it only opens a menu; what is picked there is judged by its own name
     if action in ("click", "double_click"):
         if action == "double_click" and info.get("bundle") == "com.apple.finder":
             return True  # it could start a program
@@ -343,6 +433,8 @@ def screen_needs_ok(action, arg, info):
         label = " ".join(target.get("names") or [])
         if not label or RISKY_NAME.search(label):
             return True
+        if target.get("role") == "AXMenuItem":
+            return not all(SAFE_MENU.fullmatch(n.strip()) for n in target["names"])
         return target.get("role") not in OPEN_ROLES and not (target.get("role", "").endswith("Button") and SAFE_BUTTON.search(label))
     focus = info.get("focus") or {}
     if action == "type_text":
@@ -362,6 +454,84 @@ def screen_signature(action, info):
     part = part or {}
     window = re.sub(r"[^\w]|\d", "", info.get("window", ""))  # ignore unread counters
     return (info.get("bundle"), window, part.get("role"), tuple(part.get("names") or ()), part.get("value"))
+
+
+# ------------------------------------------------------------------ "Always allow this"
+# Offered only for the very same step again, and never for anything that sends, deletes, buys, installs or can't be undone.
+NEVER_ALWAYS = re.compile(
+    r"[`<>]|\$\(|\b(rm|rmdir|unlink|trash|shred|srm|mv|dd|truncate|sudo|su|doas|kill|killall|pkill|shutdown|reboot|halt|osascript|shortcuts"
+    r"|curl|wget|nc|ssh|scp|sftp|rsync|ftp|mail|mailx|sendmail|eval|exec|source|xargs|diskutil|launchctl|crontab|defaults|chmod|chown|security"
+    r"|tccutil|csrutil|spctl|push|reset|clean|checkout|restore|rebase|merge|publish|deploy|release|install|uninstall|upgrade|update|delete"
+    r"|remove|drop|destroy|prune|send|post|put|patch|message|buy|pay|order|login|logout|auth)\b|(^|[;&|]\s*)\w*sh\b|\s-(c|e|delete)\b", re.I)
+BROWSER = re.compile(r"chrome|safari|firefox|brave|edgemac|thebrowser|opera|vivaldi", re.I)
+
+
+def always_rule(action, arg, info=None, cwd=""):
+    """What "Always allow this" would allow, as (key, words for the owner). None if this step must ask every time."""
+    arg, info = arg.strip(), info or {}
+    if action == "shell":
+        if not arg or len(arg) > 300 or not arg.isprintable() or NEVER_ALWAYS.search(arg) or SECRET.search(arg) or SECRET.search(os.path.realpath(cwd)):
+            return None
+        return ["shell", os.path.realpath(cwd), arg], "Run in {}: {}".format(os.path.basename(cwd) or cwd, arg)
+    if action == "open":
+        if SENDING_URL.search(arg) or SECRET.search(arg) or "://" in arg and not re.fullmatch(r"https?://\S+", arg):
+            return None
+        return ["open", arg], "Open " + arg
+    if action in ("click", "double_click"):
+        target, app = info.get("target") or {}, info.get("bundle", "") + " " + info.get("app", "")
+        label = " / ".join(target.get("names") or [])
+        if not label or RISKY_NAME.search(label) or ALWAYS_ASK.search(app) or NEVER_LOOK.search(app) or info.get("bundle") == "com.apple.finder":
+            return None
+        page = re.sub(r"[^\w]|\d", "", info.get("window", "")) if BROWSER.search(app) else ""  # a button on one page isn't that on another
+        return ([action, info.get("bundle"), page, target.get("role"), label],
+                "{} \"{}\" in {}".format("Click" if action == "click" else "Double-click", label, info.get("app") or "?"))
+    return None
+
+
+# ------------------------------------------------------------------ saved tasks
+DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+EVERY = {"daily": DAYS, "weekdays": DAYS[:5], "weekends": DAYS[5:]}
+
+
+def parse_task(arg, now):
+    """"09:00 daily | do this" as {"time", "when", "text", "next"}. Raises ValueError with the reason."""
+    m = re.fullmatch(r"\s*(\d{1,2}):(\d{2})\s+([\w, -]+?)\s*\|\s*(.+?)\s*", arg, re.S)
+    if not m or int(m.group(1)) > 23 or int(m.group(2)) > 59:
+        raise ValueError('arg must look like "09:00 daily | what to do"')
+    when = re.sub(r"\s", "", m.group(3).lower())
+    if re.fullmatch(r"\d{4}-\d\d-\d\d", when):
+        datetime.strptime(when, "%Y-%m-%d")
+    elif when not in EVERY:
+        days = [d[:3] for d in when.split(",")]
+        if not all(d in DAYS for d in days):
+            raise ValueError("when must be daily, weekdays, weekends, days such as mon,thu, or a date such as 2026-12-31")
+        when = ",".join(d for d in DAYS if d in days)
+    task = {"time": "{:02d}:{}".format(int(m.group(1)), m.group(2)), "when": when, "text": m.group(4)[:1500]}
+    task["next"] = next_run(task, now)
+    if task["next"] is None:
+        raise ValueError("that time has already passed. It is {} now.".format(now.strftime("%Y-%m-%d %H:%M")))
+    return task
+
+
+def next_run(task, after):
+    """The next time after "after" (a datetime), in seconds since 1970, or None."""
+    hour, minute = map(int, task["time"].split(":"))
+    if task["when"][0].isdigit():
+        at = datetime.strptime(task["when"], "%Y-%m-%d").replace(hour=hour, minute=minute)
+        return at.timestamp() if at > after else None
+    days = EVERY.get(task["when"]) or task["when"].split(",")
+    for n in range(8):
+        at = (after + timedelta(days=n)).replace(hour=hour, minute=minute, second=0, microsecond=0)
+        if at > after and DAYS[at.weekday()] in days:
+            return at.timestamp()
+
+
+def when_words(task):
+    when = {"daily": "Every day", "weekdays": "Monday to Friday", "weekends": "Saturday and Sunday"}.get(task["when"])
+    if not when:
+        when = (datetime.strptime(task["when"], "%Y-%m-%d").strftime("%a %-d %b %Y") if task["when"][0].isdigit()
+                else "Every " + ", ".join(d.capitalize() for d in task["when"].split(",")))
+    return "{} at {}".format(when, task["time"])
 
 
 # ------------------------------------------------------------------ the numbered list Claude picks from
@@ -450,7 +620,7 @@ class ScreenList:
             text = text[:LIST_MAX] + "\n…(list cut short: scroll, or use picture)"
         if info.get("unnamed"):
             text += "\n({} more buttons have no name: use picture to see them)".format(info["unnamed"])
-        return "Items in the window:\n" + text
+        return ("A menu is open. Click something in it, or press esc to close it:\n" if info.get("menu") else "Items in the window:\n") + text
 
     def thin(self):
         """Too little to work with, as in apps that don't name their buttons, so Claude should get a picture too."""

@@ -37,6 +37,13 @@ open -e ~/.tg-agent/.env     # paste token + user ID, set DEFAULT_PROJECT_DIR
 - Harmless steps run straight away: look-only commands, screenshots, ordinary files, apps and sites you ask for, new folders. Anything else, or anything the bot doesn't recognise, waits for **Run** or **Cancel**. Sending an email or message always asks, and pressing Return first shows you a screenshot so you can check the name and text. The bot decides this (`needs_ok` in `chat.py`), not the AI.
 - One message shows each step as it happens, with a small picture of the screen and a **Stop** button. No picture is taken while the Mac is locked or a password is in front.
 - Screen control: Claude can look at the screen, click, scroll and type in apps. It gets a numbered list of the window's buttons and text and clicks by number; a screenshot is only taken when the list isn't enough. `axscreen` (built from `axscreen.swift` by `install.sh`) tells the bot the real name of what is under each click. Opening, searching and typing run by themselves; sending, deleting, buying, unknown buttons and sensitive apps ask, with a screenshot. It stays off password boxes, password apps and the lock screen. The list, and any screenshot it takes, goes to Claude.
+- **Always allow this** is offered with the question for steps that are safe to repeat. It covers only that exact command in that folder, or that exact button in that app, never sending, deleting, buying, installing or dragging. `/allowed` lists them, and a tap makes one ask again.
+- **Right-click, hover and drag:** the agent can open an item's right-click menu and pick from it. Copying, showing and sorting run by themselves; anything else in a menu asks. A drag always asks, with both ends marked in the picture.
+- **Voice messages:** speak instead of typing. The Mac turns it into text itself (macOS 26 or newer, in the Mac's own language) and does what you asked. When it is simply done you see the finished steps and no further message: it only writes back if you asked something, if something didn't work, or if it has a question. Risky steps still ask first. The recording isn't kept. A voice message you forward is only written out, never acted on.
+- **Talk on the dashboard:** open Screen and turn on **Talk to the agent**. The microphone then stays on, and each thing you say is done when you pause. It shows what it heard and what it is doing, and never speaks. Say "stop" to stop a task. Risky steps show Run and Cancel on the page. Leaving the page turns the microphone off. The recordings go only to your Mac.
+- **Better hearing (optional):** install Whisper, which then listens along with macOS, so that Claude can compare the two. It needs `brew install whisper-cpp` and a model such as [ggml-large-v3-turbo-q5_0.bin](https://huggingface.co/ggerganov/whisper.cpp) (574 MB) in `~/Library/Application Support/Mac Ctrl/speech`. It runs on your Mac.
+- **Saved tasks:** "every morning at 9, tell me my unread Slack messages" or "remind me tomorrow at 5 to call mum". You approve the time and the words once. Risky steps still ask when it runs. `/tasks` lists them with buttons to run, pause or delete. If the Mac was off, a task still runs up to an hour late; after that you get a message that it was missed.
+- Claude Code stays open between steps and closes after 10 minutes without one, so each step is about a second faster.
 - `/menu` shows tap buttons for common things. `/mac` gives the Mac Ctrl link and, on a tap, a 6-character sign-in code that works once, for 5 minutes. Claude never sees it.
 - Choose the Claude model (Haiku, Sonnet or Opus) in the dashboard: Agents → Telegram agent → Settings. It applies from your next message.
 - `/stop` cancels the job and `/new` forgets the conversation, which also happens after an hour of silence.
@@ -58,10 +65,10 @@ When you close the last terminal, it stays closed. Only `/term` and `/term new` 
 **Screen and mouse:**
 ```
 /shot grid        → screenshot with numbered lines every 100 px
-/click 640 380    /click 640 380 2   /type hello   /key cmd+t   /key return
+/click 640 380    /click 640 380 2   /click 640 380 r   /type hello   /key cmd+t   /key return
 /open github.com  /open Xcode       /file ~/Desktop/report.pdf
 ```
-You can also send a photo or file: it's saved to `~/Downloads/telegram-inbox`.
+You can also send a photo, sound file or other file: it's saved to `~/Downloads/telegram-inbox`.
 
 **Simulator:**
 ```

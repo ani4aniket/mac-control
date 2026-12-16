@@ -77,6 +77,9 @@ if CommandLine.arguments.count >= 2, CommandLine.arguments[1] == "--cursor" {  /
 if CommandLine.arguments.count >= 2, CommandLine.arguments[1] == "--stream" {  // "--stream 1280": the dashboard's live picture
     ScreenStream.run(Array(CommandLine.arguments.dropFirst(2)))
 }
+if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--hear" {  // "--hear voice.oga": what is said in it
+    Hear.run(CommandLine.arguments[2])
+}
 if CommandLine.arguments.count >= 2, CommandLine.arguments[1] == "--folders" {  // which of the usual folders open
     print(json(Folders.readable()))
     exit(0)

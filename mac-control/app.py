@@ -25,6 +25,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import wave
 import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -1395,15 +1396,81 @@ class LivePicture:
         self.proc.wait()
 
 
-@app.route("/api/live", websocket=True)
-def api_live():
-    """One open line for the Screen page: pictures go out, trackpad moves come in. Signing in was checked in guard()."""
+def _websocket_asked():
+    """(key, socket, None), or why this page can't have an open line as the third."""
     origin = request.headers.get("Origin", "").split("://")[-1]
     key, sock = request.headers.get("Sec-WebSocket-Key"), request.environ.get("werkzeug.socket")
     if origin not in (request.host, request.headers.get("X-Forwarded-Host")):  # another website, or a shared app on another port
-        return jsonify(error="Bad request origin"), 403
+        return None, None, (jsonify(error="Bad request origin"), 403)
     if not key or not sock or request.headers.get("Upgrade", "").lower() != "websocket":
-        return jsonify(error="Only for the Screen page"), 400
+        return None, None, (jsonify(error="Only for the Screen page"), 400)
+    return key, sock, None
+
+
+TALK_SOCKET = Path("~/.tg-agent/talk.sock").expanduser()  # opened by bot.py, which does what is said
+TALK_MAX = 16000 * 2 * 40  # bytes: 40 seconds
+
+
+@app.route("/api/talk", websocket=True)
+def api_talk():
+    """One open line for Talk: what the page records goes to the agent, and what the agent does comes back."""
+    key, sock, refused = _websocket_asked()
+    if refused:
+        return refused
+    agent, sound = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM), b""
+    try:
+        ws = WebSocket(sock, key)
+        try:
+            agent.connect(str(TALK_SOCKET))
+        except OSError:
+            ws.say(fatal="The Telegram agent isn't running. Start it under More, Agents. It does what you say.")
+            raise
+
+        def back():
+            try:
+                with agent.makefile("rb") as lines:
+                    for line in lines:
+                        ws.send(line.strip(), 1)
+                ws.say(fatal="The agent stopped. Turn Talk on again in a moment.")
+            except (OSError, ValueError):
+                pass
+        threading.Thread(target=back, daemon=True).start()
+        ws.say(ready=True)
+        while True:
+            msg = json.loads(ws.receive())
+            if "pcm" in msg and len(sound) < TALK_MAX:
+                sound += base64.b64decode(msg["pcm"])
+            if msg.get("drop"):
+                sound = b""
+            if msg.get("end") and sound:
+                fd, path = tempfile.mkstemp(suffix=".wav", prefix="mac-control-talk-")
+                with os.fdopen(fd, "wb") as f, wave.open(f, "wb") as w:
+                    w.setnchannels(1)
+                    w.setsampwidth(2)
+                    w.setframerate(16000)
+                    w.writeframes(sound[:len(sound) & ~1])
+                sound = b""
+                agent.sendall(json.dumps({"wav": path}).encode() + b"\n")  # the agent deletes it
+            if "tap" in msg:
+                agent.sendall(json.dumps({"tap": str(msg["tap"])[:60]}).encode() + b"\n")
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        pass  # the page was closed, or sent nonsense
+    finally:
+        for s in (agent, sock):
+            try:
+                s.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+        agent.close()
+    return Response(status=204)
+
+
+@app.route("/api/live", websocket=True)
+def api_live():
+    """One open line for the Screen page: pictures go out, trackpad moves come in. Signing in was checked in guard()."""
+    key, sock, refused = _websocket_asked()
+    if refused:
+        return refused
     picture, held = None, False
     try:
         ws = WebSocket(sock, key)

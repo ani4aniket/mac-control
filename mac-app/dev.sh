@@ -79,6 +79,12 @@ case "${1:-}" in
     print ">> Done. At the next build macOS asks whether codesign may use it: type this Mac's password and choose Always Allow."
     print ">> Allow the app's permissions once more after that build. From then on they stay." ;;
   --watch)
+    # Two of these would build over each other and leave a broken app.
+    running="$HERE/build/dev-watch.pid"; mkdir -p "$HERE/build"
+    if other="$(cat "$running" 2>/dev/null)" && [[ -n "$other" ]] && ps -o command= -p "$other" | grep -q 'dev.sh --watch'; then
+      print "It is already running in another Terminal window or tab. Use that one, or press Ctrl+C there first."; exit 1
+    fi
+    print $$ > "$running"
     last="$(saved)"; go
     print ">> Watching. Save a file to build again, or press Ctrl+C to stop."
     while sleep 1; do

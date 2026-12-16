@@ -2,6 +2,9 @@
 //   axscreen front          app, window, and the field that has the cursor
 //   axscreen list           the same, plus everything visible in that window: things to click, and text
 //   axscreen at X Y         the same, plus the thing under that point
+//   axscreen list X Y       only the menu that is open at that point, such as after a right-click; without one, as "list"
+//   axscreen hover X Y      point there without clicking
+//   axscreen drag X Y X Y   drag from the first point to the second
 //   axscreen scroll X Y N   scroll at that point (N > 0 is up)
 // Needs the Accessibility permission, which it gets from Mac Ctrl when the bot starts it.
 import AppKit
@@ -72,7 +75,8 @@ struct Lister {
         if visible && pressable.contains(role) {
             var own = names(e)
             if own.isEmpty { own = Array(childNames(e, 4).prefix(6)) }
-            if own.isEmpty && !editable(e) { unnamed += 1 } else {
+            if own.isEmpty && role == "AXMenuItem" {}  // a line between menu items
+            else if own.isEmpty && !editable(e) { unnamed += 1 } else {
                 var item: [String: Any] = ["role": role, "names": own, "x": Int(part.midX), "y": Int(part.midY)]
                 if secure(e) { item["secure"] = true }
                 else if editable(e) { item["value"] = String(text(e, "AXValue").prefix(300)) }
@@ -96,6 +100,22 @@ struct Lister {
         if role == "AXWebArea" { pages += 1; if items.count == already { emptyPages += 1 } }
     }
 }
+/// The menu that is open next to a point: on whichever side has room, and a bit away from it above the Dock.
+func menu(near p: CGPoint) -> AXUIElement? {
+    for far in [12.0, 36, 80, 130] { for (dx, dy) in [(8.0, far), (-8, far), (8, -far), (-8, -far)] {
+        var hit: AXUIElement?
+        guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(p.x + dx), Float(p.y + dy), &hit) == .success, var e = hit else { continue }
+        for _ in 0..<8 {
+            if text(e, "AXRole") == "AXMenu" { return e }
+            guard let up = element(e, "AXParent") else { break }
+            e = up
+        }
+    } }
+    return nil
+}
+func mouse(_ type: CGEventType, _ p: CGPoint) {
+    CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: p, mouseButton: .left)?.post(tap: .cghidEventTap)
+}
 func fail(_ m: String) -> Never { print("{\"error\":\"\(m)\"}"); exit(1) }
 
 let args = CommandLine.arguments
@@ -111,6 +131,27 @@ if args[1] == "scroll", args.count == 5, let x = Double(args[2]), let y = Double
         usleep(30_000)
     }
     usleep(200_000)
+    print("{\"ok\":true}")
+    exit(0)
+}
+
+if args[1] == "hover", args.count == 4, let x = Double(args[2]), let y = Double(args[3]) {
+    mouse(.mouseMoved, CGPoint(x: x - 2, y: y)); usleep(50_000)
+    mouse(.mouseMoved, CGPoint(x: x, y: y)); usleep(900_000)  // tooltips take a moment
+    print("{\"ok\":true}")
+    exit(0)
+}
+if args[1] == "drag", args.count == 6, let x = Double(args[2]), let y = Double(args[3]), let x2 = Double(args[4]), let y2 = Double(args[5]) {
+    for s in [SIGTERM, SIGINT, SIGHUP] { signal(s, SIG_IGN) }  // never stop with the button held down
+    let a = CGPoint(x: x, y: y), b = CGPoint(x: x2, y: y2)
+    mouse(.mouseMoved, a); usleep(80_000)
+    mouse(.leftMouseDown, a); usleep(300_000)
+    for n in 1...30 {
+        let t = Double(n) / 30
+        mouse(.leftMouseDragged, CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t)); usleep(16_000)
+    }
+    usleep(400_000)  // so what is below it notices
+    mouse(.leftMouseDragged, b); mouse(.leftMouseUp, b); usleep(200_000)
     print("{\"ok\":true}")
     exit(0)
 }
@@ -137,15 +178,19 @@ if args[1] == "front" || args[1] == "list" {
         for attempt in 0..<7 {  // an app that was just opened may need a moment
             if attempt > 0 { usleep(500_000) }
             lister = Lister()
+            if args.count == 4, attempt < 3, let x = Double(args[2]), let y = Double(args[3]), let open = menu(near: CGPoint(x: x, y: y)) {
+                lister.walk(open, all, 12, false)
+                if !lister.items.isEmpty { out["menu"] = true; break }
+            }
             for k in get(front, "AXChildren") as? [AXUIElement] ?? [] where text(k, "AXRole") == "AXMenu" { lister.walk(k, all, 12, false) }
             if let w = element(front, "AXFocusedWindow") ?? element(front, "AXMainWindow") { lister.walk(w, all, 60, false) }
             let waking = lister.pages == lister.emptyPages && (chromium || lister.pages > 0)
             if waking ? lister.cut : lister.items.count > 8 || attempt >= 3 { break }
         }
-        if let bar = element(front, "AXMenuBar") { lister.walk(bar, all, 12, false) }
+        if out["menu"] == nil, let bar = element(front, "AXMenuBar") { lister.walk(bar, all, 12, false) }
         out["items"] = lister.items; out["unnamed"] = lister.unnamed; out["cut"] = lister.cut
     }
-    for _ in 0..<(args[1] == "list" ? 2 : 12) {  // listing has already woken the app up
+    for _ in 0..<(args[1] != "list" ? 12 : out["menu"] == nil ? 2 : 0) {  // listing has already woken the app up
         if let f = element(front, "AXFocusedUIElement") {
             out["focus"] = ["role": text(f, "AXRole"), "names": names(f), "secure": secure(f), "editable": editable(f),
                             "value": secure(f) ? "" : String(text(f, "AXValue").prefix(1500))] as [String: Any]

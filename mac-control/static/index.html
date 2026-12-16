@@ -169,6 +169,12 @@
         <svg class="ptr" id="ptr" viewBox="0 0 20 28" aria-hidden="true" hidden><path d="M2 2v20.5l5-4.6 3.5 8 4-1.8-3.5-7.8h6.8z"/></svg></div></div>
       <div id="shotErr"></div>
       <div class="list">
+        <div class="item"><span class="t"><b id="tkL">Talk to the agent</b><small id="talkHint">Say what you want done, and it does it.</small></span>
+          <span class="switch"><input type="checkbox" id="talkToggle" autocomplete="off" aria-labelledby="tkL"><span></span></span></div>
+        <div class="talk" id="talk" hidden>
+          <div class="talk-now"><i id="talkDot" aria-hidden="true"></i><span id="talkNow" role="status"></span></div>
+          <div id="talkLog" aria-live="polite"></div>
+        </div>
         <div class="item"><span class="t"><b id="ctL">Control the Mac</b><small id="shotHint">Off. Tap the picture to see it full screen.</small></span>
           <span class="switch"><input type="checkbox" id="ctrlToggle" autocomplete="off" aria-labelledby="ctL"><span></span></span></div>
         <div class="ctrl" id="ctrl" hidden>
@@ -300,7 +306,7 @@ function show(v) {
   document.querySelectorAll('section.view').forEach((s) => s.classList.toggle('on', s.id === 'v-' + v));
   if (moved) scrollTo(0, 0);
   try { localStorage.setItem('mc-tab-v3', v); } catch (e) {}
-  refresh(); live.sync();
+  refresh(); live.sync(); if (v !== 'screen') talk.stop();
 }
 // While the phone's keyboard is open, fit the terminal into what is still visible.
 if (window.visualViewport) {
@@ -1001,6 +1007,102 @@ $('#tText').addEventListener('keydown', (e) => {
 });
 $('#tText').addEventListener('input', (e) => { const t = e.target; t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 140) + 'px'; });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && current === 'term') termPoll(); });
+
+/* ---------------- talk: the microphone stays on, and each phrase goes to the agent when you pause ---------------- */
+const EAR = `registerProcessor('ear', class extends AudioWorkletProcessor {
+  constructor() { super(); this.out = new Int16Array(800); this.n = this.step = this.sum = this.count = 0; }
+  process(inputs) {  // to 16000 a second, in pieces of 50 ms
+    for (const v of inputs[0][0] || []) {
+      this.sum += v; this.count++; this.step += 16000 / sampleRate;
+      if (this.step < 1) continue;
+      this.step -= 1; this.out[this.n++] = Math.max(-1, Math.min(1, this.sum / this.count)) * 32767; this.sum = this.count = 0;
+      if (this.n === 800) { this.port.postMessage(this.out.slice()); this.n = 0; }
+    }
+    return true;
+  }
+})`;
+const talk = {
+  ws: null, on: false, before: [], speaking: false, loud: 0, quiet: 0, length: 0, noise: 0.004, busy: 0,
+  async start() {
+    this.on = true; this.before = []; this.speaking = false; this.loud = this.quiet = this.busy = 0; this.noise = 0.004;
+    $('#talk').hidden = false; $('#talkLog').innerHTML = ''; this.say('Starting…');
+    try {
+      if (!navigator.mediaDevices) throw new Error('The microphone only works on the https address of this dashboard.');
+      const ctx = this.ctx = new AudioContext(); ctx.resume();  // has to start with the tap itself
+      const mic = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      if (!this.on) { mic.getTracks().forEach((t) => t.stop()); return; }
+      this.mic = mic; mic.getTracks()[0].onended = () => this.stop('The microphone was turned off.');
+      const url = URL.createObjectURL(new Blob([EAR], { type: 'text/javascript' }));
+      await ctx.audioWorklet.addModule(url); URL.revokeObjectURL(url);
+      if (!this.on) return;
+      const ear = new AudioWorkletNode(ctx, 'ear', { numberOfOutputs: 0 });
+      ctx.createMediaStreamSource(mic).connect(ear); ear.port.onmessage = (e) => this.hear(e.data);
+      this.open();
+      if (navigator.wakeLock) navigator.wakeLock.request('screen').then((l) => { if (this.on) this.awake = l; else l.release(); }, () => {});
+    } catch (err) {
+      this.stop(err.name === 'NotAllowedError' ? 'This page may not use the microphone. Allow it in the browser’s settings for this website, then try again.' : err.message);
+    }
+  },
+  open() {
+    const ws = this.ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/api/talk');
+    ws.onmessage = (e) => { if (ws === this.ws) this.got(JSON.parse(e.data)); };
+    ws.onclose = () => { if (ws !== this.ws || !this.on) return; this.ready = false; this.speaking = false; this.say('Reconnecting…'); setTimeout(() => { if (this.on && ws === this.ws) this.open(); }, 1500); };
+  },
+  send(m) { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(m)); },
+  say(text) { if ($('#talkNow').textContent !== text) $('#talkNow').textContent = text; },
+  tell() { this.say(!this.ready ? 'Connecting…' : this.speaking ? 'I hear you…' : this.busy ? 'Understanding…' : 'Listening. Say “stop” to stop a task.'); },
+  hear(pcm) {  // 50 ms of sound
+    if (!this.ready) return;
+    let sum = 0; for (const v of pcm) sum += v * v;
+    const level = Math.sqrt(sum / pcm.length) / 32768, voice = level > Math.max(0.01, this.noise * 3);
+    $('#talkDot').style.transform = `scale(${1 + Math.min(level * 9, 1.1)})`;
+    this.noise += (level - this.noise) * (this.speaking ? 0.003 : voice ? 0.01 : 0.08);
+    if (!this.speaking) {
+      this.before.push(pcm); if (this.before.length > 8) this.before.shift();  // so the first sound isn't cut off
+      this.loud = voice ? this.loud + 1 : 0;
+      if (this.loud < 3) return;
+      this.speaking = true; this.quiet = 0; this.length = this.before.length; this.voiced = this.loud;
+      for (const b of this.before) this.pcm(b);
+      this.before = []; this.tell(); return;
+    }
+    this.pcm(pcm); this.length++;
+    if (voice) { this.voiced++; this.quiet = 0; } else this.quiet++;
+    if (this.quiet < 18 && this.length < 700) return;  // a pause of 0.9 s ends it, or 35 s
+    this.speaking = false; this.loud = 0;
+    if (this.voiced < 5) this.send({ drop: true }); else { this.send({ end: true }); this.busy++; }
+    this.tell();
+  },
+  pcm(b) { this.send({ pcm: btoa(String.fromCharCode(...new Uint8Array(b.buffer))) }); },
+  got(m) {
+    if (m.ready) { this.ready = true; this.busy = 0; }
+    if (m.fatal) { this.stop(m.fatal); return; }
+    if (m.heard !== undefined) { this.busy = Math.max(0, this.busy - 1); if (m.heard) this.show({ id: 'h' + Date.now(), text: m.heard, keys: [], me: true }); }
+    if (m.problem) this.show({ id: 'p' + Date.now(), text: m.problem, keys: [], bad: true });
+    if (m.id) this.show(m);
+    this.tell();
+  },
+  show(m) {  // newest first, so it is next to the microphone
+    const log = $('#talkLog'); let el = document.getElementById('tk-' + m.id);
+    if (m.gone) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'tk-' + m.id; el.className = 'talk-msg' + (m.me ? ' me' : '') + (m.bad ? ' bad-text' : ''); log.prepend(el); while (log.children.length > 12) log.lastChild.remove(); }
+    el.innerHTML = (m.photo ? '<img alt="The Mac’s screen">' : '') + `<p>${esc(m.text)}</p>` + (m.keys.length ? '<div class="btns">' + m.keys.map((k, i) => `<button class="btn${k[1].startsWith('ok:') ? ' primary' : ''}" data-i="${i}">${esc(k[0])}</button>`).join('') + '</div>' : '');
+    if (m.photo) el.querySelector('img').src = 'data:image/jpeg;base64,' + m.photo;
+    el.querySelectorAll('[data-i]').forEach((b) => b.onclick = () => { this.send({ tap: m.keys[+b.dataset.i][1] }); el.querySelectorAll('button').forEach((x) => x.disabled = true); });
+  },
+  stop(why) {
+    if (!this.on && !why) return;
+    this.on = this.ready = this.speaking = false; $('#talkToggle').checked = false;
+    const ws = this.ws; this.ws = null; if (ws) ws.close();
+    if (this.mic) this.mic.getTracks().forEach((t) => { t.onended = null; t.stop(); }); this.mic = null;
+    if (this.ctx) this.ctx.close(); this.ctx = null;
+    if (this.awake) this.awake.release(); this.awake = null;
+    if (why) { this.say(why); $('#talkDot').style.transform = ''; } else $('#talk').hidden = true;
+    $('#talk').classList.toggle('off', !!why);
+  },
+};
+$('#talkToggle').addEventListener('change', (e) => { if (e.target.checked) { $('#talk').classList.remove('off'); talk.start(); } else talk.stop(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) talk.stop(); });
+setInterval(() => talk.send({ t: 1 }), 5000);  // keeps the line open
 
 /* ---------------- refresh loop ---------------- */
 async function refresh() {

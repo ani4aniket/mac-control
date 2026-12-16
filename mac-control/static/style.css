@@ -272,3 +272,16 @@ dialog.ask p { margin: 0 0 14px; }
   @starting-style { dialog[open] { transform: none; } }
   .tap-dot.go { animation: none; opacity: .8; }
 }
+
+/* talk */
+.talk { padding: 4px 18px 16px; }
+.talk-now { display: flex; align-items: center; gap: 14px; min-height: 40px; font-size: 15px; color: var(--muted); }
+.talk-now i { width: 14px; height: 14px; margin: 0 5px; border-radius: 50%; background: var(--live); flex: none; transition: transform 80ms linear; }
+.talk.off .talk-now i { background: var(--edge); }
+.talk-msg { border-top: 1px solid var(--line); padding: 10px 0; }
+.talk-msg p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; }
+.talk-msg.me p { color: var(--muted); }
+.talk-msg.me p::before { content: "You: "; }
+.talk-msg img { width: 100%; border-radius: 10px; margin-bottom: 8px; display: block; }
+.talk-msg .btns { margin-top: 10px; }
+@media (prefers-reduced-motion: reduce) { .talk-now i { transition: none; } }

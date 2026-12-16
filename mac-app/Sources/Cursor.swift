@@ -6,7 +6,7 @@ import AppKit
 enum Cursor {
     static let key = "showCursor", news = Notification.Name("com.local.maccontrol.cursor")
     static let glide = 0.45, stays = 8.0  // seconds
-    static let words = ["click": "Click", "double": "Double-click", "scroll": "Scroll", "type": "Typing", "key": "Key press", "hide": ""]
+    static let words = ["click": "Click", "double": "Double-click", "right": "Right-click", "drag": "Drag", "hover": "Point", "scroll": "Scroll", "type": "Typing", "key": "Key press", "hide": ""]
     static var on: Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
 
     /// "--cursor click 400 300", or without a place: "--cursor type"
@@ -84,7 +84,7 @@ enum Cursor {
                 window.animator().setFrame(frame(at: to), display: true)
             }
         }
-        if kind == "click" || kind == "double" { for n in 0..<(kind == "double" ? 2 : 1) { press(after: Cursor.glide + 0.18 * Double(n)) } }
+        if ["click", "double", "right"].contains(kind) { for n in 0..<(kind == "double" ? 2 : 1) { press(after: Cursor.glide + 0.18 * Double(n)) } }
         hiding?.cancel()
         let later = DispatchWorkItem { [weak self] in self?.fade() }
         hiding = later

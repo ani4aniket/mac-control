@@ -4,6 +4,7 @@ Only TELEGRAM_OWNER_ID is obeyed; everyone else is ignored.
 Plain messages go to direct chat (chat.py); /commands are handled here.
 """
 import asyncio
+import base64
 import hmac
 import html
 import io
@@ -14,7 +15,9 @@ import secrets
 import signal
 import tempfile
 import time
+from datetime import datetime
 from pathlib import Path
+from types import SimpleNamespace
 
 from dotenv import load_dotenv
 from PIL import Image, ImageDraw, ImageFont
@@ -166,22 +169,128 @@ CLOSE_ASK = re.compile(r"(?:please |can you |pls )?close(?: (?:the|this|my))?(?:
 
 
 async def on_text(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
-    m = TERMINAL_ASK.fullmatch(update.message.text.strip())
+    await on_words(update, ctx, update.effective_message.text)
+
+
+async def on_voice(update, ctx):
+    """A spoken request: turned into text on this Mac, then done like a typed one, without a "done" message afterwards."""
+    msg, chat = update.effective_message, update.effective_chat
+    if msg.voice.duration > 600:
+        await chat.send_message("That is longer than 10 minutes, so I can't listen to it. Send a shorter one.")
+        return
+    await chat.send_action("typing")
+    fd, path = tempfile.mkstemp(suffix=".oga")
+    os.close(fd)
+    try:
+        await (await msg.voice.get_file()).download_to_drive(path)
+        heard, problem = await listen(path)
+    finally:
+        os.remove(path)
+    if problem:
+        await chat.send_message("❌ I couldn't listen to that. {} Please type it.".format(problem))
+    elif not heard:
+        await chat.send_message("🎤 I didn't hear any words in that.")
+    elif msg.forward_origin:  # someone else's words are not a request
+        await msg.reply_text("🎤 “{}”".format(heard[0][:TG_LIMIT]))
+    else:
+        await on_words(update, ctx, short(heard[0]), spoken_note(heard))
+
+
+WHISPER = os.environ.get("WHISPER_BIN", "whisper-cli")
+WHISPER_MODELS = Path("~/Library/Application Support/Mac Ctrl/speech").expanduser()
+
+
+async def listen(path):
+    """What is said in a sound file, as heard by up to two programs on this Mac: macOS itself (Hear.swift) and Whisper, if it is
+    installed. They make different mistakes, so Claude gets both. Returns (texts, None) or ([], what went wrong)."""
+    async def macos():
+        try:
+            return json.loads((await run([MAC_APP + "/Contents/MacOS/Mac Ctrl", "--hear", path], timeout=120))[1].strip().splitlines()[-1])
+        except (OSError, ValueError, IndexError):
+            return {"error": "Something went wrong on the Mac."}
+
+    async def whisper():
+        model = next(iter(sorted(WHISPER_MODELS.glob("ggml-*.bin"))), None)
+        if not model:
+            return None
+        wav = path + ".wav"
+        try:
+            rc, out = await run(["afconvert", path, "-f", "WAVE", "-d", "LEI16@16000", "-c", "1", wav], timeout=60)
+            if rc:
+                return None
+            proc = await asyncio.create_subprocess_exec(WHISPER, "-m", str(model), "-f", wav, "-l", "auto", "-nt", "-np",
+                                                        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+            try:
+                out, _ = await asyncio.wait_for(proc.communicate(), 120)
+            finally:
+                if proc.returncode is None:
+                    proc.kill()
+            return None if proc.returncode else " ".join(out.decode("utf-8", "replace").split())
+        except (OSError, asyncio.TimeoutError):
+            return None
+        finally:
+            if os.path.exists(wav):
+                os.remove(wav)
+    first, second = await asyncio.gather(macos(), whisper())
+    texts = [t.strip() for t in (first.get("text"), second) if t and t.strip()]
+    print("{} voice: heard {}".format(time.strftime("%F %T"), [len(t) for t in texts]), flush=True)  # not the words
+    if first.get("text") == "":  # silence: Whisper makes up words then, such as "Thank you"
+        return [], None
+    return (texts, None) if texts else ([], first.get("error") if second is None else None)
+
+
+def short(text):
+    """Without the full stop speech recognition adds, so "Open terminal." is still that command."""
+    return text.rstrip(".?!") if len(text.split()) <= 6 else text
+
+
+def spoken_note(heard, live=False):
+    """Tells Claude the words may be wrong, and which names exist here. No list of known mistakes: it goes by the sound."""
+    def names(folder, only="*"):
+        try:
+            return {p.stem if only != "*" else p.name for p in Path(folder).glob(only) if not p.name.startswith(".") and p.is_dir()}
+        except OSError:
+            return set()
+    apps, projects = names("/Applications", "*.app") | names("/System/Applications", "*.app"), names(DEFAULT_DIR)
+    if len(heard) > 1:
+        note = ("This was spoken. Two speech recognition programs listened to it, and each gets names wrong in its own way:\n1: {}\n2: {}\n"
+                "Compare them and work out what was really said: what both sounds point to and what makes sense as a request.").format(*(h[:3000] for h in heard))
+    else:
+        note = ("This was spoken. If something makes no sense or names nothing you know, take the app, website, project or word that "
+                "sounds closest and fits the request.")
+    note += (" Names are often replaced by other words that sound alike. If it isn't clear who should get a message, or what to delete or "
+             "change, ask first.\nThe user wants no confirmation: when the task is simply done, finish with an empty message. Write one only "
+             "if they asked to know something, if something didn't work, or if you have a question.")
+    if live:
+        note += ("\nIt came from a microphone that stays on, so it can also be people talking to each other, or half a sentence. If it "
+                 "isn't a request to you, use done with an empty message.")
+    return "\n({}\nApps on this Mac: {}\nProject folders: {})".format(note, ", ".join(sorted(apps))[:1500], ", ".join(sorted(projects))[:1500] or "none")
+
+
+async def on_words(update, ctx, text, note=""):
+    if update.effective_chat.id in JOBS and is_stop(text):
+        await cmd_stop(update, ctx)
+        return
+    m = TERMINAL_ASK.fullmatch(text.strip())
     if m:
         which = (m.group(1) or "").strip().lower()
         await show_terminal(update.effective_chat, "new" if which == "another" else which)
         return
-    m = CLOSE_ASK.fullmatch(update.message.text.strip())
+    m = CLOSE_ASK.fullmatch(text.strip())
     if m:
         await close_terminal(update.effective_chat, m.group(1) or "")
         return
-    if wants_mac_control(update.message.text):
+    if wants_mac_control(text):
         await show_mac(update.effective_chat)
         return
-    if update.message.text.strip().lower() in ("menu", "show menu", "buttons"):
+    if text.strip().lower() in ("menu", "show menu", "buttons"):
         await cmd_menu(update, ctx)
         return
-    await start_job(update.effective_chat, update.effective_message.text)
+    await start_job(update.effective_chat, text + note)
+
+
+def is_stop(text):
+    return text.strip().lower().rstrip(".!") in ("stop", "stop it", "cancel", "stop stop")
 
 
 async def start_job(chat, text):
@@ -235,7 +344,7 @@ class Progress:
     def result(self, text, screen=False):
         bad = text.startswith(("Not done", "Failed", "The user declined", "The screenshot failed", "Not a f"))
         self.steps[-1][0] = "✖️" if bad else "✅"
-        self.want_pic = self.want_pic or screen
+        self.want_pic = self.want_pic or screen and not getattr(self.chat, "live", False)  # the Talk page has its own
         self.news.set()
 
     def waiting(self, yes):
@@ -363,7 +472,7 @@ async def chat_job(chat, text):
     end = "❌ Didn't finish"
     try:
         reply = await chat_steps(chat, text, p)
-        end = "✅ Finished" if reply else "⏹ Stopped at the limit"
+        end = "⏹ Stopped at the limit" if reply is None else "✅ Finished"
     except asyncio.CancelledError:
         end = "🛑 Stopped"
         raise
@@ -372,7 +481,7 @@ async def chat_job(chat, text):
         await p.finish(end)
     if reply:
         await send_long(chat, reply, "reply")
-    else:
+    elif reply is None:
         await chat.send_message("I stopped after {} steps without finishing. Tell me to continue, or try a smaller request."
                                 .format(direct.MAX_STEPS))
 
@@ -384,9 +493,10 @@ async def chat_steps(chat, text, p):
     session = None if fresh else st.get("chat_session")
     workdir = HOME / "chat"  # an empty folder, so Claude picks up no project files
     workdir.mkdir(parents=True, exist_ok=True)
-    prompt = "Current folder: {}\nMessage from the user:\n{}".format(cwd_of(chat.id), text)
+    prompt = "Now: {}\nCurrent folder: {}\nMessage from the user:\n{}".format(datetime.now().strftime("%A %Y-%m-%d %H:%M"), cwd_of(chat.id), text)
     image = None
     VIEW.pop(chat.id, None)  # a click needs a fresh look first
+    MENU_AT.pop(chat.id, None)
     LISTS.setdefault(chat.id, direct.ScreenList()).forget()
     said = SAID.setdefault(chat.id, [])
     said[:] = said[-9:] + [text]
@@ -399,7 +509,7 @@ async def chat_steps(chat, text, p):
         st["chat_session"], st["chat_at"] = session, time.time()
         save_state(state)
         if step["action"] == "done":
-            return step["message"] or "Done."
+            return step["message"] or ("" if p.steps or getattr(chat, "live", False) else "Done.")  # empty: it was spoken and is simply done
         # After many steps on the screen without getting there, an address is better than giving up.
         if step["action"] == "open" and on_screen < 8 and direct.guessed_address(step["arg"], known):
             print("{} refused, click instead: open {}".format(time.strftime("%F %T"), step["arg"][:300]), flush=True)
@@ -414,10 +524,17 @@ async def chat_steps(chat, text, p):
             on_screen += 1
             prompt = "RESULT of {}:\n{}".format(step["action"], hide_secrets(result))
             continue
+        if step["action"] == "save_task":
+            result = await save_task(chat, step)
+            p.result(result)
+            prompt = "RESULT of save_task:\n" + result
+            continue
         ask_first = direct.needs_ok(step["action"], step["arg"], n - refused, cwd_of(chat.id))
+        rule = direct.always_rule(step["action"], step["arg"], cwd=cwd_of(chat.id)) if ask_first else None
+        ask_first = ask_first and not always_allowed(rule)
         if not ask_first:
             print("{} no approval needed: {} {}".format(time.strftime("%F %T"), step["action"], step["arg"][:300]), flush=True)
-        if ask_first and not await confirm(chat, step):
+        if ask_first and not await confirm(chat, step, rule=rule):
             result = "The user declined this step. It was not run."
         else:
             result = hide_secrets(await do_step(chat, step))
@@ -435,12 +552,14 @@ async def chat_steps(chat, text, p):
 STEP_LABEL = {"shell": "Run", "cd": "Go to this folder", "screenshot": "Send a screenshot", "terminal_view": "Read the terminal",
               "send_file": "Send this file", "open": "Open", "terminal_type": "Type in the terminal",
               "terminal_keys": "Press in the terminal", "type_text": "Type on the Mac's screen",
-              "click": "Click", "double_click": "Double-click", "press_key": "Press on the Mac"}
+              "click": "Click", "double_click": "Double-click", "right_click": "Right-click", "hover": "Point at",
+              "drag": "Drag", "save_task": "Save this task", "saved_tasks": "Show the saved tasks", "press_key": "Press on the Mac"}
 
 
 AXSCREEN = str(Path(__file__).with_name("axscreen"))  # built from axscreen.swift by install.sh
 VIEW = {}  # chat_id -> screen points per pixel of the picture in Claude's latest result, if it had one
 LISTS = {}  # chat_id -> the numbered items Claude can click
+MENU_AT = {}  # chat_id -> where a right-click opened a menu that may still be open
 
 
 async def screen_info(*args):
@@ -457,7 +576,7 @@ async def screen_info(*args):
 
 
 async def grab(mark=None):
-    """Picture of the main screen as (jpeg, width, height); mark = a point on the screen to circle."""
+    """Picture of the main screen as (jpeg, width, height); mark = a point on the screen to circle, or two to draw a drag."""
     fd, path = tempfile.mkstemp(suffix=".png")
     os.close(fd)
     try:
@@ -470,10 +589,16 @@ async def grab(mark=None):
     img.thumbnail((1280, 1280))
     width = await screen_points_width() if mark else None
     if width:
-        x, y = (v * img.width / width for v in mark)
+        points = [tuple(v * img.width / width for v in m) for m in (mark if isinstance(mark[0], tuple) else (mark,))]
         draw = ImageDraw.Draw(img)
-        for rad, colour in ((24, "white"), (22, "red"), (21, "red"), (20, "red"), (19, "white")):
-            draw.ellipse([x - rad, y - rad, x + rad, y + rad], outline=colour)
+        if len(points) > 1:
+            draw.line(points, fill="white", width=6)
+            draw.line(points, fill="red", width=3)
+        for n, (x, y) in enumerate(points):
+            for rad, colour in ((24, "white"), (22, "red"), (21, "red"), (20, "red"), (19, "white")):
+                draw.ellipse([x - rad, y - rad, x + rad, y + rad], outline=colour)
+            if n:  # where it is dropped
+                draw.ellipse([x - 7, y - 7, x + 7, y + 7], fill="red", outline="white")
     buf = io.BytesIO()
     img.save(buf, "JPEG", quality=75)
     return buf.getvalue(), img.width, img.height
@@ -488,6 +613,14 @@ def describe(info):
     if focus.get("editable"):
         line += " The cursor is in the field \"{}\".".format(" / ".join(focus.get("names") or []) or "no name")
     return line
+
+
+def drag_points(chat_id, arg):
+    """Both ends of a drag, each as target_point gives it."""
+    ends = re.split(r"\s*(?:\bto\b|->|→)\s*", arg)
+    if len(ends) != 2:
+        raise ValueError('say it as "12 to 15".')
+    return [target_point(chat_id, "click", e) for e in ends]
 
 
 def target_point(chat_id, action, arg):
@@ -514,7 +647,9 @@ def target_point(chat_id, action, arg):
 async def show_claude(chat, start, full=False, picture=False):
     """What Claude gets to see after a step: the list or its changes, and a picture only if needed."""
     VIEW.pop(chat.id, None)
-    info = await screen_info("list")
+    info = await screen_info("list", *MENU_AT.get(chat.id, ()))
+    if not (info or {}).get("menu"):
+        MENU_AT.pop(chat.id, None)
     blocked = direct.screen_blocked(info)
     if blocked:
         return start + "I can't show you the screen now. " + blocked, None
@@ -523,7 +658,7 @@ async def show_claude(chat, start, full=False, picture=False):
         text += "\n" + LISTS[chat.id].update(info, full)
     else:
         LISTS[chat.id].forget()
-    if not (picture or not info or info.get("cut") or LISTS[chat.id].thin()):
+    if not (picture or not info or info.get("cut") or LISTS[chat.id].thin() and not info.get("menu")):
         return text, None
     shot, width = await grab(), await screen_points_width()
     if not shot or not width:
@@ -538,8 +673,10 @@ async def screen_step(chat, step):
     if action in ("look", "picture"):
         print("{} no approval needed: {}".format(time.strftime("%F %T"), action), flush=True)
         return await show_claude(chat, "", full=action == "look", picture=action == "picture")
+    if action == "drag":
+        return await drag_step(chat, step)
     point = item = None
-    if action in ("click", "double_click", "scroll"):
+    if action in ("click", "double_click", "right_click", "hover", "scroll"):
         try:
             point, item = target_point(chat.id, action, arg)
         except ValueError as e:
@@ -555,8 +692,10 @@ async def screen_step(chat, step):
     if item and "click" in action and not direct.same_item(item, info):
         print("{} click {}: expected {}, found {}".format(time.strftime("%F %T"), arg, item.get("names"), (info or {}).get("target")), flush=True)
         return await show_claude(chat, "Not done: something else is at that spot now, or covers it. ", full=True, picture=True)
-    if direct.screen_needs_ok(action, arg, info):
-        if not await confirm(chat, step, info, point):
+    ask_first = direct.screen_needs_ok(action, arg, info)
+    rule = direct.always_rule(action, arg, info) if ask_first else None
+    if ask_first and not always_allowed(rule):
+        if not await confirm(chat, step, info, point, rule):
             return "The user declined this step. It was not run.", None
         now = await screen_info(*query)
         blocked = direct.screen_blocked(now)
@@ -568,8 +707,13 @@ async def screen_step(chat, step):
         print("{} no approval needed: {} {} in {} {}".format(
             time.strftime("%F %T"), action, "({} characters)".format(len(arg)) if action == "type_text" else arg,
             (info or {}).get("app", "?"), target[:80]), flush=True)
-    if action in ("click", "double_click"):
-        ok = await cliclick(chat, ["{}:{},{}".format("c" if action == "click" else "dc", *point)])
+    if "click" in action:
+        ok = await cliclick(chat, ["{}:{},{}".format({"click": "c", "double_click": "dc", "right_click": "rc"}[action], *point)])
+        if action == "right_click":
+            MENU_AT[chat.id] = point
+    elif action == "hover":
+        await show_cursor("hover", *point)
+        ok = bool(await screen_info("hover", *point))
     elif action == "scroll":
         await show_cursor("scroll", *point)
         ok = bool(await screen_info("scroll", point[0], point[1], 3 if arg.lower().endswith("up") else -3))
@@ -579,12 +723,224 @@ async def screen_step(chat, step):
         ok = await cliclick(chat, key_args(arg))
     if not ok:
         return "Failed.", None
+    await asyncio.sleep(1 if action in ("click", "double_click", "press_key") else 0.4)
+    # What appears while pointing at something is often only drawn, so show that as a picture.
+    return await show_claude(chat, "Done. ", picture=action == "hover" or bool(point) and item is None)
+
+
+async def drag_step(chat, step):
+    """Drag one thing onto another. Always asks, with both ends marked in the picture."""
+    try:
+        ends = drag_points(chat.id, step["arg"].strip())
+    except ValueError as e:
+        return "Not done: {}".format(e), None
+    points = [p for p, _ in ends]
+
+    async def look():
+        infos = []
+        for point, item in ends:
+            denied = await control_blocked(*point)
+            info = None if denied else await screen_info("at", *point)
+            denied = denied or direct.screen_blocked(info)
+            if denied:
+                return "Not done. " + denied, None
+            if item and not direct.same_item(item, info):
+                return "Not done: something else is where \"{}\" was, or covers it. Look again.".format(item["label"]), None
+            infos.append(info)
+        return None, infos
+    problem, infos = await look()
+    if problem:
+        return problem, None
+    names = [" / ".join(((i or {}).get("target") or {}).get("names") or [])[:150] or "something without a name" for i in infos]
+    if not await confirm(chat, step, infos[0], tuple(points), onto=names):
+        return "The user declined this step. It was not run.", None
+    problem, now = await look()
+    if problem or [direct.screen_signature("click", i) for i in now] != [direct.screen_signature("click", i) for i in infos]:
+        await chat.send_message("The screen changed after you approved, so I didn't do that step.")
+        return "Not done: the screen changed after the user approved. Look again.", None
+    await show_cursor("drag", *points[0])
+    # Finish it even if the owner taps Stop now: otherwise the mouse button would stay down.
+    drag = asyncio.ensure_future(asyncio.gather(screen_info("drag", *points[0], *points[1]), show_cursor("drag", *points[1])))
+    try:
+        ok = (await asyncio.shield(drag))[0]
+    except asyncio.CancelledError:
+        await asyncio.wait([drag])
+        raise
+    if not ok:
+        return "Failed.", None
     await asyncio.sleep(1)
-    return await show_claude(chat, "Done. ", picture=bool(point) and item is None)
+    return await show_claude(chat, "Done. ", picture=True)
 
 
-async def confirm(chat, step, info=None, mark=None):
-    """Show exactly what will run and wait for the owner's tap (5 minutes)."""
+# ------------------------------------------------------------------ "Always allow this", and saved tasks
+def read_list(name):
+    try:
+        data = json.loads((HOME / name).read_text())
+        return data if isinstance(data, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def write_list(name, items):
+    tmp = HOME / (name + ".new")
+    tmp.write_text(json.dumps(items, indent=2, ensure_ascii=False))
+    os.replace(tmp, HOME / name)
+
+
+def always_allowed(rule):
+    if not rule or rule[0] not in [r.get("key") for r in read_list("allowed.json")]:
+        return False
+    print("{} always allowed: {}".format(time.strftime("%F %T"), rule[1][:200]), flush=True)
+    return True
+
+
+async def cmd_allowed(update, ctx):
+    await show_allowed(update.effective_chat)
+
+
+async def show_allowed(chat, msg=None):
+    rules = read_list("allowed.json")
+    text = "These run without asking. Tap a number to make it ask again.\n\n" + "\n".join(
+        "{}. {}".format(n + 1, direct._clean(r["label"], 120)) for n, r in enumerate(rules)) if rules else (
+        "Nothing is always allowed yet. When I ask you to approve something, tap “Always allow this”.")
+    keys = [InlineKeyboardButton("✖️ {}".format(n + 1), callback_data="unallow:" + r["id"]) for n, r in enumerate(rules)]
+    rows = InlineKeyboardMarkup([keys[i:i + 5] for i in range(0, len(keys), 5)]) if keys else None
+    await (msg.edit_text(text[:4000], reply_markup=rows) if msg else chat.send_message(text[:4000], reply_markup=rows))
+
+
+async def on_unallow_button(update, ctx):
+    q = update.callback_query
+    if q.from_user.id != OWNER:
+        return
+    key = q.data.partition(":")[2]
+    write_list("allowed.json", [r for r in read_list("allowed.json") if r["id"] != key])
+    await q.answer("It will ask again.")
+    await show_allowed(update.effective_chat, q.message)
+
+
+MAX_TASKS = 30
+LATE = 3600  # seconds: a task that missed its time by more than this is skipped
+
+
+async def save_task(chat, step):
+    """Returns what Claude gets to know. Saving always needs the owner's tap, because it runs later on its own."""
+    try:
+        task = direct.parse_task(step["arg"], datetime.now())
+    except ValueError as e:
+        return "Not done: {}".format(e)
+    if len(read_list("tasks.json")) >= MAX_TASKS:
+        return "Not done: there are already {} saved tasks. The user can delete some with /tasks.".format(MAX_TASKS)
+    words = "{}\n\n{}".format(direct.when_words(task), task["text"])
+    if not await confirm(chat, {"action": "save_task", "arg": words, "message": step["message"]}):
+        return "The user declined this step. It was not saved."
+    task.update(id=os.urandom(4).hex(), chat=chat.id, next=direct.next_run(task, datetime.now()))
+    if task["next"] is None:
+        return "Not done: that time has just passed."
+    write_list("tasks.json", read_list("tasks.json") + [task])
+    return "Saved. {}. The first time is {}. The user can see and delete it with /tasks.".format(
+        direct.when_words(task), datetime.fromtimestamp(task["next"]).strftime("%A %-d %B at %H:%M"))
+
+
+async def cmd_tasks(update, ctx):
+    await show_tasks(update.effective_chat)
+
+
+async def show_tasks(chat, msg=None):
+    tasks = read_list("tasks.json")
+    text, rows = "No saved tasks yet. Ask for one, for example: “every morning at 9, tell me my unread Slack messages”.", []
+    if tasks:
+        text = "⏰ Saved tasks"
+        for n, t in enumerate(tasks, 1):
+            text += "\n\n{}. {}{}\n{}".format(n, direct.when_words(t), " (paused)" if t.get("paused") else "", direct._clean(t["text"], 110))
+            rows.append([InlineKeyboardButton(word.format(n), callback_data="task:{}:{}".format(what, t["id"])) for word, what in
+                         (("▶️ Run {}", "run"), ("⏯ Resume {}" if t.get("paused") else "⏸ Pause {}", "pause"), ("🗑 Delete {}", "del"))])
+    rows = InlineKeyboardMarkup(rows) if rows else None
+    await (msg.edit_text(text[:4000], reply_markup=rows) if msg else chat.send_message(text[:4000], reply_markup=rows))
+
+
+async def on_task_button(update, ctx):
+    q = update.callback_query
+    if q.from_user.id != OWNER:
+        return
+    _, what, key = q.data.split(":")
+    tasks = read_list("tasks.json")
+    task = next((t for t in tasks if t["id"] == key), None)
+    print("{} saved task button: {}".format(time.strftime("%F %T"), what), flush=True)
+    if not task:
+        await q.answer("That task is gone.")
+    elif what == "run":
+        await q.answer("Starting…")
+        await start_job(update.effective_chat, TASK_START + task["text"])
+        return
+    elif what == "pause":
+        task["paused"] = not task.get("paused")
+        if not task["paused"]:
+            task["next"] = direct.next_run(task, datetime.now())
+        if task["next"] is None:
+            tasks.remove(task)
+        write_list("tasks.json", tasks)
+        await q.answer("Paused." if task["paused"] else "It will run again." if task["next"] else "Its time has passed, so I deleted it.")
+    else:
+        write_list("tasks.json", [t for t in tasks if t["id"] != key])
+        await q.answer("Deleted.")
+    await show_tasks(update.effective_chat, q.message)
+
+
+TASK_START = "(This is a saved task I set up earlier. It is time for it now, so do it and tell me the result.)\n"
+
+
+def due_tasks(now):
+    """Takes the tasks whose time has come, as (task, seconds late), and sets when each runs next."""
+    tasks, due = read_list("tasks.json"), []
+    for t in list(tasks):
+        if t.get("paused") or t["next"] > now:
+            continue
+        due.append((dict(t), now - t["next"]))
+        t["next"] = direct.next_run(t, datetime.fromtimestamp(now))
+        if t["next"] is None:
+            tasks.remove(t)
+    if due:
+        write_list("tasks.json", tasks)  # before running them, so a restart can't run one twice
+    return due
+
+
+async def run_task(bot, task, late):
+    print("{} saved task: {} ({} s late)".format(time.strftime("%F %T"), direct.when_words(task), int(late)), flush=True)
+    chat = await bot.get_chat(task["chat"])
+    if late > LATE:
+        await chat.send_message("⏰ I missed this one because the Mac or I was off: {}\n{}".format(direct.when_words(task), task["text"][:500]))
+        return
+    for _ in range(360):  # another job may be busy: wait up to half an hour
+        if chat.id not in JOBS:
+            break
+        await asyncio.sleep(5)
+    await chat.send_message("⏰ " + task["text"][:500])
+    await start_job(chat, TASK_START + task["text"])
+
+
+async def watch_tasks(bot):
+    async def one_by_one(due):
+        for task, late in due:
+            try:
+                await run_task(bot, task, late)
+            except Exception as e:
+                print("saved task:", repr(e), flush=True)
+    while True:
+        try:
+            due = due_tasks(time.time())
+            if due:
+                RUNNING.add(asyncio.create_task(one_by_one(due)))
+        except Exception as e:
+            print("saved tasks:", repr(e), flush=True)
+        RUNNING.difference_update([t for t in RUNNING if t.done()])
+        await asyncio.sleep(10)
+
+
+RUNNING = set()  # asyncio only holds on to a task weakly
+
+
+async def confirm(chat, step, info=None, mark=None, rule=None, onto=None):
+    """Show exactly what will run and wait for the owner's tap (5 minutes). rule: what "Always allow this" would allow."""
     arg = step["arg"]
     if len(arg) > 3000:
         await chat.send_message("That step is too long to show here, so I didn't run it.")
@@ -593,7 +949,7 @@ async def confirm(chat, step, info=None, mark=None):
     if on_screen:  # show what is really there, with the click marked
         shot = await grab(mark)
         if shot:
-            await chat.send_photo(photo=io.BytesIO(shot[0]), caption="The screen right now")
+            await chat.send_photo(photo=io.BytesIO(shot[0]), caption="The screen right now" + (". It would be dropped at the red dot." if onto else ""))
         else:
             await chat.send_message("I couldn't take a screenshot, so check the Mac's screen before you approve this.")
     key = os.urandom(6).hex()
@@ -608,7 +964,9 @@ async def confirm(chat, step, info=None, mark=None):
             body += "\n⚠️ macOS couldn't tell me what this is. Check the picture."
         else:
             body += "\nApp: {}".format(html.escape(info.get("app") or "unknown"))
-        if target and step["action"] != "scroll":
+        if onto:
+            body += "\nDragging: {}\nOnto: {}".format(*map(html.escape, onto))
+        elif target and step["action"] != "scroll":
             body += "\nClicking: {}".format(html.escape(" / ".join(target.get("names") or [])[:300] or "something without a name"))
         elif focus.get("editable"):
             body += "\nField: {}".format(html.escape(" / ".join(focus.get("names") or [])[:300] or "no name"))
@@ -616,13 +974,16 @@ async def confirm(chat, step, info=None, mark=None):
             body += "\n⚠️ This may send what is typed. Check the name and text."
             if focus.get("value"):
                 body += "\nText: {}".format(html.escape(focus["value"][:600]))
-    if arg.strip() and "click" not in step["action"]:  # a click's number means nothing to the owner
+    if arg.strip() and "click" not in step["action"] and step["action"] != "drag":  # a click's number means nothing to the owner
         body += "\n<pre>{}</pre>".format(html.escape(arg))
     progress = PROGRESS.get(chat.id)
     if progress:
         progress.waiting(True)
-    msg = await chat.send_message(body, parse_mode="HTML", reply_markup=InlineKeyboardMarkup([[
-        InlineKeyboardButton("✅ Run", callback_data="ok:" + key), InlineKeyboardButton("Cancel", callback_data="no:" + key)]]))
+    keys = [[InlineKeyboardButton("✅ Save" if step["action"] == "save_task" else "✅ Run", callback_data="ok:" + key),
+             InlineKeyboardButton("Cancel", callback_data="no:" + key)]]
+    if rule:
+        keys.append([InlineKeyboardButton("♾ Always allow this", callback_data="always:" + key)])
+    msg = await chat.send_message(body, parse_mode="HTML", reply_markup=InlineKeyboardMarkup(keys))
     answer = None
     try:
         answer = await asyncio.wait_for(fut, 300)
@@ -630,17 +991,20 @@ async def confirm(chat, step, info=None, mark=None):
         answer = False
     finally:
         PENDING.pop(key, None)
-        note = {True: "✅ Approved", False: "✖️ Not run"}.get(answer, "🛑 Stopped")
+        if answer == "always":
+            write_list("allowed.json", read_list("allowed.json") + [{"id": os.urandom(4).hex(), "key": rule[0], "label": rule[1]}])
+        note = {True: "✅ Approved", "always": "♾ Approved, and I won't ask for exactly this again. /allowed shows the list.",
+                False: "✖️ Not run"}.get(answer, "🛑 Stopped")
         await msg.edit_text(body + "\n" + note, parse_mode="HTML")
         if progress and answer is not None:
             progress.waiting(False)
-    return answer
+    return bool(answer)
 
 
 # ------------------------------------------------------------------ tap buttons, and getting into Mac Ctrl
 MENU = [[("📷 Screenshot", "shot"), ("🔑 Mac Ctrl", "mac")], [("💻 Terminal", "term"), ("➕ New terminal", "new")],
-        [("⏭ Next terminal", "next"), ("📋 List terminals", "list")], [("📁 Status", "status"), ("✨ New chat", "chat")],
-        [("🛑 Stop", "stop"), ("❌ Close terminal", "close")], [("❔ All commands", "help")]]
+        [("⏭ Next terminal", "next"), ("📋 List terminals", "list")], [("⏰ Saved tasks", "tasks"), ("✨ New chat", "chat")],
+        [("🛑 Stop", "stop"), ("❌ Close terminal", "close")], [("📁 Status", "status"), ("❔ All commands", "help")]]
 DASHBOARD = "com.local.mac-control"
 TAILSCALE = "/Applications/Tailscale.app/Contents/MacOS/Tailscale"
 
@@ -776,6 +1140,8 @@ async def on_menu_button(update, ctx):
         await start_dashboard(chat)
     elif what == "status":
         await cmd_status(update, ctx)
+    elif what == "tasks":
+        await show_tasks(chat)
     elif what == "chat":
         await cmd_new(update, ctx)
     elif what == "stop":
@@ -784,20 +1150,171 @@ async def on_menu_button(update, ctx):
         await send_pre(chat, HELP_ALL)
 
 
-async def on_button(update, ctx):
-    q = update.callback_query
-    if q.from_user.id != OWNER:
-        return
-    verb, _, key = (q.data or "").partition(":")
+def answer(data):
+    """Run, Cancel or Always allow was tapped. False if that question is over."""
+    verb, _, key = (data or "").partition(":")
     fut = PENDING.get(key)
     active = bool(fut and not fut.done())
-    print("{} button: {} {}".format(time.strftime("%F %T"), {"ok": "Run", "no": "Cancel"}.get(verb, "?"),
+    print("{} button: {} {}".format(time.strftime("%F %T"), {"ok": "Run", "no": "Cancel", "always": "Always allow"}.get(verb, "?"),
                                     "accepted" if active else "ignored (already answered)"), flush=True)
     if active:
-        fut.set_result(verb == "ok")
-        await q.answer()
-    else:
-        await q.answer("This is no longer active.")
+        fut.set_result("always" if verb == "always" else verb == "ok")
+    return active
+
+
+async def on_button(update, ctx):
+    q = update.callback_query
+    if q.from_user.id == OWNER:
+        await q.answer(None if answer(q.data) else "This is no longer active.")
+
+
+# ------------------------------------------------------------------ Talk on the dashboard
+# The dashboard sends what it records through a socket only this Mac user can open, and shows what comes back. It is the same
+# conversation as in Telegram. When the page closes, whatever is still going on carries on there.
+TALK_SOCKET = HOME / "talk.sock"
+
+
+class TalkMessage:
+    def __init__(self, chat, n, keys):
+        self.chat, self.n, self.keys = chat, n, keys
+
+    async def edit_text(self, text, reply_markup=None, parse_mode=None, **_):
+        self.keys = self.chat.keys(reply_markup) or []
+        self.chat.put(id=self.n, text=plain(text, parse_mode), keys=self.keys)
+
+    edit_caption = edit_text
+
+    async def delete(self):
+        self.keys = []
+        self.chat.put(id=self.n, gone=True)
+
+
+def plain(text, parse_mode):
+    return html.unescape(re.sub(r"</?(b|i|pre|code)>", "", text)) if parse_mode == "HTML" else text
+
+
+class TalkChat:
+    """Looks like a Telegram chat to the rest of the bot."""
+    id, type, live = OWNER, "private", True
+
+    def __init__(self, bot, writer):
+        self.bot, self.writer, self.messages = bot, writer, []
+
+    def put(self, **what):
+        if self.writer:
+            self.writer.write(json.dumps(what).encode() + b"\n")
+
+    async def close(self):
+        """The page is gone. Questions that still wait for an answer go to Telegram."""
+        self.writer = None
+        for m in self.messages:
+            if any(k[1].partition(":")[2] in PENDING for k in m.keys):
+                await (await self.bot.get_chat(OWNER)).send_message(m.text, reply_markup=InlineKeyboardMarkup(
+                    [[InlineKeyboardButton(t, callback_data=d)] for t, d in m.keys]))
+
+    @staticmethod
+    def keys(markup):
+        """[[text, data]], or None if it has buttons that only work in Telegram."""
+        keys = [(b.text, b.callback_data or "") for row in (markup.inline_keyboard if markup else ()) for b in row]
+        return keys if all(d.startswith(("ok:", "no:", "always:", "stop:")) for _, d in keys) else None
+
+    async def elsewhere(self):
+        self.put(id=os.urandom(4).hex(), text="Sent to your Telegram.", keys=[])
+        return await self.bot.get_chat(OWNER)
+
+    async def send_action(self, _):
+        pass
+
+    async def send_message(self, text, reply_markup=None, parse_mode=None, **more):
+        keys = self.keys(reply_markup)
+        if not self.writer or keys is None:
+            return await (await self.elsewhere()).send_message(text, reply_markup=reply_markup, parse_mode=parse_mode, **more)
+        m = TalkMessage(self, os.urandom(4).hex(), keys)
+        m.text = plain(text, parse_mode)
+        self.messages = self.messages[-20:] + [m]
+        self.put(id=m.n, text=m.text, keys=keys)
+        return m
+
+    async def send_photo(self, photo, caption="", **more):
+        if not self.writer:
+            return await (await self.elsewhere()).send_photo(photo=photo, caption=caption, **more)
+        n = os.urandom(4).hex()
+        self.put(id=n, text=caption or "", keys=[], photo=base64.b64encode(photo.read()).decode())
+        return TalkMessage(self, n, [])
+
+    async def send_document(self, **what):
+        return await (await self.elsewhere()).send_document(**what)
+
+
+async def talk_page(bot, reader, writer):
+    """One open Talk page."""
+    chat, waiting, hearing = TalkChat(bot, writer), asyncio.Queue(3), set()
+    here = SimpleNamespace(effective_chat=chat)
+
+    async def hear(path):
+        try:
+            heard, problem = await listen(path)
+        finally:
+            os.remove(path)
+        chat.put(heard=heard[0][:500] if heard else "", problem=problem)
+        if not heard:
+            return
+        if is_stop(heard[0]) or len(heard) > 1 and is_stop(heard[1]):
+            if OWNER in JOBS:
+                JOBS[OWNER].cancel()
+        elif waiting.full():
+            chat.put(problem="I'm still busy with the things you said before.")
+        else:
+            waiting.put_nowait(heard)
+
+    async def work():
+        while True:
+            heard = await waiting.get()
+            while OWNER in JOBS:  # also one from Telegram
+                await asyncio.sleep(0.3)
+            # a task of its own, so that Stop ends the job and not this loop
+            job = asyncio.create_task(on_words(here, None, short(heard[0]), spoken_note(heard, live=True)))
+            RUNNING.add(job)
+            await asyncio.wait([job])
+            if not job.cancelled() and job.exception():
+                print("talk:", repr(job.exception()), flush=True)
+                chat.put(problem="Something went wrong: {}".format(job.exception()))
+    worker = asyncio.create_task(work())
+    print("{} talk: page opened".format(time.strftime("%F %T")), flush=True)
+    try:
+        while True:
+            line = await reader.readline()
+            if not line:
+                break
+            said = json.loads(line)
+            if "wav" in said:
+                task = asyncio.create_task(hear(said["wav"]))
+                hearing.add(task)
+                task.add_done_callback(hearing.discard)
+            elif "tap" in said:
+                data = str(said["tap"])
+                if data.startswith("stop:"):
+                    job = STOPS.pop(data[5:], None)
+                    if job:
+                        job.cancel()
+                else:
+                    answer(data)
+    except (ConnectionError, ValueError):
+        pass
+    finally:
+        worker.cancel()  # a running job is its own task and carries on
+        writer.close()
+        await chat.close()
+        print("{} talk: page closed".format(time.strftime("%F %T")), flush=True)
+
+
+async def open_talk(bot):
+    TALK_SOCKET.unlink(missing_ok=True)
+    old = os.umask(0o177)
+    try:
+        return await asyncio.start_unix_server(lambda r, w: talk_page(bot, r, w), path=str(TALK_SOCKET))
+    finally:
+        os.umask(old)
 
 
 TERMINAL_CLOSED = ("Not done: no terminal is open, and you must not open one yourself. If the task needs it, finish with done "
@@ -833,6 +1350,9 @@ async def do_step(chat, step):
     if action == "open":
         rc, out = await run(["open", arg] if "://" in arg else ["open", "-a", arg], timeout=20)
         return "Opened." if rc == 0 else "Failed: " + out.strip()
+    if action == "saved_tasks":
+        await show_tasks(chat)
+        return "Sent to the user, with buttons to run, pause and delete them."
     if action == "mac_control":
         await show_mac(chat)
         return "Sent to the user: whether it is running, its link, and a button for a sign-in code."
@@ -883,7 +1403,7 @@ async def on_file(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         tg_file = await msg.photo[-1].get_file()
         name = "photo-{}.jpg".format(int(time.time()))
     else:
-        doc = msg.document or msg.video or msg.audio or msg.voice
+        doc = msg.document or msg.video or msg.audio
         tg_file = await doc.get_file()
         name = getattr(doc, "file_name", None) or "file-{}".format(int(time.time()))
     path = INBOX / name
@@ -900,14 +1420,17 @@ HELP = """Just tell me what you want, for example:
 • show me the screen
 • open github.com
 • reply "ok" to Aman on Slack
-• is anything running in the terminal?
+• right-click the newest file in Finder and show me the menu
+• every morning at 9, tell me my unread Slack messages
 
-I ask before anything risky, like deleting, installing, or sending a message.
+You can also send a voice message. I ask before anything risky, like deleting, installing, or sending a message.
 
 /menu  tap buttons for common things
 /mac   link and sign-in code for Mac Ctrl
 /shot  screenshot
 /term  see the terminal
+/tasks  saved tasks: run, pause, delete
+/allowed  what runs without asking
 /stop  stop what I'm doing
 /new  start a fresh conversation
 
@@ -931,7 +1454,7 @@ TERMINAL
 
 SCREEN
 /shot [grid]   screenshot
-/click x y [2] click, 2 = double
+/click x y [2] click, 2 = double, r = right
 /type <text>   type
 /key cmd+t     key or shortcut
 /open <url|app>
@@ -1192,12 +1715,12 @@ async def show_cursor(kind, *where):
 
 
 async def cliclick(chat, args):
-    m = re.match(r"d?c:(\d+),(\d+)$", args[0])
+    m = re.match(r"[dr]?c:(\d+),(\d+)$", args[0])
     blocked = await control_blocked(*(m.groups() if m else ()))
     if blocked:
         await chat.send_message("❌ " + blocked)
         return False
-    await show_cursor(*((("double" if args[0][0] == "d" else "click"),) + m.groups() if m else ("type" if args[0].startswith("t:") else "key",)))
+    await show_cursor(*(({"d": "double", "r": "right"}.get(args[0][0], "click"),) + m.groups() if m else ("type" if args[0].startswith("t:") else "key",)))
     try:
         rc, out = await run([CLICLICK] + args + ["w:300"], timeout=20)  # without the wait it quits before keys like Return arrive
     except FileNotFoundError:
@@ -1219,7 +1742,7 @@ async def _click(update, ctx, action):
     try:
         x, y = int(ctx.args[0]), int(ctx.args[1])
     except (IndexError, ValueError):
-        await chat.send_message("Usage: /click x y [2]  (numbers from /shot grid; 2 = double click)")
+        await chat.send_message("Usage: /click x y [2 or r]  (numbers from /shot grid; 2 = double click, r = right click)")
         return
     px, py = await to_points(x, y)
     if await cliclick(chat, ["{}:{},{}".format(action, px, py)]) and AUTO_SHOT:
@@ -1228,8 +1751,8 @@ async def _click(update, ctx, action):
 
 
 async def cmd_click(update, ctx):
-    double = len(ctx.args or []) > 2 and ctx.args[2].lower() in ("2", "d", "double")
-    await _click(update, ctx, "dc" if double else "c")
+    how = ctx.args[2].lower() if len(ctx.args or []) > 2 else ""
+    await _click(update, ctx, "dc" if how in ("2", "d", "double") else "rc" if how in ("r", "right") else "c")
 
 
 async def cmd_dclick(update, ctx):  # hidden alias for /click x y 2
@@ -1350,6 +1873,7 @@ async def cmd_sim(update, ctx):
 COMMANDS = [
     ("menu", "Tap buttons for common things"), ("mac", "Mac Ctrl link and sign-in code"),
     ("shot", "Screenshot"), ("term", "See the terminal (new, next, list, close)"), ("stop", "Stop what I'm doing"),
+    ("tasks", "Saved tasks: run, pause, delete"), ("allowed", "What runs without asking"),
     ("new", "Start a fresh conversation"), ("t", "Type in the terminal: /t npm run dev"),
     ("tk", "Press keys in the terminal: /tk C-c"), ("sh", "Run one command: /sh ls"),
     ("cd", "Switch folder: /cd Downloads"), ("status", "Current folder and terminal"),
@@ -1360,7 +1884,14 @@ COMMANDS = [
 
 
 async def post_init(app):
+    RUNNING.add(asyncio.create_task(watch_tasks(app.bot)))
+    app.bot_data["talk"] = await open_talk(app.bot)
     await app.bot.set_my_commands([BotCommand(c, d) for c, d in COMMANDS])
+
+
+async def post_stop(app):
+    for t in RUNNING:
+        t.cancel()
 
 
 async def on_error(update, ctx):
@@ -1373,7 +1904,7 @@ async def on_error(update, ctx):
 
 
 def main():
-    app = (Application.builder().token(TOKEN).post_init(post_init).concurrent_updates(True)
+    app = (Application.builder().token(TOKEN).post_init(post_init).post_stop(post_stop).concurrent_updates(True)
            .connect_timeout(30).read_timeout(60).write_timeout(120).pool_timeout(30)
            .get_updates_read_timeout(60).build())
     owner = filters.User(user_id=OWNER)
@@ -1381,14 +1912,17 @@ def main():
         "menu": cmd_menu, "mac": cmd_mac, "help": cmd_help, "start": cmd_help, "status": cmd_status, "stop": cmd_stop, "new": cmd_new,
         "cd": cmd_cd, "sh": cmd_sh, "term": cmd_term, "tv": cmd_term, "t": cmd_t, "tk": cmd_tk,
         "shot": cmd_shot, "grid": cmd_grid, "click": cmd_click, "dclick": cmd_dclick, "type": cmd_type,
-        "key": cmd_key, "open": cmd_open, "file": cmd_file, "sim": cmd_sim,
+        "tasks": cmd_tasks, "allowed": cmd_allowed, "key": cmd_key, "open": cmd_open, "file": cmd_file, "sim": cmd_sim,
     }
     for name, fn in handlers.items():
         app.add_handler(CommandHandler(name, fn, filters=owner))
     app.add_handler(MessageHandler(owner & filters.TEXT & ~filters.COMMAND, on_text))
-    app.add_handler(MessageHandler(owner & (filters.PHOTO | filters.Document.ALL | filters.VIDEO | filters.VOICE), on_file))
+    app.add_handler(MessageHandler(owner & (filters.PHOTO | filters.Document.ALL | filters.VIDEO | filters.AUDIO), on_file))
+    app.add_handler(MessageHandler(owner & filters.VOICE, on_voice))
     app.add_handler(CallbackQueryHandler(on_menu_button, pattern="^do:"))
     app.add_handler(CallbackQueryHandler(on_stop_button, pattern="^stop:"))
+    app.add_handler(CallbackQueryHandler(on_task_button, pattern="^task:"))
+    app.add_handler(CallbackQueryHandler(on_unallow_button, pattern="^unallow:"))
     app.add_handler(CallbackQueryHandler(on_button))
     app.add_error_handler(on_error)
     print("tg-agent starting; owner={} dir={}".format(OWNER, DEFAULT_DIR), flush=True)
