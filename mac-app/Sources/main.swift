@@ -70,6 +70,10 @@ if CommandLine.arguments.count >= 2, CommandLine.arguments[1] == "--can-control"
     print(Control.report(Array(CommandLine.arguments.dropFirst(2))))
     exit(0)
 }
+if CommandLine.arguments.count >= 2, CommandLine.arguments[1] == "--cursor" {  // "--cursor click x y": show where the agent is about to click
+    Cursor.send(Array(CommandLine.arguments.dropFirst(2)))
+    exit(0)
+}
 if CommandLine.arguments.count >= 2, CommandLine.arguments[1] == "--folders" {  // which of the usual folders open
     print(json(Folders.readable()))
     exit(0)

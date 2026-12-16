@@ -42,6 +42,11 @@ import SwiftUI
         while m.busy.contains("folders") { RunLoop.main.run(until: Date().addingTimeInterval(0.1)) }
         show("after"); exit(0)
     }
+    if folder == "--draw-cursor" {
+        _ = NSApplication.shared
+        for k in ["click", "type"] { CursorWindow().draw(k, to: CommandLine.arguments[2] + "/cursor-\(k).png") }
+        exit(0)
+    }
     if folder == "--chosen" { let t = Date(); print(Control.chosen(), "in", Date().timeIntervalSince(t), "s"); exit(0) }
     if folder == "--trust" {  // would this installer be opened?
         print(Package.isTrusted(URL(fileURLWithPath: CommandLine.arguments[2])))

@@ -56,6 +56,7 @@ final class PanelWindow: NSPanel {
     private let model = Model()
     private var timer: Timer?
     private var greeted = false
+    private lazy var cursor = CursorWindow()
 
     /// Never visible in a menu bar app, but without it Cmd+V and Cmd+W do nothing in the setup guide.
     private func addShortcuts() {
@@ -100,6 +101,15 @@ final class PanelWindow: NSPanel {
         }
         model.refresh()
         schedule(every: 60)
+        DistributedNotificationCenter.default().addObserver(self, selector: #selector(moveCursor), name: Cursor.news, object: nil, suspensionBehavior: .deliverImmediately)
+    }
+
+    /// The bot is about to click, scroll or type: see Cursor.swift.
+    @objc private func moveCursor(_ n: Notification) {
+        guard let i = n.userInfo, let kind = i["kind"] as? String else { return }
+        var point: CGPoint?
+        if let x = i["x"] as? Double, let y = i["y"] as? Double { point = CGPoint(x: x, y: y) }
+        cursor.show(kind, point)
     }
 
     private func schedule(every seconds: Double) {

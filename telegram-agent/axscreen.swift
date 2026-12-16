@@ -160,7 +160,12 @@ if args[1] == "front" || args[1] == "list" {
         guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), x, y, &hit) == .success, let first = hit else { continue }
         var pid: pid_t = 0
         AXUIElementGetPid(first, &pid)
-        if let owner = NSRunningApplication(processIdentifier: pid) { describe(app: owner) }
+        let found = NSRunningApplication(processIdentifier: pid)
+        if attempt == 0, found?.bundleIdentifier?.hasPrefix("com.local.maccontrol") == true {  // the agent's own cursor may be in the way
+            DistributedNotificationCenter.default().postNotificationName(Notification.Name("com.local.maccontrol.cursor"), object: nil, userInfo: ["kind": "hide"], deliverImmediately: true)
+            continue
+        }
+        if let owner = found { describe(app: owner) }
         var above: [AXUIElement] = [], e = first
         for _ in 0..<6 {
             if pressable.contains(text(e, "AXRole")) { break }

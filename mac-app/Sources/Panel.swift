@@ -87,6 +87,7 @@ var appLogo: NSImage {
 
 struct TopBar: View {
     @ObservedObject var model: Model
+    @AppStorage(Cursor.key) private var showCursor = true
     let snap: Snapshot
     var body: some View {
         HStack(spacing: 8) {
@@ -105,6 +106,7 @@ struct TopBar: View {
                     }
                     Divider()
                 }
+                if snap.telegramInstalled { Toggle("Show the agent's cursor", isOn: $showCursor) }
                 Toggle("Open at login", isOn: Binding(get: { model.atLogin }, set: { model.setAtLogin($0) }))
                 Button("About \(appName)") { model.showAbout?() }
                 Divider()

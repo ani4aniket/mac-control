@@ -18,7 +18,8 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 from PIL import Image, ImageDraw, ImageFont
-from telegram import BotCommand, CopyTextButton, InlineKeyboardButton, InlineKeyboardMarkup, Update
+from telegram import BotCommand, CopyTextButton, InlineKeyboardButton, InlineKeyboardMarkup, InputMediaPhoto, Update
+from telegram.error import BadRequest, RetryAfter, TelegramError
 from telegram.ext import Application, CallbackQueryHandler, CommandHandler, ContextTypes, MessageHandler, filters
 
 HOME = Path("~/.tg-agent").expanduser()
@@ -45,6 +46,9 @@ STATE_FILE = HOME / "state.json"
 TG_LIMIT = 3900
 CHAT_IDLE_RESET = 3600   # forget the conversation after an hour of silence
 JOBS = {}              # chat_id -> asyncio Task of the direct-chat job
+SAID = {}              # chat_id -> the owner's latest messages
+STOPS = {}             # button id -> the job its Stop button ends
+PROGRESS = {}          # chat_id -> Progress of the running job
 PENDING = {}           # button id -> Future waiting for Run / Cancel
 LAST_SHOT = {"w": None}  # width of the last screenshot sent (for /click scaling)
 
@@ -208,7 +212,173 @@ def hide_secrets(text):
     return text
 
 
+class Progress:
+    """One message that shows what the agent is doing: the steps, a small picture of the screen and a Stop button.
+    Telegram is updated on the side, so the agent never waits for it, and a failed update never stops the work."""
+    SHOWN = 8       # steps; earlier ones are only counted
+    PIC_EVERY = 4   # seconds
+
+    def __init__(self, chat):
+        self.chat, self.key = chat, os.urandom(6).hex()
+        self.steps, self.state = [], "⏳ Working…"
+        self.msg = self.sent = self.pic = None
+        self.want_pic = self.lower = self.over = self.photo = False  # photo: the message has a picture now
+        self.pic_at = 0
+        self.news, self.shown, self.ending = asyncio.Event(), asyncio.Event(), asyncio.Event()
+        self.task = asyncio.create_task(self.work())
+        STOPS[self.key] = asyncio.current_task()
+
+    def step(self, text):
+        self.steps.append(["▶️", direct._clean(text, 90)])
+        self.news.set()
+
+    def result(self, text, screen=False):
+        bad = text.startswith(("Not done", "Failed", "The user declined", "The screenshot failed", "Not a f"))
+        self.steps[-1][0] = "✖️" if bad else "✅"
+        self.want_pic = self.want_pic or screen
+        self.news.set()
+
+    def waiting(self, yes):
+        self.state = "✋ Waiting for your OK" if yes else "⏳ Working…"
+        self.lower = self.lower or not yes  # the question is below it now, so carry on underneath
+        self.news.set()
+
+    async def finish(self, state):
+        """Returns when the final text is there. A last picture may follow."""
+        STOPS.pop(self.key, None)
+        self.state, self.over = state, True
+        if self.steps and self.steps[-1][0] == "▶️":
+            self.steps[-1][0] = "✖️"
+        self.news.set()
+        self.ending.set()
+        try:
+            await asyncio.wait_for(self.shown.wait(), 10)
+        except asyncio.TimeoutError:
+            pass
+
+    def text(self):
+        early, n = len(self.steps) - self.SHOWN, len(self.steps)
+        head = self.state + (" · {} step{}".format(n, "" if n == 1 else "s") if self.over else "")
+        return "\n".join([head, ""] + (["… {} earlier".format(early)] if early > 0 else []) + [" ".join(x) for x in self.steps[-self.SHOWN:]])
+
+    async def work(self):
+        look = None  # the picture being taken
+        try:
+            while True:
+                await self.news.wait()
+                self.news.clear()
+                over = self.over
+                if self.steps:
+                    await self.show()
+                if over:
+                    self.shown.set()
+                if not look and self.want_pic and (over or time.time() - self.pic_at > self.PIC_EVERY):
+                    look = asyncio.create_task(self.look())
+                    look.add_done_callback(lambda _: self.news.set())
+                if look and (over or look.done()):
+                    if await look:
+                        await self.show(new_pic=True)
+                    look = None
+                if over:
+                    if self.want_pic and await self.look():  # something changed since that picture
+                        await self.show(new_pic=True)
+                    return
+                try:
+                    await asyncio.wait_for(self.ending.wait(), 1)  # Telegram doesn't like faster edits
+                except asyncio.TimeoutError:
+                    pass
+        except Exception as e:
+            print("progress:", repr(e), flush=True)
+        finally:
+            self.shown.set()
+
+    async def look(self):
+        """A small picture of the screen, unless it is locked or a password is in front."""
+        self.want_pic, self.pic_at = False, time.time()
+        info = await screen_info("front")
+        if not info or direct.screen_blocked(info):
+            return False
+        shot = await grab()
+        if not shot:
+            return False
+        img, buf = Image.open(io.BytesIO(shot[0])), io.BytesIO()
+        img.thumbnail((800, 800))
+        img.save(buf, "JPEG", quality=60)
+        self.pic = buf.getvalue()
+        return True
+
+    async def show(self, new_pic=False):
+        for _ in range(2):
+            text = self.text()
+            if text == self.sent and not new_pic and not self.lower:
+                return
+            keys = None if self.over else InlineKeyboardMarkup([[InlineKeyboardButton("🛑 Stop", callback_data="stop:" + self.key)]])
+            try:
+                if self.lower and self.msg:
+                    old, self.msg = self.msg, None
+                    await old.delete()
+                self.lower = False
+                if not self.msg:
+                    photo = bool(self.pic)
+                    self.msg = (await self.chat.send_photo(photo=io.BytesIO(self.pic), caption=text, reply_markup=keys, disable_notification=True)
+                                if photo else await self.chat.send_message(text, reply_markup=keys, disable_notification=True))
+                    self.photo = photo
+                elif new_pic:
+                    await self.msg.edit_media(InputMediaPhoto(io.BytesIO(self.pic), caption=text), reply_markup=keys)
+                    self.photo = True
+                elif self.photo:
+                    await self.msg.edit_caption(text, reply_markup=keys)
+                else:
+                    await self.msg.edit_text(text, reply_markup=keys)
+                self.sent = text
+                return
+            except RetryAfter as e:
+                wait = e.retry_after
+                await asyncio.sleep(min(getattr(wait, "total_seconds", lambda: wait)(), 10))
+            except BadRequest as e:
+                if "not modified" in str(e).lower():
+                    self.sent = text
+                    return
+                self.lower = True  # it can't be edited (deleted, for example): send it again
+            except TelegramError as e:
+                print("progress:", repr(e), flush=True)
+                return
+
+
+async def on_stop_button(update, ctx):
+    q = update.callback_query
+    if q.from_user.id != OWNER:
+        return
+    job = STOPS.pop(q.data.partition(":")[2], None)
+    print("{} button: Stop {}".format(time.strftime("%F %T"), "accepted" if job else "ignored (already over)"), flush=True)
+    if job:
+        job.cancel()
+    await q.answer("Stopping…" if job else "That has already ended.")
+    if not job:
+        await q.edit_message_reply_markup(None)
+
+
 async def chat_job(chat, text):
+    p = PROGRESS[chat.id] = Progress(chat)
+    end = "❌ Didn't finish"
+    try:
+        reply = await chat_steps(chat, text, p)
+        end = "✅ Finished" if reply else "⏹ Stopped at the limit"
+    except asyncio.CancelledError:
+        end = "🛑 Stopped"
+        raise
+    finally:
+        PROGRESS.pop(chat.id, None)
+        await p.finish(end)
+    if reply:
+        await send_long(chat, reply, "reply")
+    else:
+        await chat.send_message("I stopped after {} steps without finishing. Tell me to continue, or try a smaller request."
+                                .format(direct.MAX_STEPS))
+
+
+async def chat_steps(chat, text, p):
+    """Works through the request. Returns the reply, or None if it took too many steps."""
     _, st = get_state(chat.id)
     fresh = time.time() - st.get("chat_at", 0) > CHAT_IDLE_RESET
     session = None if fresh else st.get("chat_session")
@@ -218,6 +388,9 @@ async def chat_job(chat, text):
     image = None
     VIEW.pop(chat.id, None)  # a click needs a fresh look first
     LISTS.setdefault(chat.id, direct.ScreenList()).forget()
+    said = SAID.setdefault(chat.id, [])
+    said[:] = said[-9:] + [text]
+    known, on_screen, refused = " ".join(said), 0, 0
     for n in range(direct.MAX_STEPS):
         await chat.send_action("typing")
         step, session = await direct.ask(prompt, session, str(workdir), image)
@@ -226,24 +399,37 @@ async def chat_job(chat, text):
         st["chat_session"], st["chat_at"] = session, time.time()
         save_state(state)
         if step["action"] == "done":
-            await send_long(chat, step["message"] or "Done.", "reply")
-            return
+            return step["message"] or "Done."
+        # After many steps on the screen without getting there, an address is better than giving up.
+        if step["action"] == "open" and on_screen < 8 and direct.guessed_address(step["arg"], known):
+            print("{} refused, click instead: open {}".format(time.strftime("%F %T"), step["arg"][:300]), flush=True)
+            refused += 1
+            prompt = ("RESULT of open:\nNot done: the user wants to see you click, and didn't give this address. Use the page that is "
+                      "open: click its links, menus and search box (look shows them). If that site isn't open yet, open its front page.")
+            continue
+        p.step(step["message"] or STEP_LABEL.get(step["action"], step["action"]))
         if step["action"] in direct.SCREEN_ACTIONS:
             result, image = await screen_step(chat, step)
+            p.result(result, screen=True)
+            on_screen += 1
             prompt = "RESULT of {}:\n{}".format(step["action"], hide_secrets(result))
             continue
-        ask_first = direct.needs_ok(step["action"], step["arg"], n, cwd_of(chat.id))
+        ask_first = direct.needs_ok(step["action"], step["arg"], n - refused, cwd_of(chat.id))
         if not ask_first:
             print("{} no approval needed: {} {}".format(time.strftime("%F %T"), step["action"], step["arg"][:300]), flush=True)
         if ask_first and not await confirm(chat, step):
             result = "The user declined this step. It was not run."
         else:
             result = hide_secrets(await do_step(chat, step))
+        p.result(result, screen=step["action"] == "open")
+        known += " " + result  # such as an address a command printed
         if len(result) > 8000:
             result = result[:4000] + "\n…(middle left out)…\n" + result[-4000:]
+        if step["action"] == "open" and result == "Opened.":  # let Claude see what opened, so it can carry on by clicking
+            await asyncio.sleep(3 if "://" in step["arg"] else 1)
+            seen, image = await show_claude(chat, "Opened. ", full=True)
+            result = hide_secrets(seen)
         prompt = "RESULT of {}:\n{}".format(step["action"], result)
-    await chat.send_message("I stopped after {} steps without finishing. Tell me to continue, or try a smaller request."
-                            .format(direct.MAX_STEPS))
 
 
 STEP_LABEL = {"shell": "Run", "cd": "Go to this folder", "screenshot": "Send a screenshot", "terminal_view": "Read the terminal",
@@ -367,6 +553,7 @@ async def screen_step(chat, step):
     if blocked:
         return "Not done. " + blocked, None
     if item and "click" in action and not direct.same_item(item, info):
+        print("{} click {}: expected {}, found {}".format(time.strftime("%F %T"), arg, item.get("names"), (info or {}).get("target")), flush=True)
         return await show_claude(chat, "Not done: something else is at that spot now, or covers it. ", full=True, picture=True)
     if direct.screen_needs_ok(action, arg, info):
         if not await confirm(chat, step, info, point):
@@ -384,6 +571,7 @@ async def screen_step(chat, step):
     if action in ("click", "double_click"):
         ok = await cliclick(chat, ["{}:{},{}".format("c" if action == "click" else "dc", *point)])
     elif action == "scroll":
+        await show_cursor("scroll", *point)
         ok = bool(await screen_info("scroll", point[0], point[1], 3 if arg.lower().endswith("up") else -3))
     elif action == "type_text":
         ok = await cliclick(chat, ["t:" + arg])
@@ -430,6 +618,9 @@ async def confirm(chat, step, info=None, mark=None):
                 body += "\nText: {}".format(html.escape(focus["value"][:600]))
     if arg.strip() and "click" not in step["action"]:  # a click's number means nothing to the owner
         body += "\n<pre>{}</pre>".format(html.escape(arg))
+    progress = PROGRESS.get(chat.id)
+    if progress:
+        progress.waiting(True)
     msg = await chat.send_message(body, parse_mode="HTML", reply_markup=InlineKeyboardMarkup([[
         InlineKeyboardButton("✅ Run", callback_data="ok:" + key), InlineKeyboardButton("Cancel", callback_data="no:" + key)]]))
     answer = None
@@ -441,6 +632,8 @@ async def confirm(chat, step, info=None, mark=None):
         PENDING.pop(key, None)
         note = {True: "✅ Approved", False: "✖️ Not run"}.get(answer, "🛑 Stopped")
         await msg.edit_text(body + "\n" + note, parse_mode="HTML")
+        if progress and answer is not None:
+            progress.waiting(False)
     return answer
 
 
@@ -990,12 +1183,21 @@ async def control_blocked(*where):
     return None
 
 
+async def show_cursor(kind, *where):
+    """Mac Ctrl shows the agent's cursor there first (see Cursor.swift). Only for show, so failing doesn't matter."""
+    try:
+        await run([MAC_APP + "/Contents/MacOS/Mac Ctrl", "--cursor", kind] + [str(w) for w in where], timeout=3)
+    except OSError:
+        pass
+
+
 async def cliclick(chat, args):
     m = re.match(r"d?c:(\d+),(\d+)$", args[0])
     blocked = await control_blocked(*(m.groups() if m else ()))
     if blocked:
         await chat.send_message("❌ " + blocked)
         return False
+    await show_cursor(*((("double" if args[0][0] == "d" else "click"),) + m.groups() if m else ("type" if args[0].startswith("t:") else "key",)))
     try:
         rc, out = await run([CLICLICK] + args + ["w:300"], timeout=20)  # without the wait it quits before keys like Return arrive
     except FileNotFoundError:
@@ -1186,6 +1388,7 @@ def main():
     app.add_handler(MessageHandler(owner & filters.TEXT & ~filters.COMMAND, on_text))
     app.add_handler(MessageHandler(owner & (filters.PHOTO | filters.Document.ALL | filters.VIDEO | filters.VOICE), on_file))
     app.add_handler(CallbackQueryHandler(on_menu_button, pattern="^do:"))
+    app.add_handler(CallbackQueryHandler(on_stop_button, pattern="^stop:"))
     app.add_handler(CallbackQueryHandler(on_button))
     app.add_error_handler(on_error)
     print("tg-agent starting; owner={} dir={}".format(OWNER, DEFAULT_DIR), flush=True)
