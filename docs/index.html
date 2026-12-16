@@ -155,6 +155,9 @@ pre { font:.82rem/1.5 var(--mono); overflow:hidden; display:flex; align-items:fl
 /* ---- plain facts */
 .facts { padding-top:0; } .all { columns:3; column-gap:56px; margin-top:clamp(40px,6vw,80px); } .all>div { break-inside:avoid; margin-bottom:48px; } .all h3 { margin-bottom:10px; } .all li { padding:9px 0; border-top:1px solid var(--line); color:var(--soft); font-size:.98rem; }
 .asks,.steps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:40px clamp(32px,5vw,72px); margin-top:clamp(40px,6vw,80px); } .asks p,.steps li { color:var(--soft); } .asks h3,.steps h3 { color:var(--ink); margin-bottom:6px; }
+.block { display:grid; grid-template-columns:minmax(0,300px) minmax(0,1fr); gap:32px clamp(32px,5vw,72px); align-items:start; margin-bottom:44px; padding:clamp(24px,4vw,40px); border-radius:24px; background:var(--raised); scroll-margin-top:88px; } .block > div > p { color:var(--soft); margin-top:10px; max-width:60ch; } .block ol { list-style:decimal; padding-left:1.4em; margin-top:14px; } .block ol li { padding:4px 0 4px 4px; }
+.alert { background:var(--paper); border:1px solid var(--line); border-radius:22px; padding:22px 18px 16px; font-size:14px; line-height:1.4; } .alert > p { color:var(--soft); margin-top:8px; } .alert > div { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:18px; text-align:center; } .alert span { padding:8px 4px; border-radius:99px; background:var(--raised); color:var(--soft); } .alert .pick { color:var(--ink); font-weight:600; box-shadow:0 0 0 2px var(--ink); }
+@media (max-width:860px) { .block { grid-template-columns:minmax(0,1fr); } .alert { max-width:320px; } }
 .tint { background:var(--raised); } .steps { counter-reset:n; margin-bottom:44px; } .steps li { counter-increment:n; border-top:1px solid var(--line); padding-top:16px; position:relative; } .steps li::after { content:""; position:absolute; left:0; right:0; top:-1px; height:2px; background:var(--ink); transform-origin:0 50%; } .fx .steps.wait li::after { transform:scaleX(0); } .fx .steps li::after { transition:transform 620ms cubic-bezier(.77,0,.175,1); } .fx .steps li:nth-child(2)::after { transition-delay:480ms; } .fx .steps li:nth-child(3)::after { transition-delay:940ms; } .steps li::before { content:counter(n); display:block; font-size:2.6rem; line-height:1; letter-spacing:-.04em; font-weight:620; color:var(--ink); margin-bottom:34px; } .steps~.soft { margin-top:14px; max-width:42em; }
 .safe li { padding:13px 0; border-top:1px solid var(--line); color:var(--soft); } .note { border:1px solid var(--ink); border-radius:20px; padding:28px 30px; } .note p { margin-top:10px; }
 
@@ -318,10 +321,25 @@ pre { font:.82rem/1.5 var(--mono); overflow:hidden; display:flex; align-items:fl
 <section><div class="wrap">
   <h2>Set it up before you leave</h2>
   <ol class="steps">
-      <li><h3>Open it on your Mac</h3>Drag it to Applications. The first time, macOS asks you to choose Open Anyway in Privacy &amp; Security.</li>
+      <li><h3>Open it on your Mac</h3>Drag it to Applications. The first time, macOS blocks it. <a href="#not-opened">Here’s how to open it</a>.</li>
       <li><h3>Follow the setup guide</h3>It installs what's needed, one step at a time. Allow about 45 minutes, much of it waiting for downloads.</li>
       <li><h3>Scan the code with your phone</h3>Type the sign-in code and you're in. Add it to your Home Screen to keep it like an app.</li>
     </ol>
+    <div class="block" id="not-opened">
+      <div class="alert" role="img" aria-label="The macOS warning: Mac Ctrl Not Opened. Apple could not verify Mac Ctrl is free of malware that may harm your Mac or compromise your privacy. Its buttons are Done and Move to Bin."><b>“Mac Ctrl” Not Opened</b><p>Apple could not verify “Mac Ctrl” is free of malware that may harm your Mac or compromise your privacy.</p><div><span class="pick">Done</span><span>Move to Bin</span></div></div>
+      <div>
+        <h3>If macOS says “Mac Ctrl” Not Opened</h3>
+        <p>The app isn’t registered with Apple yet, so macOS can’t check it. You allow it once for each version you install.</p>
+        <ol>
+          <li>Choose <b>Done</b>, not Move to Bin (or Move to Trash).</li>
+          <li>Open <b>System Settings</b>, then <b>Privacy &amp; Security</b>.</li>
+          <li>Scroll down to <b>Security</b> and choose <b>Open Anyway</b> next to Mac Ctrl.</li>
+          <li>Enter your Mac’s password, and choose <b>Open Anyway</b> again if it asks.</li>
+        </ol>
+        <p>No button? It only shows for about an hour. Open Mac Ctrl again, choose Done, and go straight back. A work or school Mac may not allow it.</p>
+        <p>Only do this if you downloaded the app from <a href="https://github.com/ani4aniket/mac-control/releases/latest">our releases page</a>.</p>
+      </div>
+    </div>
     <p><a href="setup.html"><b>Read every step, with pictures and fixes</b></a></p>
     
   <p class="soft">Before a trip, restart the Mac once and check that your phone still connects. After any restart or power cut, someone has to log in at the Mac first.</p>

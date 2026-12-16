@@ -24,7 +24,7 @@ You need a Mac with macOS 14 or later, its administrator password, a phone, and 
 **[Every step with pictures and fixes](https://ani4aniket.github.io/mac-control/setup.html)**, or in short:
 
 1. Download the disk image from [Releases](https://github.com/ani4aniket/mac-control/releases/latest), open it, and drag **Mac Ctrl** to **Applications**.
-2. Open it. macOS will say it can't check the app, because it isn't registered with Apple yet. Choose **Done**, then go to **System Settings > Privacy & Security** and choose **Open Anyway**.
+2. Open it. macOS will say **“Mac Ctrl” Not Opened**, because it isn't registered with Apple yet. Choose **Done**, not Move to Bin. Then go to **System Settings > Privacy & Security**, scroll down to **Security** and choose **Open Anyway**. The button only shows for about an hour; if it's gone, open the app again.
 3. Follow the **Setup guide** that opens. It installs what's needed and ticks off each step. You don't need to type any commands.
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/setup-guide-dark.png"><img src="docs/images/setup-guide.png" width="380" alt="The Setup guide, with three of ten steps done and the Homebrew step open"></picture></p>
