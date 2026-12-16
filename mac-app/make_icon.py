@@ -1,70 +1,118 @@
-"""Draws the Mac Control icon (a terminal prompt on a dark rounded square).
+"""Draws the app's icon: the ctrl key of a Mac keyboard, black in its silver frame.
 
 usage: python make_icon.py <out_dir>
-Writes <out_dir>/AppIcon.iconset/* (for the Mac app) and <out_dir>/icon-{180,192,512}.png (for the web app).
-Needs Pillow.
+Writes <out_dir>/AppIcon.iconset/* (Mac app), <out_dir>/icon-{180,192,512}.png and logo.png (dashboard;
+logo.png is the simpler one for next to the name)
+and <out_dir>/icon-rounded.png (website and readme). Needs Pillow.
 """
+import math
 import os
 import sys
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
+
+WHITE = (255, 255, 255, 255)
+BIG = 2048  # everything is drawn large and scaled down, so edges stay smooth
 
 
-def draw(size):
-    s = size
-    img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
-    # macOS-style squircle-ish rounded square with a subtle vertical gradient
-    margin = int(s * 0.09)
-    radius = int(s * 0.22)
-    box = [margin, margin, s - margin, s - margin]
-    grad = Image.new("RGBA", (s, s))
-    gd = ImageDraw.Draw(grad)
-    top, bottom = (40, 46, 58), (17, 19, 24)
-    for y in range(s):
-        t = y / max(1, s - 1)
-        c = tuple(int(top[i] + (bottom[i] - top[i]) * t) for i in range(3)) + (255,)
-        gd.line([(0, y), (s, y)], fill=c)
-    mask = Image.new("L", (s, s), 0)
-    ImageDraw.Draw(mask).rounded_rectangle(box, radius=radius, fill=255)
-    # soft shadow
-    shadow = Image.new("RGBA", (s, s), (0, 0, 0, 0))
-    ImageDraw.Draw(shadow).rounded_rectangle([b + int(s * 0.012) for b in box], radius=radius, fill=(0, 0, 0, 110))
-    shadow = shadow.filter(ImageFilter.GaussianBlur(s * 0.02))
-    img.alpha_composite(shadow)
-    img.paste(grad, (0, 0), mask)
+def rounded(box):
+    """A mask with Apple's softer corners: the sides ease into the curve instead of starting it at once."""
+    mask = Image.new("L", (BIG, BIG), 0)
+    x0, y0, x1, y1 = box
+    cx, cy, half = (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2
+    bend = lambda v: math.copysign(abs(v) ** .4, v)
+    turns = [2 * math.pi * i / 1440 for i in range(1440)]
+    ImageDraw.Draw(mask).polygon([(cx + half * bend(math.cos(a)), cy + half * bend(math.sin(a))) for a in turns], fill=255)
+    return mask
 
-    d = ImageDraw.Draw(img)
-    w = max(2, int(s * 0.055))
-    accent = (106, 156, 255, 255)
-    green = (76, 194, 131, 255)
-    # chevron ">"
-    cx, cy = int(s * 0.33), int(s * 0.47)
-    arm = int(s * 0.13)
-    d.line([(cx - arm // 2, cy - arm), (cx + arm // 2, cy), (cx - arm // 2, cy + arm)], fill=accent, width=w, joint="curve")
-    # underscore cursor
-    ux0, uy = int(s * 0.49), int(s * 0.47) + arm
-    d.line([(ux0, uy), (ux0 + int(s * 0.2), uy)], fill=accent, width=w)
-    # status dot (top right)
-    r = int(s * 0.045)
-    dx, dy = int(s * 0.72), int(s * 0.27)
-    d.ellipse([dx - r, dy - r, dx + r, dy + r], fill=green)
+
+def soft(box, radius):
+    """A mask with plain round corners, like a key."""
+    mask = Image.new("L", (BIG, BIG), 0)
+    ImageDraw.Draw(mask).rounded_rectangle(box, radius, fill=255)
+    return mask
+
+
+def shade(top, bottom):
+    """A grey that changes a little from top to bottom, as if lit from above."""
+    strip = Image.new("RGBA", (1, BIG))
+    for y in range(BIG):
+        strip.putpixel((0, y), tuple(round(a + (b - a) * y / BIG) for a, b in zip(top, bottom)) + (255,))
+    return strip.resize((BIG, BIG))
+
+
+def stroke(d, pts, width):
+    """A line with flat ends, like the letters in Apple's own typeface."""
+    d.line([(round(x), round(y)) for x, y in pts], fill=WHITE, width=round(width), joint="curve")
+
+
+def sign(d, at, u):
+    """The ctrl sign alone. For small sizes, where a word can't be read."""
+    stroke(d, [at(27, 61), at(50, 38), at(73, 61)], 7.5 * u)
+
+
+def legend(d, at, u):
+    """What's printed on the key: the sign in the top corner, "ctrl" below. Drawn here, so no font is needed."""
+    def arc(cx, cy, r, start, end):
+        step = 2 if end > start else -2
+        return [(cx + r * math.cos(math.radians(t)), cy + r * math.sin(math.radians(t))) for t in range(start, end + step, step)]
+
+    def line(pts):  # letters stand on 0; small ones are 14 high
+        stroke(d, [at(17 + 1.22 * x, 80 + 1.22 * y) for x, y in pts], 3.1 * u)
+
+    stroke(d, [at(65, 29), at(74, 20), at(83, 29)], 3.1 * u)
+    line(arc(7.2, -7, 7, 46, 314))                                                 # c
+    line([(21.5, -19), (21.5, -4.6)] + arc(26.1, -4.6, 4.6, 180, 80)); line([(17.6, -13.2), (27, -13.2)])  # t
+    line([(34, -14.2), (34, 1.2)]); line(arc(40.6, -6.4, 6.6, 180, 282))             # r
+    line([(49.6, -21), (49.6, 1.2)])                                               # l
+
+
+def key(img, box, printed):
+    """The key in its gap: dark sides, and a top that sits a little higher."""
+    x0, y0, x1, y1 = box
+    w = x1 - x0
+    gap = w * .012
+    img.paste((112, 112, 118, 255), (0, 0), soft([x0 - gap, y0 - gap, x1 + gap, y1 + gap], w * .2))
+    img.paste(shade((74, 74, 80), (0, 0, 0)), (0, 0), soft(box, w * .19))
+    img.paste(shade((44, 44, 49), (20, 20, 23)), (0, 0), soft([x0 + gap, y0 + gap, x1 - gap, y1 - w * .045], w * .18))
+    u = w / 100
+    printed(ImageDraw.Draw(img), lambda x, y: (x0 + x * u, y0 + (y - 2) * u), u)
+
+
+def frame(inset, printed):
+    """The key in silver, filling the square."""
+    img = shade((238, 238, 241), (200, 200, 205))
+    key(img, [BIG * inset, BIG * inset, BIG * (1 - inset), BIG * (1 - inset)], printed)
+    return img
+
+
+def tile(margin, shadow=False, printed=legend):
+    """The icon with its own rounded corners."""
+    m = round(BIG * margin)
+    mask = rounded([m, m, BIG - m, BIG - m])
+    img = Image.new("RGBA", (BIG, BIG), (0, 0, 0, 0))
+    if shadow:
+        dark = Image.new("RGBA", (BIG, BIG), (0, 0, 0, 0))
+        dark.putalpha(ImageChops.offset(mask, 0, round(BIG * .01)).point(lambda v: v * 70 // 255).filter(ImageFilter.GaussianBlur(BIG * .012)))
+        img.alpha_composite(dark)
+    img.paste(frame(margin + (1 - 2 * margin) * .105, printed), (0, 0), mask)
     return img
 
 
 def main(out):
     iconset = os.path.join(out, "AppIcon.iconset")
     os.makedirs(iconset, exist_ok=True)
-    big = draw(1024)
+    app, tiny = tile(.09, shadow=True), tile(.09, shadow=True, printed=sign)
     for base in (16, 32, 128, 256, 512):
         for scale in (1, 2):
-            px = base * scale
             name = "icon_{0}x{0}{1}.png".format(base, "@2x" if scale == 2 else "")
-            big.resize((px, px), Image.LANCZOS).save(os.path.join(iconset, name))
-    # web/iOS icons: iOS draws its own rounded corners, so use a full-bleed square there
-    full = Image.new("RGBA", (1024, 1024), (17, 19, 24, 255))
-    full.alpha_composite(draw(1024).resize((1180, 1180), Image.LANCZOS).crop((78, 78, 1102, 1102)))
+            (app if base * scale > 64 else tiny).resize((base * scale,) * 2, Image.LANCZOS).save(os.path.join(iconset, name))
+    # phones round the corners themselves, and Android may crop to a circle, so this one fills the square
+    full = frame(.15, legend).convert("RGB")
     for px in (180, 192, 512):
-        full.convert("RGB").resize((px, px), Image.LANCZOS).save(os.path.join(out, "icon-{}.png".format(px)))
+        full.resize((px, px), Image.LANCZOS).save(os.path.join(out, "icon-{}.png".format(px)))
+    tile(0).resize((512, 512), Image.LANCZOS).save(os.path.join(out, "icon-rounded.png"))
+    tile(0, printed=sign).resize((192, 192), Image.LANCZOS).save(os.path.join(out, "logo.png"))
 
 
 if __name__ == "__main__":

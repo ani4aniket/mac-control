@@ -64,9 +64,9 @@ struct Reach: Equatable {
         }
         let telegram = s.telegramOn ? " Telegram still works." : ""
         if !s.inApplications {
-            stop("arrow.down.app", "Move Mac Control to Applications", "It has to run from there. The app can do this for you.", "Move it", .moveApp)
+            stop("arrow.down.app", "Move Mac Ctrl to Applications", "It has to run from there. The app can do this for you.", "Move it", .moveApp)
         } else if !s.dashboardInstalled && !s.hasTools {
-            stop("hammer.fill", "Install Apple's command line tools", "Mac Control needs them to run. It's a free download from Apple.", "Install tools", .installTools)
+            stop("hammer.fill", "Install Apple's command line tools", "Mac Ctrl needs them to run. It's a free download from Apple.", "Install tools", .installTools)
         } else if !s.dashboardInstalled {
             stop("sparkles", "Set up this Mac", "Installs the dashboard you'll use from your phone. Takes about a minute.", "Set up", .setUp)
         } else if s.net.state == .missing {
@@ -227,7 +227,7 @@ enum Switch: String, CaseIterable, Identifiable {
         case .setUp:
             let script = servicesFolder + "/mac-control/install.sh"
             guard FileManager.default.fileExists(atPath: script) else {
-                problem = "This copy of Mac Control is incomplete. Download it again."
+                problem = "This copy of Mac Ctrl is incomplete. Download it again."
                 return
             }
             perform("fix", logs: logsFolder) {

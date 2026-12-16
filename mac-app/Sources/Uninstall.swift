@@ -1,4 +1,4 @@
-// Removes Mac Control. Everything goes to the Trash, so a mistake can be undone until it is emptied.
+// Removes Mac Ctrl. Everything goes to the Trash, so a mistake can be undone until it is emptied.
 import AppKit
 import ServiceManagement
 
@@ -7,7 +7,7 @@ extension Model {
         guard busy.isEmpty else { return }
         let a = NSAlert()
         a.alertStyle = .warning
-        a.messageText = "Uninstall Mac Control?"
+        a.messageText = "Uninstall Mac Ctrl?"
         a.informativeText = "Your phone and Telegram won't be able to reach this Mac. The app moves to the Trash.\n\nYour setup stays, so you can install it again later. Tailscale, Homebrew and Claude Code stay too."
         a.showsSuppressionButton = true
         a.suppressionButton?.title = "Also delete my setup: sign-in, Telegram bot and logs"

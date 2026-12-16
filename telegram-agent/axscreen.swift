@@ -3,7 +3,7 @@
 //   axscreen list           the same, plus everything visible in that window: things to click, and text
 //   axscreen at X Y         the same, plus the thing under that point
 //   axscreen scroll X Y N   scroll at that point (N > 0 is up)
-// Needs the Accessibility permission, which it gets from Mac Control when the bot starts it.
+// Needs the Accessibility permission, which it gets from Mac Ctrl when the bot starts it.
 import AppKit
 import ApplicationServices
 

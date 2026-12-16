@@ -150,13 +150,13 @@ extension Model {
 
     /// Copies the app to Applications and opens that copy.
     func moveToApplications() {
-        let dest = URL(fileURLWithPath: "/Applications/Mac Control.app")
+        let dest = URL(fileURLWithPath: "/Applications/Mac Ctrl.app")
         perform("fix") {
             let fm = FileManager.default
             do {
                 if fm.fileExists(atPath: dest.path) { try fm.trashItem(at: dest, resultingItemURL: nil) }
                 try fm.copyItem(at: Bundle.main.bundleURL, to: dest)
-            } catch { return "macOS didn't allow that. Drag Mac Control to Applications in Finder instead." }
+            } catch { return "macOS didn't allow that. Drag Mac Ctrl to Applications in Finder instead." }
             DispatchQueue.main.async {
                 let opener = Process()
                 opener.executableURL = URL(fileURLWithPath: "/bin/sh")
@@ -223,7 +223,7 @@ extension Model {
             #endif
             DispatchQueue.main.async {
                 self.forgetBot()
-                Task { _ = await self.askTelegram(token, "sendMessage", ["chat_id": String(p.id), "text": "Mac Control is connected to this chat. Send /help to see what you can do."]) }
+                Task { _ = await self.askTelegram(token, "sendMessage", ["chat_id": String(p.id), "text": "Mac Ctrl is connected to this chat. Send /help to see what you can do."]) }
             }
             return nil
         }
@@ -253,7 +253,7 @@ struct ClaudeTokenForm: View {
             Button("Get a token") { model.getClaudeToken() }.buttonStyle(Pill())
             SecureField(saved ? "Paste a new token here" : "Paste the token here", text: $model.claudeToken).textFieldStyle(.roundedBorder).onSubmit { model.saveClaudeToken() }
             GuideButton(title: saved ? "Replace it" : "Save", working: model.busy.contains("claudeToken")) { model.saveClaudeToken() }
-            if saved { Text("The bot has a token. Set a reminder to replace it within a year.").font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+            if saved { Text("The bot has a token. Set a reminder to replace it within a year.").font(.system(size: 11)).foregroundStyle(Color.soft).fixedSize(horizontal: false, vertical: true) }
         }
     }
 }
@@ -268,9 +268,9 @@ struct TelegramForm: View {
                 SecureField("Paste the token here", text: $model.botSetup.token).textFieldStyle(.roundedBorder).onSubmit { model.checkBot() }
                 GuideButton(title: "Next", working: model.busy.contains("bot")) { model.checkBot() }
             } else if let p = b.person {
-                Text("Is this you?").foregroundStyle(.secondary)
+                Text("Is this you?").foregroundStyle(Color.soft)
                 Text(p.name).font(.system(size: 14, weight: .semibold))
-                Text("This account will be able to control this Mac.").font(.system(size: 11)).foregroundStyle(.secondary)
+                Text("This account will be able to control this Mac.").font(.system(size: 11)).foregroundStyle(Color.soft)
                 HStack {
                     GuideButton(title: "Yes, connect it", working: model.busy.contains("telegram")) { model.finishBot() }
                     if !model.busy.contains("telegram") { Button("Not me") { model.notMe() }.buttonStyle(Pill()) }
@@ -283,7 +283,7 @@ struct TelegramForm: View {
                         Button("Open my bot") { model.open("https://t.me/\(b.bot)") }.buttonStyle(Pill())
                     }
                 }
-                HStack(spacing: 6) { ProgressView().controlSize(.mini); Text("Waiting for your message…").foregroundStyle(.secondary) }
+                HStack(spacing: 6) { ProgressView().controlSize(.mini); Text("Waiting for your message…").foregroundStyle(Color.soft) }
                 Button("Use another token") { model.forgetBot() }.buttonStyle(Pill())
             }
         }

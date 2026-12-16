@@ -443,8 +443,8 @@ async def confirm(chat, step, info=None, mark=None):
     return answer
 
 
-# ------------------------------------------------------------------ tap buttons, and getting into Mac Control
-MENU = [[("📷 Screenshot", "shot"), ("🔑 Mac Control", "mac")], [("💻 Terminal", "term"), ("➕ New terminal", "new")],
+# ------------------------------------------------------------------ tap buttons, and getting into Mac Ctrl
+MENU = [[("📷 Screenshot", "shot"), ("🔑 Mac Ctrl", "mac")], [("💻 Terminal", "term"), ("➕ New terminal", "new")],
         [("⏭ Next terminal", "next"), ("📋 List terminals", "list")], [("📁 Status", "status"), ("✨ New chat", "chat")],
         [("🛑 Stop", "stop"), ("❌ Close terminal", "close")], [("❔ All commands", "help")]]
 DASHBOARD = "com.local.mac-control"
@@ -479,7 +479,7 @@ async def dashboard_url():
 
 
 async def vite_env():
-    """tmux options that let a Vite app started in the terminal be opened over Tailscale (see Servers in Mac Control)."""
+    """tmux options that let a Vite app started in the terminal be opened over Tailscale (see Servers in Mac Ctrl)."""
     url = await dashboard_url()
     return ["-e", "__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=" + url.split("//")[1].split(":")[0]] if url else []
 
@@ -488,13 +488,13 @@ async def show_mac(chat):
     up, url = await dashboard_up(), await dashboard_url()
     rows = []
     if not up:
-        text = "Mac Control is stopped."
+        text = "Mac Ctrl is stopped."
         rows.append([InlineKeyboardButton("▶️ Start it", callback_data="do:startmac")])
     elif not url:
-        text = "Mac Control is running, but Tailscale isn't sharing it. Open Tailscale on the Mac, then run: tailscale serve --bg 8787"
+        text = "Mac Ctrl is running, but Tailscale isn't sharing it. Open Tailscale on the Mac, then run: tailscale serve --bg 8787"
     else:
-        text = "Mac Control is running:\n{}\n\nTurn on Tailscale on your phone before you open it. It asks for a sign-in code once.".format(url)
-        rows.append([InlineKeyboardButton("🖥 Open Mac Control", url=url)])
+        text = "Mac Ctrl is running:\n{}\n\nTurn on Tailscale on your phone before you open it. It asks for a sign-in code once.".format(url)
+        rows.append([InlineKeyboardButton("🖥 Open Mac Ctrl", url=url)])
     rows.append([InlineKeyboardButton("🔑 Get sign-in code", callback_data="do:code")])
     await chat.send_message(text, reply_markup=InlineKeyboardMarkup(rows), disable_web_page_preview=True)
 
@@ -504,7 +504,7 @@ async def cmd_mac(update, ctx):
 
 
 def new_login_code():
-    """A sign-in code for Mac Control: works once, for 5 minutes and 5 tries. Checked by use_code in mac-control/app.py."""
+    """A sign-in code for Mac Ctrl: works once, for 5 minutes and 5 tries. Checked by use_code in mac-control/app.py."""
     home = Path("~/.mac-control").expanduser()
     secret = json.loads((home / "config.json").read_text())["secret"]
     code = "".join(secrets.choice("ABCDEFGHJKMNPQRSTUVWXYZ23456789") for _ in range(6))
@@ -527,7 +527,7 @@ async def send_code(chat):
         await chat.send_message("I couldn't make a code. Install the dashboard first.")
         return
     await chat.send_message(
-        "Mac Control sign-in code:\n<code>{}</code>\n\nIt works once, for 5 minutes. Don't share it.".format(code), parse_mode="HTML",
+        "Mac Ctrl sign-in code:\n<code>{}</code>\n\nIt works once, for 5 minutes. Don't share it.".format(code), parse_mode="HTML",
         reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("📋 Copy", copy_text=CopyTextButton(code))]]))
 
 
@@ -704,7 +704,7 @@ HELP = """Just tell me what you want, for example:
 I ask before anything risky, like deleting, installing, or sending a message.
 
 /menu  tap buttons for common things
-/mac   link and sign-in code for Mac Control
+/mac   link and sign-in code for Mac Ctrl
 /shot  screenshot
 /term  see the terminal
 /stop  stop what I'm doing
@@ -714,7 +714,7 @@ I ask before anything risky, like deleting, installing, or sending a message.
 
 HELP_ALL = """EASY
 /menu          tap buttons
-/mac           Mac Control link, code
+/mac           Mac Ctrl link, code
 
 TERMINAL
 /term [lines]  show it
@@ -949,14 +949,14 @@ async def to_points(x, y):
 
 async def control_blocked(*where):
     """Why macOS would ignore a click at x, y or typing in the front app, or None. With macOS 27.3 people can choose
-    which apps Mac Control may control. If the app can't tell, carry on: macOS decides."""
+    which apps Mac Ctrl may control. If the app can't tell, carry on: macOS decides."""
     try:
-        rc, out = await run(["/Applications/Mac Control.app/Contents/MacOS/Mac Control", "--can-control"]
+        rc, out = await run(["/Applications/Mac Ctrl.app/Contents/MacOS/Mac Ctrl", "--can-control"]
                             + [str(w) for w in where or ("front",)], timeout=10)
         answer = json.loads(out.strip().splitlines()[-1])
         if rc == 0 and answer["allowed"] is False:
-            return ("Mac Control may not click or type in {}. To allow it, on the Mac: System Settings → Privacy & Security → "
-                    "System & App Protection Override → the info button next to Mac Control.").format(answer["app"])
+            return ("Mac Ctrl may not click or type in {}. To allow it, on the Mac: System Settings → Privacy & Security → "
+                    "System & App Protection Override → the info button next to Mac Ctrl.").format(answer["app"])
     except (OSError, ValueError, IndexError, KeyError, TypeError):
         pass
     return None
@@ -1118,7 +1118,7 @@ async def cmd_sim(update, ctx):
 # ------------------------------------------------------------------ main
 # The short menu. The other commands still work when typed (see HELP_ALL).
 COMMANDS = [
-    ("menu", "Tap buttons for common things"), ("mac", "Mac Control link and sign-in code"),
+    ("menu", "Tap buttons for common things"), ("mac", "Mac Ctrl link and sign-in code"),
     ("shot", "Screenshot"), ("term", "See the terminal (new, next, list, close)"), ("stop", "Stop what I'm doing"),
     ("new", "Start a fresh conversation"), ("t", "Type in the terminal: /t npm run dev"),
     ("tk", "Press keys in the terminal: /tk C-c"), ("sh", "Run one command: /sh ls"),

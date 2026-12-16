@@ -5,15 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#f1f2f4" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)">
-<link rel="manifest" href="/static/manifest.webmanifest">
-<link rel="apple-touch-icon" href="/static/icons/icon-180.png">
-<link rel="icon" type="image/png" sizes="192x192" href="/static/icons/icon-192.png">
-<meta name="apple-mobile-web-app-title" content="Mac Control">
-<title>Mac Control</title>
-<link rel="stylesheet" href="/static/style.css?v=2">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111113" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<link rel="manifest" href="/static/manifest.webmanifest?v=6">
+<link rel="apple-touch-icon" href="/static/icons/icon-180.png?v=6">
+<link rel="icon" type="image/png" sizes="192x192" href="/static/icons/icon-192.png?v=6">
+<meta name="apple-mobile-web-app-title" content="Mac Ctrl">
+<title>Mac Ctrl</title>
+<link rel="stylesheet" href="/static/style.css?v=6">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -34,7 +35,7 @@
 </defs></svg>
 
 <nav class="tabs" id="tabs" aria-label="Sections">
-  <div class="brand"><img src="/static/icons/icon-192.png" alt=""> Mac Control</div>
+  <div class="brand"><img src="/static/icons/logo.png?v=6" alt=""> Mac Ctrl</div>
   <button data-v="home"><svg class="i"><use href="#i-home"/></svg>Home</button>
   <button data-v="term"><svg class="i"><use href="#i-term"/></svg>Terminal</button>
   <button data-v="screen"><svg class="i"><use href="#i-screen"/></svg>Screen</button>
@@ -218,6 +219,7 @@
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dlg = $('#dlg');
+const level = (p) => p > 90 ? 'high' : p > 75 ? 'mid' : '';  // how full: fine, filling up, nearly full
 const icon = (n, c = '') => `<svg class="i ${c}"><use href="#i-${n}"/></svg>`;
 const home = (p) => (p || '').replace(/^\/Users\/[^/]+/, '~');
 // Redraw only when something changed, so open menus and the keyboard focus survive the refresh.
@@ -320,7 +322,7 @@ async function loadHome() {
     ag.filter((a) => a.kind === 'bot' && !a.installed).forEach((a) => warn(`${a.name} isn't set up`, 'Set it up to control the Mac from Telegram.', 'agents'));
     draw('#hServices', ag.map((a) => {
       const [cls, label] = agentStatus(a);
-      return `<button class="item" data-go="agents"><span class="dot ${cls}"></span><span class="t"><b>${esc(a.name)}</b></span><span class="v">${esc(label)}</span>${icon('go', 'go')}</button>`;
+      return `<button class="item" data-go="agents"><span class="dot ${cls}"></span><span class="t"><b>${esc(a.name)}</b></span><span class="v ${cls}">${esc(label)}</span>${icon('go', 'go')}</button>`;
     }).join(''));
   }
   if (pw) {
@@ -339,7 +341,7 @@ async function loadHome() {
     const mem = sy.memory.used / sy.memory.total * 100, disk = sy.disk.used / sy.disk.total * 100;
     if (disk > 90) warn('The disk is almost full', `${fmtBytes(sy.disk.total - sy.disk.used)} left.`, 'system');
     const bar = (name, text, pct) => `<div class="item"><span class="t"><span class="row between"><b>${name}</b><span class="v">${text}</span></span>
-      <span class="meter ${pct > 90 ? 'high' : ''}" style="display:block"><i style="width:${pct.toFixed(0)}%"></i></span></span></div>`;
+      <span class="meter ${level(pct)}" style="display:block"><i style="width:${pct.toFixed(0)}%"></i></span></span></div>`;
     draw('#hMac', bar('Memory', `${fmtBytes(sy.memory.used)} of ${fmtBytes(sy.memory.total)}`, mem) + bar('Disk', `${fmtBytes(sy.disk.total - sy.disk.used)} free`, disk)
       + `<div class="item"><span class="t"><b>On for</b></span><span class="v">${sy.uptime ? fmtDur(sy.uptime) : '?'}</span></div>`);
     $('#hSub').textContent = `${sy.hostname.replace(/\.local$/, '')}, macOS ${sy.macos}`;
@@ -546,7 +548,7 @@ async function loadServers() {
   const cards = r.servers.filter((s) => s.blocked !== 'other').map((s) => `<div class="card">
       <div class="row between"><h2>${esc(appName(s))}</h2><span class="pill ${s.shared ? 'ok' : ''}">${s.shared ? 'Shared' : 'Not shared'}</span></div>
       <p class="muted">Port ${s.port}, ${where(s)}</p>
-      ${s.shared ? `<p><code>${esc(s.url)}</code></p>` : ''}
+      ${s.shared ? `<p class="url"><code>${esc(s.url)}</code></p>` : ''}
       ${s.blocked === 'vite' ? `<p class="warn-text">This app refuses your phone's address. Stop it, open a new terminal (/term new in Telegram) and start it
         there. Or run this in its terminal before starting it:</p><pre class="code">${esc(r.fix)}</pre>` : ''}
       <div class="btns">${openButton(s, r)}
@@ -585,15 +587,15 @@ async function loadSystem() {
   const [s, pm] = await Promise.all([api('/api/system'), api('/api/perms').catch(() => ({ app: false }))]);
   const permRow = (ok, label, why) => `<tr><td>${label}<div class="muted">${why}</div></td><td>${ok ? 'Allowed' : '<span class="warn-text">Not allowed</span>'}</td></tr>`;
   const permHtml = !pm.app
-    ? '<p class="muted">Install the Mac Control app to manage permissions in one place.</p>'
+    ? '<p class="muted">Install the Mac Ctrl app to manage permissions in one place.</p>'
     : pm.error ? `<p class="muted">${esc(pm.error)}</p>`
     : `<table class="kv">
         ${permRow(pm.perms.screen, 'Screen Recording', 'See the screen')}
         ${permRow(pm.perms.accessibility, 'Accessibility', (pm.perms.apps || []).length ? `Only the apps you chose: ${esc(pm.perms.apps.join(', '))}` : 'Click and type')}
         ${permRow(filesOk(pm.perms), 'Full Disk Access', !pm.perms.disk && filesOk(pm.perms) ? `Only the folders you chose: ${esc(pm.perms.folders.join(', '))}` : 'Open your folders')}</table>
        ${pm.perms.screen && pm.perms.accessibility && filesOk(pm.perms) ? ''
-         : '<p class="muted">Grant them from the Mac Control menu bar icon on the Mac, then restart the services from that menu.</p>'}
-       ${pm.via_app ? '' : '<p class="muted" style="color:var(--warn)">The dashboard isn\'t running through the Mac Control app yet, so these don\'t apply to it. Restart it from the Mac Control menu.</p>'}`;
+         : '<p class="muted">Grant them from the Mac Ctrl menu bar icon on the Mac, then restart the services from that menu.</p>'}
+       ${pm.via_app ? '' : '<p class="muted" style="color:var(--warn)">The dashboard isn\'t running through the Mac Ctrl app yet, so these don\'t apply to it. Restart it from the Mac Ctrl menu.</p>'}`;
   const memPct = Math.round(s.memory.used / s.memory.total * 100), diskPct = Math.round(s.disk.used / s.disk.total * 100);
   const ts = s.tailscale;
   const tr = (k, v) => `<tr><td>${k}</td><td>${v}</td></tr>`;
@@ -601,7 +603,7 @@ async function loadSystem() {
     : `<table class="kv">${ts.tailnet ? tr('Account', esc(ts.tailnet)) : ''}${ts.dns ? tr('Address', `<code>${esc(ts.dns)}</code>`) : ''}
        ${ts.ips && ts.ips.length ? tr('IP', `<code>${esc(ts.ips[0])}</code>`) : ''}${ts.running ? tr('Other devices online', ts.peers) : ''}</table>`;
   const tool = (k, label) => tr(label, s.tools[k] ? 'Installed' : '<span class="bad-text">Missing</span>');
-  const meter = (p) => `<div class="meter ${p > 90 ? 'high' : ''}"><i style="width:${p}%"></i></div>`;
+  const meter = (p) => `<div class="meter ${level(p)}"><i style="width:${p}%"></i></div>`;
   draw('#sys', `
     <div class="card"><h2>This Mac</h2><table class="kv">${tr('Name', esc(s.hostname))}${tr('Chip', esc(s.chip))}${tr('macOS', esc(s.macos))}
       ${tr('On for', s.uptime ? fmtDur(s.uptime) : '?')}${tr('Load', `${s.load[0].toFixed(1)} on ${s.cpus} cores`)}

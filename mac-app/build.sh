@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Builds "Mac Control.app" and a disk image to share.
+# Builds "Mac Ctrl.app" and a disk image to share.
 #   ./build.sh                    build only, into build/
 #   ./build.sh --install          build, then replace the copy in /Applications and open it
 #   ./build.sh --preview <dir>    draw every state of the panel to PNG files
@@ -14,8 +14,8 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
 BUILD="$HERE/build"
-APP="$BUILD/Mac Control.app"
-DEST="/Applications/Mac Control.app"
+APP="$BUILD/Mac Ctrl.app"
+DEST="/Applications/Mac Ctrl.app"
 PY="$HOME/.tg-agent/venv/bin/python"   # has Pillow (installed with the Telegram agent)
 SIGN_ID="${SIGN_ID:--}"
 VERSION="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$HERE/Info.plist")"
@@ -33,7 +33,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/services"
 
 echo ">> Compiling for Apple silicon and Intel"
 for arch in arm64 x86_64; do compile -target $arch-apple-macos14.0 -o "$BUILD/mc-$arch"; done
-lipo -create "$BUILD"/mc-{arm64,x86_64} -output "$APP/Contents/MacOS/Mac Control"
+lipo -create "$BUILD"/mc-{arm64,x86_64} -output "$APP/Contents/MacOS/Mac Ctrl"
 rm "$BUILD"/mc-{arm64,x86_64}
 cp "$HERE/Info.plist" "$APP/Contents/Info.plist"
 
@@ -68,7 +68,7 @@ echo ">> Icon"
 if [[ -x "$PY" ]] && "$PY" -c "import PIL" 2>/dev/null; then
   "$PY" "$HERE/make_icon.py" "$BUILD"
   iconutil -c icns "$BUILD/AppIcon.iconset" -o "$APP/Contents/Resources/AppIcon.icns"
-  rm -rf "$BUILD/AppIcon.iconset" "$BUILD"/icon-*.png
+  rm -rf "$BUILD/AppIcon.iconset" "$BUILD"/{icon-*,logo}.png
 else
   echo "   Pillow not found, so this build has no icon"
 fi
@@ -82,11 +82,11 @@ fi
 codesign --verify --strict "$APP"
 
 echo ">> Disk image"
-DMG="$BUILD/Mac Control $VERSION.dmg"
+DMG="$BUILD/Mac Ctrl $VERSION.dmg"
 STAGE="$(mktemp -d)"
-ditto "$APP" "$STAGE/Mac Control.app"; ln -s /Applications "$STAGE/Applications"
+ditto "$APP" "$STAGE/Mac Ctrl.app"; ln -s /Applications "$STAGE/Applications"
 cp "$HERE/Read me first.txt" "$STAGE/"
-hdiutil create -quiet -volname "Mac Control" -srcfolder "$STAGE" -fs HFS+ -format UDZO "$DMG"
+hdiutil create -quiet -volname "Mac Ctrl" -srcfolder "$STAGE" -fs HFS+ -format UDZO "$DMG"
 rm -rf "$STAGE"
 if [[ "$SIGN_ID" != "-" && -n "${NOTARY_PROFILE:-}" ]]; then
   echo ">> Apple's check (a few minutes)"
@@ -97,8 +97,9 @@ fi
 
 if [[ "${1:-}" == "--install" ]]; then
   echo ">> Installing to $DEST"
-  # quit only the menu bar app; service runners ("Mac Control --run …") keep running
-  pkill -f "/Contents/MacOS/Mac Control$" 2>/dev/null || true
+  # quit only the menu bar app; service runners ("Mac Ctrl --run …") keep running
+  pkill -f "/Contents/MacOS/Mac Ctrl$" 2>/dev/null || true
+  pkill -f "/Contents/MacOS/Mac Control$" 2>/dev/null || true   # its name until 2.9
   sleep 0.5
   rm -rf "$DEST"; ditto "$APP" "$DEST"; open "$DEST"
 fi

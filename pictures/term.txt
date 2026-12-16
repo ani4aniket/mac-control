@@ -1,0 +1,22 @@
+~/code/trip-planner  main
+$ npm test
+
+ ✓ tests/route.test.ts     (12)
+ ✓ tests/map.test.ts        (9)
+ ✓ tests/offline.test.ts    (7)
+
+ Tests  28 passed (28)
+ Time   4.12s
+
+$ git push
+To github.com:sam/trip-planner.git
+   4f2c1ab..9d07e3c  main -> main
+
+$ npm run deploy
+
+ Building for production…
+ ✓ 214 modules, 3.4s
+ ✓ Uploaded 38 files
+
+ Ready to switch live traffic.
+ Continue? (y/n)

@@ -1,0 +1,23 @@
+<!doctype html><meta charset=utf-8><style>
+*{box-sizing:border-box;margin:0}body{width:1920px;height:1080px;overflow:hidden;background:#b4b7bb;font:17px -apple-system,sans-serif;color:#e9e6f5}
+.bar{height:34px;background:#0007;display:flex;gap:26px;align-items:center;padding:0 22px;font-size:16px}.bar b+span{opacity:.9}.bar i{flex:1}
+.w{position:absolute;border-radius:14px;overflow:hidden;box-shadow:0 30px 80px #0008}.t{height:44px;display:flex;align-items:center;gap:10px;padding:0 16px;font-size:15px}.t u{width:14px;height:14px;border-radius:50%;background:#ff5f57}.t u+u{background:#febc2e}.t u+u+u{background:#28c840}.t s{flex:1;text-align:center;text-decoration:none;opacity:.7;margin-right:60px}
+.ed{left:60px;top:80px;width:1090px;height:900px;background:#191b1e}.ed .t{background:#26292d}.ed .b{display:flex;height:100%}.ed ul{width:240px;background:#1f2225;padding:18px 0;list-style:none;font-size:17px;line-height:34px}.ed li{padding:0 22px}.ed li.on{background:#34363a}
+pre{font:18px/31px ui-monospace,Menlo,monospace;padding:20px 26px}.k{color:#ffffff}.s{color:#9a9ca3}.f{color:#b9bbc1}.c{color:#85878e}.n{color:#d7d8db}
+.br{left:1010px;top:190px;width:850px;height:780px;background:#ffffff;color:#111113}.br .t{background:#ececee}.br h1{font-size:56px;letter-spacing:-2px;line-height:1.05;margin:56px 52px 18px}.br p{margin:0 52px;font-size:22px;line-height:34px;color:#66686e;max-width:560px}.g{display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px;margin:40px 52px}.g div{height:220px;border-radius:16px;background:#e2e2e5}.g div+div{background:#111113}.g div+div+div{background:#c9c9cd}
+</style><div class=bar><b>Code</b><span>File</span><span>Edit</span><span>View</span><span>Window</span><i></i><span>Tue 21:42</span></div>
+<div class="w ed"><div class=t><u></u><u></u><u></u><s>trip-planner</s></div><div class=b><ul><li>src<li class=on>&nbsp; route.ts<li>&nbsp; map.ts<li>&nbsp; offline.ts<li>tests<li>package.json<li>README.md</ul><pre><span class=c>// Pick the next stop that still fits before dark</span>
+<span class=k>export function</span> <span class=f>nextStop</span>(stops: Stop[], now: Date) {
+  <span class=k>const</span> open = stops.filter(s =&gt; s.closes &gt; now)
+  <span class=k>if</span> (open.length === <span class=n>0</span>) <span class=k>return null</span>
+
+  <span class=k>return</span> open.reduce((best, s) =&gt;
+    <span class=f>distance</span>(s) &lt; <span class=f>distance</span>(best) ? s : best
+  )
+}
+
+<span class=k>export async function</span> <span class=f>saveOffline</span>(trip: Trip) {
+  <span class=k>const</span> tiles = <span class=k>await</span> <span class=f>mapTiles</span>(trip.bounds)
+  <span class=k>await</span> cache.<span class=f>put</span>(<span class=s>'trip'</span>, { trip, tiles })
+}</pre></div></div>
+<div class="w br"><div class=t><u></u><u></u><u></u><s>localhost:3000</s></div><h1>Where to next?</h1><p>Plan the route once. Keep it when the signal goes.</p><div class=g><div></div><div></div><div></div></div></div>

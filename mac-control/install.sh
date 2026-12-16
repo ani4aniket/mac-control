@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Installs the Mac Control dashboard as a login agent (auto-start, auto-restart).
+# Installs the Mac Ctrl dashboard as a login agent (auto-start, auto-restart).
 #   ./install.sh            install / update
 #   ./install.sh --token    show the login token
 set -euo pipefail
@@ -32,8 +32,8 @@ NODE_BIN="$( { command -v node 2>/dev/null || true; } | head -1)"
 NODE_BIN="${NODE_BIN:+$(dirname "$NODE_BIN")}"
 if [[ -z "$NODE_BIN" ]]; then NODE_BIN="$(print -l $HOME/.nvm/versions/node/v*/bin(N) | sort -V | tail -1)"; fi
 
-# Run through "Mac Control.app" when installed, so the service gets the app's macOS permissions
-MC_APP="/Applications/Mac Control.app/Contents/MacOS/Mac Control"
+# Run through "Mac Ctrl.app" when installed, so the service gets the app's macOS permissions
+MC_APP="/Applications/Mac Ctrl.app/Contents/MacOS/Mac Ctrl"
 RUNNER=""
 [[ -x "$MC_APP" ]] && RUNNER="<string>$MC_APP</string><string>--run</string>"
 
@@ -70,7 +70,7 @@ launchctl kickstart "gui/$(id -u)/$LABEL"
 
 TOKEN="$("$DEST/venv/bin/python" "$SRC/app.py" --print-token)"
 echo
-echo ">> Mac Control is running:  http://127.0.0.1:$PORT"
+echo ">> Mac Ctrl is running:  http://127.0.0.1:$PORT"
 echo ">> Login token:             $TOKEN"
 echo ">> From your iPhone (after Tailscale is set up), run once:"
 echo "     tailscale serve --bg $PORT"

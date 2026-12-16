@@ -1,8 +1,8 @@
-// Mac Control: menu bar app for the Mac remote agents.
+// Mac Ctrl: menu bar app for the Mac remote agents.
 //
 // Two modes, one binary (so macOS sees ONE app identity for permissions):
-//   Mac Control                 -> menu bar panel (see Panel.swift)
-//   Mac Control --run <cmd...>  -> service runner used by launchd: starts <cmd> as a child and waits.
+//   Mac Ctrl                 -> menu bar panel (see Panel.swift)
+//   Mac Ctrl --run <cmd...>  -> service runner used by launchd: starts <cmd> as a child and waits.
 //                                  The child inherits this app's Screen Recording / Accessibility /
 //                                  Full Disk Access permissions, because this app is the
 //                                  "responsible process" macOS checks.
@@ -34,14 +34,14 @@ if CommandLine.arguments.count >= 3, CommandLine.arguments[1] == "--run" {
     }
     child.terminationHandler = { p in exit(p.terminationStatus) }
     do { try child.run() } catch {
-        FileHandle.standardError.write("Mac Control: couldn't start \(CommandLine.arguments[2]): \(error)\n".data(using: .utf8)!)
+        FileHandle.standardError.write("Mac Ctrl: couldn't start \(CommandLine.arguments[2]): \(error)\n".data(using: .utf8)!)
         exit(127)
     }
     dispatchMain()
 }
 
 // ------------------------------------------------------------------ permissions report mode
-// `Mac Control --perms` prints {"screen":true,...} for the dashboard. Run as a child of the services,
+// `Mac Ctrl --perms` prints {"screen":true,...} for the dashboard. Run as a child of the services,
 // it reports the permissions they actually have.
 /// Full Disk Access: these folders are only listable with it. (The user TCC.db isn't at its old path on
 /// recent macOS, so probing that file always reported "no".)

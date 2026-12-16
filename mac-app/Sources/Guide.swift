@@ -47,7 +47,7 @@ enum Step: String, CaseIterable, Identifiable {
     /// What to do, in order. **Bold** marks names of buttons and menus.
     func how(_ s: Snapshot) -> [String] {
         switch self {
-        case .move: return ["Choose **Move it**. The app copies itself to your **Applications** folder and opens again from there.", "Doesn't work? Drag Mac Control to Applications in Finder, then open it there."]
+        case .move: return ["Choose **Move it**. The app copies itself to your **Applications** folder and opens again from there.", "Doesn't work? Drag Mac Ctrl to Applications in Finder, then open it there."]
         case .tools: return ["Choose **Install tools**, then **Install** in the window that appears. No window? Look behind your other windows.", "Wait for it to finish. It's a free download from Apple and can take several minutes."]
         case .setUp: return ["Choose **Set up** and wait about a minute. It needs the internet."]
         case .tailscale: return ["Tailscale is a free, private connection between your own devices.",
@@ -60,12 +60,12 @@ enum Step: String, CaseIterable, Identifiable {
                              "No page? Choose **Tailscale DNS page**, then **Enable HTTPS** near the bottom.",
                              "HTTPS puts this Mac's network name in a public list. The dashboard itself stays private."]
         case .phone: return ["Scan this code, or search for **Tailscale** in the App Store or Google Play.", "Open it and allow the VPN configuration.", "Sign in with the **same account** as on this Mac. If this Mac isn't in the list on your phone, the accounts are different."]
-        case .permissions: return ["Choose **Allow…** for each one, then switch on **Mac Control** in the window that opens.",
-                                   "Not in the list? Choose **+** and pick Mac Control from Applications.",
+        case .permissions: return ["Choose **Allow…** for each one, then switch on **Mac Ctrl** in the window that opens.",
+                                   "Not in the list? Choose **+** and pick Mac Ctrl from Applications.",
                                    "Switched on but still listed here? Remove it with **–**, then add it again with **+**.",
                                    "For Accessibility, macOS may call it **System & App Protection Override** and offer **Choose Apps**. That's the safer choice: you can then click and type only in those apps.",
                                    "For Full Disk Access, macOS may offer **Choose Folders**. That's the safer choice: pick the folders you need, come back and choose **I chose folders**.",
-                                   "To add an app later, choose **Change…** here, then the **info button (i)** next to Mac Control.",
+                                   "To add an app later, choose **Change…** here, then the **info button (i)** next to Mac Ctrl.",
                                    "Then choose **Restart services**, if it shows up here."]
         case .awake: return ["A sleeping Mac can't be reached. Choose **Keep it awake**.", "It works while the Mac is plugged in. On a MacBook, also leave the lid open."]
         case .connect: return ["Make sure Tailscale is on, on your phone.", "Point your phone's camera at the code below and open the link.", "Choose **Get a sign-in code** and type the 6 characters on your phone.",
@@ -102,10 +102,9 @@ struct Guide: View {
         Group {
             if let s = model.snap { content(s) } else { ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity) }
         }
-        .font(.system(size: 12))
+        .font(.system(size: 12)).foregroundStyle(Color.ink)
         .frame(width: Guide.width)
-        .background(Backdrop().ignoresSafeArea())
-        .environment(\.colorScheme, .dark)
+        .background(Color.paper.ignoresSafeArea())
     }
 
     @ViewBuilder private func content(_ s: Snapshot) -> some View {
@@ -114,19 +113,19 @@ struct Guide: View {
         let total = Step.needed.count
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 8) {
-                Text(left.isEmpty ? "All set" : "Set up Mac Control").font(.system(size: 17, weight: .bold))
+                Text(left.isEmpty ? "All set" : "Set up Mac Ctrl").font(.system(size: 26, weight: .semibold)).tracking(-0.9)
                 Text(left.isEmpty ? "You can use this Mac from your phone. The steps stay here if something stops working."
                      : "\(total - left.count) of \(total) done. Steps tick themselves off as you finish them.")
-                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(Color.soft).fixedSize(horizontal: false, vertical: true)
                 GeometryReader { g in
-                    Capsule().fill(.white.opacity(0.12)).overlay(alignment: .leading) {
-                        Capsule().fill(Duo.good.gradient).frame(width: g.size.width * CGFloat(total - left.count) / CGFloat(total))
+                    Capsule().fill(Color.tile).overlay(alignment: .leading) {
+                        Capsule().fill(Color.live).frame(width: g.size.width * CGFloat(total - left.count) / CGFloat(total))
                     }
                 }
-                .frame(height: 5).accessibilityHidden(true)
+                .frame(height: 4).padding(.top, 4).accessibilityHidden(true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(EdgeInsets(top: 6, leading: 16, bottom: 12, trailing: 16))
+            .padding(EdgeInsets(top: 6, leading: 20, bottom: 16, trailing: 20))
             ScrollViewReader { scroll in ScrollView {
                 VStack(spacing: 6) {
                     if let p = model.problem { Card { Problem(model: model, text: p) } }
@@ -135,7 +134,7 @@ struct Guide: View {
                     Card { Asked() }
                     Card { Travel() }
                 }
-                .padding(EdgeInsets(top: 0, leading: 6, bottom: 6, trailing: 6))
+                .padding(EdgeInsets(top: 0, leading: 8, bottom: 8, trailing: 8))
             }
             .onAppear { DispatchQueue.main.async { scroll.scrollTo(open) } }
             .onChange(of: open) { _, now in DispatchQueue.main.async { withAnimation { scroll.scrollTo(now) } } }
@@ -166,18 +165,18 @@ struct StepRow: View {
             Button { model.guideStep = open ? "none" : step.rawValue } label: {
                 HStack(spacing: 10) {
                     ZStack {
-                        Circle().fill(done ? AnyShapeStyle(Duo.good.gradient) : AnyShapeStyle(Color.white.opacity(open ? 0.22 : 0.12)))
+                        Circle().fill(done ? AnyShapeStyle(Color.live) : AnyShapeStyle(open ? Color.ink : Color.tile))
                         if done { Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)) }
                         else if let number { Text(String(number)).font(.system(size: 11, weight: .semibold)) }
                         else { Image(systemName: "plus").font(.system(size: 10, weight: .semibold)) }
                     }
-                    .frame(width: 22, height: 22)
-                    Text(step.title).font(.system(size: 12, weight: .semibold)).foregroundStyle(done && !open ? .secondary : .primary)
+                    .foregroundStyle(done ? .white : open ? Color.paper : Color.ink).frame(width: 22, height: 22)
+                    Text(step.title).font(.system(size: 12, weight: .semibold)).foregroundStyle(done && !open ? Color.soft : Color.ink)
                     Spacer()
-                    Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold)).foregroundStyle(.secondary).rotationEffect(.degrees(open ? 90 : 0))
+                    Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold)).foregroundStyle(Color.soft).rotationEffect(.degrees(open ? 90 : 0))
                 }
                 .padding(.horizontal, 8).padding(.vertical, 6)
-                .background(.white.opacity(over ? 0.06 : 0), in: RoundedRectangle(cornerRadius: 8)).contentShape(Rectangle())
+                .background(Color.ink.opacity(over ? 0.04 : 0), in: RoundedRectangle(cornerRadius: 8)).contentShape(Rectangle())
             }
             .buttonStyle(.plain).onHover { over = $0 }.padding(.horizontal, 4)
             .accessibilityLabel("\(step.title), \(done ? "done" : "not done")").accessibilityHint(open ? "Hides the instructions" : "Shows the instructions")
@@ -185,8 +184,8 @@ struct StepRow: View {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(Array(step.how(snap).enumerated()), id: \.offset) { _, line in
                         HStack(alignment: .firstTextBaseline, spacing: 7) {
-                            Circle().fill(.white.opacity(0.4)).frame(width: 4, height: 4).offset(y: -3).accessibilityHidden(true)
-                            Text(LocalizedStringKey(line)).foregroundStyle(.white.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
+                            Circle().fill(Color.edge).frame(width: 4, height: 4).offset(y: -3).accessibilityHidden(true)
+                            Text(LocalizedStringKey(line)).foregroundStyle(Color.ink.opacity(0.88)).fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     actions(done)
@@ -212,8 +211,8 @@ struct StepRow: View {
             ForEach(Permission.allCases) { p in
                 HStack(spacing: 8) {
                     let on = !snap.missing.contains(p)
-                    Image(systemName: on ? "checkmark.circle.fill" : "circle").foregroundStyle(on ? Color.on : .secondary).accessibilityLabel(on ? "Allowed" : "Not allowed")
-                    VStack(alignment: .leading, spacing: 0) { Text(p.title).fontWeight(.medium); Text(p == .accessibility && on && !snap.apps.isEmpty ? "Chosen apps: " + Control.names(snap.apps) : p == .disk && on && !snap.folders.isEmpty ? "Chosen folders: " + Folders.names(snap.folders) : p.use).font(.system(size: 11)).foregroundStyle(.secondary) }
+                    Image(systemName: on ? "checkmark.circle.fill" : "circle").foregroundStyle(on ? Color.live : Color.soft).accessibilityLabel(on ? "Allowed" : "Not allowed")
+                    VStack(alignment: .leading, spacing: 0) { Text(p.title).fontWeight(.medium); Text(p == .accessibility && on && !snap.apps.isEmpty ? "Chosen apps: " + Control.names(snap.apps) : p == .disk && on && !snap.folders.isEmpty ? "Chosen folders: " + Folders.names(snap.folders) : p.use).font(.system(size: 11)).foregroundStyle(Color.soft) }
                     Spacer()
                     if !on { AllowButtons(model: model, permission: p) }
                     else if p == .accessibility && !snap.apps.isEmpty { Button("Change…") { p.openSettings() }.buttonStyle(Pill()) }
@@ -230,7 +229,7 @@ struct StepRow: View {
                         if model.guideCode && !model.code.isEmpty {
                             Text(model.code).font(.system(size: 21, weight: .semibold, design: .monospaced)).tracking(3).textSelection(.enabled)
                                 .accessibilityLabel(model.code.map(String.init).joined(separator: " "))
-                            Text("Works once, for 5 minutes.").font(.system(size: 11)).foregroundStyle(.secondary)
+                            Text("Works once, for 5 minutes.").font(.system(size: 11)).foregroundStyle(Color.soft)
                         }
                         Button(model.guideCode && !model.code.isEmpty ? "New code" : "Get a sign-in code") { model.guideCode = model.newCode() }.buttonStyle(Pill()).disabled(!snap.dashboardOn)
                     }
@@ -241,7 +240,7 @@ struct StepRow: View {
             if !done { GuideButton(title: snap.hasBrew ? "Install the tools" : "Install Homebrew", working: !model.busy.isEmpty) { if snap.hasBrew { model.installTools() } else { model.install(.homebrew) } } }
         case .telegram:
             if done { 
-                Text("Your bot is set up. Send it **/help** in Telegram. To change its starting folder, pictures or Claude model, open the dashboard, then **Services**, then the Telegram agent's **Settings**.").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text("Your bot is set up. Send it **/help** in Telegram. To change its starting folder, pictures or Claude model, open the dashboard, then **Services**, then the Telegram agent's **Settings**.").foregroundStyle(Color.soft).fixedSize(horizontal: false, vertical: true)
             }
             else if snap.dashboardInstalled { TelegramForm(model: model) }
             else { Text("Finish step 3 first.").foregroundStyle(Color.fault) }
@@ -264,11 +263,9 @@ struct GuideButton: View {
     let action: () -> Void
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 6) { if working { ProgressView().controlSize(.mini) }; Text(working ? "Working…" : title) }
-                .font(.system(size: 12, weight: .semibold)).foregroundStyle(.white).padding(.horizontal, 14).frame(height: 26)
-                .background(Duo.good.gradient, in: RoundedRectangle(cornerRadius: 7)).contentShape(Rectangle())
+            HStack(spacing: 6) { if working { Busy() }; Text(working ? "Working…" : title) }
         }
-        .buttonStyle(Press()).disabled(working)
+        .buttonStyle(Solid()).disabled(working)
     }
 }
 
@@ -286,7 +283,7 @@ struct Asked: View {
             ForEach(items, id: \.0) { name, from in
                 VStack(alignment: .leading, spacing: 1) {
                     Text(name).fontWeight(.semibold)
-                    Text(LocalizedStringKey(from)).foregroundStyle(.white.opacity(0.75)).fixedSize(horizontal: false, vertical: true)
+                    Text(LocalizedStringKey(from)).foregroundStyle(Color.soft).fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityElement(children: .combine)
             }
@@ -297,7 +294,7 @@ struct Asked: View {
 }
 
 struct Travel: View {
-    private let tips = ["Restart the Mac once and log in. Check that the top of Mac Control says it's ready.",
+    private let tips = ["Restart the Mac once and log in. Check that the top of Mac Ctrl says it's ready.",
                         "After any restart or power cut, someone has to type the Mac's password before you can reach it.",
                         "Tailscale signs devices out after some months. On its **Machines** page, open the menu next to this Mac and choose **Disable key expiry**.",
                         "Open the dashboard on your phone with Wi-Fi off, to be sure it works from outside."]
@@ -306,8 +303,8 @@ struct Travel: View {
         VStack(alignment: .leading, spacing: 7) {
             ForEach(tips, id: \.self) { t in
                 HStack(alignment: .firstTextBaseline, spacing: 7) {
-                    Circle().fill(.white.opacity(0.4)).frame(width: 4, height: 4).offset(y: -3).accessibilityHidden(true)
-                    Text(LocalizedStringKey(t)).foregroundStyle(.white.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
+                    Circle().fill(Color.edge).frame(width: 4, height: 4).offset(y: -3).accessibilityHidden(true)
+                    Text(LocalizedStringKey(t)).foregroundStyle(Color.ink.opacity(0.88)).fixedSize(horizontal: false, vertical: true)
                 }
             }
         }

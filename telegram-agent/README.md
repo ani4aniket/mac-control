@@ -36,7 +36,7 @@ open -e ~/.tg-agent/.env     # paste token + user ID, set DEFAULT_PROJECT_DIR
 - Needs Claude Code signed in on the Mac: run `claude auth login`, or for a longer-lasting sign-in put a token from `claude setup-token` in `~/.tg-agent/.env` as `CLAUDE_CODE_OAUTH_TOKEN`. It uses your Claude plan, and your messages and command output are sent to Claude.
 - Harmless steps run straight away: look-only commands, screenshots, ordinary files, apps and sites you ask for, new folders. Anything else, or anything the bot doesn't recognise, waits for **Run** or **Cancel**. Sending an email or message always asks, and pressing Return first shows you a screenshot so you can check the name and text. The bot decides this (`needs_ok` in `chat.py`), not the AI.
 - Screen control: Claude can look at the screen, click, scroll and type in apps. It gets a numbered list of the window's buttons and text and clicks by number; a screenshot is only taken when the list isn't enough. `axscreen` (built from `axscreen.swift` by `install.sh`) tells the bot the real name of what is under each click. Opening, searching and typing run by themselves; sending, deleting, buying, unknown buttons and sensitive apps ask, with a screenshot. It stays off password boxes, password apps and the lock screen. The list, and any screenshot it takes, goes to Claude.
-- `/menu` shows tap buttons for common things. `/mac` gives the Mac Control link and, on a tap, a 6-character sign-in code that works once, for 5 minutes. Claude never sees it.
+- `/menu` shows tap buttons for common things. `/mac` gives the Mac Ctrl link and, on a tap, a 6-character sign-in code that works once, for 5 minutes. Claude never sees it.
 - Choose the Claude model (Haiku, Sonnet or Opus) in the dashboard: Agents → Telegram agent → Settings. It applies from your next message.
 - `/stop` cancels the job and `/new` forgets the conversation, which also happens after an hour of silence.
 
@@ -68,7 +68,7 @@ You can also send a photo or file: it's saved to `~/Downloads/telegram-inbox`.
 To tap inside the Simulator, use `/shot grid` and then `/click` on the Simulator window.
 
 ## 4. Live screen and terminal from the iPhone
-Use the **Mac Control** dashboard (see `../mac-control`), opened in Safari over Tailscale. No extra apps are needed.
+Use the **Mac Ctrl** dashboard (see `../mac-control`), opened in Safari over Tailscale. No extra apps are needed.
 - **Screen** tab: a live view of the Mac's screen. Turn on **Control** to click, type and press keys.
 - **Terminal** tab: the same `main` terminal session this bot uses, live, with a type box and key buttons.
 - On the Mac itself, you can attach to the same session with `tmux attach -t main`. Press Ctrl+b, then d, to leave without stopping it.

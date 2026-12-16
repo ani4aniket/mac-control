@@ -84,9 +84,9 @@ import SwiftUI
         ("19-not-responding", model(with { $0.dashboardAnswering = false })),
         ("14-working", model(with { $0.dashboard = .off }) { $0.busy = ["dashboard"] }),
     ]
-    for dark in [true] {  // the panel looks the same in light mode
+    for dark in [true, false] {
         for (name, m) in states {
-            let v = NSHostingView(rootView: Panel(model: m).environment(\.controlActiveState, .key).background(Color(nsColor: .windowBackgroundColor)))
+            let v = NSHostingView(rootView: Panel(model: m).environment(\.controlActiveState, .key))
             v.frame.size = v.fittingSize
             let w = NSWindow(contentRect: NSRect(origin: NSPoint(x: -5000, y: -5000), size: v.fittingSize), styleMask: .borderless, backing: .buffered, defer: false)
             w.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
@@ -121,6 +121,7 @@ import SwiftUI
         ("h4-claude", model(with { $0.claudeSignedIn = false }) { $0.guideStep = "claude" }),
         ("h5-all", model(good) { $0.guideStep = "none" }),
     ]
+    let look: NSAppearance.Name = ProcessInfo.processInfo.environment["MC_DARK"] == nil ? .aqua : .darkAqua
     // One picture per step, for the setup page in docs/
     func open(_ change: (inout Snapshot) -> Void, _ set: (Model) -> Void = { _ in }) -> Model { model(with { $0.net = good.net; change(&$0) }, set) }
     let steps: [(String, Step, Model)] = [
@@ -146,10 +147,10 @@ import SwiftUI
     for (name, step, m) in steps {
         let number = Step.needed.firstIndex(of: step).map { $0 + 1 }
         let v = NSHostingView(rootView: Card { StepRow(model: m, step: step, snap: m.snap!, number: number, open: true).padding(.vertical, 4) }
-            .font(.system(size: 12)).frame(width: 408).padding(6).background(Backdrop()).environment(\.colorScheme, .dark))
+            .font(.system(size: 12)).frame(width: 408).padding(6).foregroundStyle(Color.ink).background(Color.paper))
         v.frame.size = v.fittingSize
         let w = NSWindow(contentRect: NSRect(origin: NSPoint(x: -5000, y: -5000), size: v.fittingSize), styleMask: .borderless, backing: .buffered, defer: false)
-        w.appearance = NSAppearance(named: .darkAqua); w.contentView = v; w.orderFrontRegardless()
+        w.appearance = NSAppearance(named: look); w.contentView = v; w.orderFrontRegardless()
         RunLoop.main.run(until: Date().addingTimeInterval(0.35))
         let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds)!
         v.cacheDisplay(in: v.bounds, to: rep)
@@ -160,7 +161,7 @@ import SwiftUI
         let v = NSHostingView(rootView: Guide(model: m).frame(height: 830))
         v.frame.size = NSSize(width: Guide.width, height: 830)
         let w = NSWindow(contentRect: NSRect(origin: NSPoint(x: -5000, y: -5000), size: v.frame.size), styleMask: .borderless, backing: .buffered, defer: false)
-        w.appearance = NSAppearance(named: .darkAqua); w.contentView = v; w.orderFrontRegardless()
+        w.appearance = NSAppearance(named: look); w.contentView = v; w.orderFrontRegardless()
         RunLoop.main.run(until: Date().addingTimeInterval(0.35))
         let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds)!
         v.cacheDisplay(in: v.bounds, to: rep)

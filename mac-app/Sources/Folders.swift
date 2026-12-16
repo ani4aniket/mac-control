@@ -39,7 +39,7 @@ extension Model {
                 return "The folders couldn't be checked. If macOS is asking about a folder, answer it and try again."
             }
             guard !found.isEmpty else {
-                return "Mac Control can't open Desktop, Documents, Downloads or an external drive yet. Choose Allow…, then Choose Folders, and pick at least one of them."
+                return "Mac Ctrl can't open Desktop, Documents, Downloads or an external drive yet. Choose Allow…, then Choose Folders, and pick at least one of them."
             }
             Folders.save(found)
             return nil

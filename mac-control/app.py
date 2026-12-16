@@ -95,14 +95,14 @@ def _python_app():
 
 
 PYTHON_APP = _python_app()
-MAC_APP = "/Applications/Mac Control.app"
+MAC_APP = "/Applications/Mac Ctrl.app"
 
 
 def grant_steps(pane):
     """How to grant a macOS permission to whatever runs this dashboard."""
     if os.path.isdir(MAC_APP):
-        return ("open the Mac Control menu bar icon on the Mac and click Allow… next to " + pane + " "
-                "(or System Settings → Privacy & Security → " + pane + " → switch on Mac Control). "
+        return ("open the Mac Ctrl menu bar icon on the Mac and click Allow… next to " + pane + " "
+                "(or System Settings → Privacy & Security → " + pane + " → switch on Mac Ctrl). "
                 "Then click Restart services there.")
     return ("System Settings → Privacy & Security → " + pane + " → + → press Cmd+Shift+G → paste "
             + PYTHON_APP + " → Open, switch it on, then restart the Control panel from the Agents tab.")
@@ -148,7 +148,7 @@ def guard():
 
 @app.get("/api/health")
 def api_health():
-    """The Mac Control app asks this every few seconds to check that the dashboard really answers."""
+    """The Mac Ctrl app asks this every few seconds to check that the dashboard really answers."""
     return jsonify(ok=True)
 
 
@@ -223,7 +223,7 @@ def api_login_code():
         save_code({"code": scramble(code), "until": now + CODE_SEC, "tries": CODE_TRIES})
     try:
         telegram("sendMessage", parse_mode="HTML", reply_markup={"inline_keyboard": [[{"text": "📋 Copy", "copy_text": {"text": code}}]]},
-                 text="Mac Control sign-in code:\n<code>{}</code>\n\nIt works once, for 5 minutes. If you didn't ask for it, ignore it and don't share it.".format(code))
+                 text="Mac Ctrl sign-in code:\n<code>{}</code>\n\nIt works once, for 5 minutes. If you didn't ask for it, ignore it and don't share it.".format(code))
     except Exception as e:  # the address in some errors contains the bot's token, so only log the kind
         print("couldn't send a sign-in code:", type(e).__name__, flush=True)
         return jsonify(error="Couldn't reach Telegram. Use the login token instead."), 502
@@ -245,7 +245,7 @@ def api_login():
     return jsonify(error=error), 401
 
 
-# Automatic sign-in from the Mac Control app. The app can read the login token on this Mac; it swaps it for a link that
+# Automatic sign-in from the Mac Ctrl app. The app can read the login token on this Mac; it swaps it for a link that
 # works once within 60 seconds and opens that, so the token itself never ends up in the browser's history.
 login_links = {}  # key: when it stops working
 
@@ -884,8 +884,8 @@ def api_system():
 
 @app.get("/api/perms")
 def api_perms():
-    """Permissions as the services see them (asked through the Mac Control app, which runs them)."""
-    exe = os.path.join(MAC_APP, "Contents/MacOS/Mac Control")
+    """Permissions as the services see them (asked through the Mac Ctrl app, which runs them)."""
+    exe = os.path.join(MAC_APP, "Contents/MacOS/Mac Ctrl")
     if not os.path.exists(exe):
         return jsonify(app=False)
     rc, out = run([exe, "--perms"], timeout=10)
@@ -914,7 +914,7 @@ def _has_full_disk_access():
 
 def _parent_is_app():
     rc, out = run(["ps", "-o", "comm=", "-p", str(os.getppid())], timeout=5)
-    return "Mac Control.app" in out
+    return "Mac Ctrl.app" in out
 
 
 @app.get("/api/screenshot")
@@ -938,7 +938,7 @@ def api_screenshot():
 TMUX_SESSION = "main"
 TERM_FILE = HOME / "term.json"  # remembers the folder a new terminal starts in
 FDA_HELP = ("macOS is blocking the dashboard from reading {path}.\n\nTo fix: " + grant_steps("Full Disk Access").replace("{", "{{").replace("}", "}}")
-            + "\n\nIf you chose folders instead, add this one: System Settings → Privacy & Security → Full Disk Access → the info button next to Mac Control."
+            + "\n\nIf you chose folders instead, add this one: System Settings → Privacy & Security → Full Disk Access → the info button next to Mac Ctrl."
             + "\n\n(Or tap the folder name above and pick a folder outside Documents, Desktop and Downloads.)")
 TERM_KEYS = {  # button name -> tmux key name (only these are accepted)
     "Enter": "Enter", "Escape": "Escape", "C-c": "C-c", "C-d": "C-d", "Tab": "Tab", "BTab": "BTab",
@@ -1071,13 +1071,13 @@ AX_HELP = "macOS needs Accessibility permission before the dashboard can click a
 
 def control_blocked(*where):
     """Why macOS would ignore a click at x, y or typing in the front app, or None. With macOS 27.3 people can choose
-    which apps Mac Control may control. If the app can't tell, carry on: macOS decides."""
-    rc, out = run([os.path.join(MAC_APP, "Contents/MacOS/Mac Control"), "--can-control"] + [str(w) for w in where or ("front",)], timeout=10)
+    which apps Mac Ctrl may control. If the app can't tell, carry on: macOS decides."""
+    rc, out = run([os.path.join(MAC_APP, "Contents/MacOS/Mac Ctrl"), "--can-control"] + [str(w) for w in where or ("front",)], timeout=10)
     try:
         answer = json.loads(out.strip().splitlines()[-1])
         if rc == 0 and answer["allowed"] is False:
-            return ("Mac Control may not click or type in {}. To allow it, on the Mac: System Settings → Privacy & Security → "
-                    "System & App Protection Override → the info button next to Mac Control.").format(answer["app"])
+            return ("Mac Ctrl may not click or type in {}. To allow it, on the Mac: System Settings → Privacy & Security → "
+                    "System & App Protection Override → the info button next to Mac Ctrl.").format(answer["app"])
     except (ValueError, IndexError, KeyError, TypeError):
         pass
     return None

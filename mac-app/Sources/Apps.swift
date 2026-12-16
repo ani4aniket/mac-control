@@ -1,10 +1,10 @@
-// macOS 27.3 and later let people choose which apps Mac Control may click and type in, instead of all of them.
+// macOS 27.3 and later let people choose which apps Mac Ctrl may click and type in, instead of all of them.
 // macOS answers for each app, so nothing has to be remembered here.
 import AppKit
 import ApplicationServices
 
 enum Control {
-    /// May Mac Control click and type in this app? Before 27.3 it was all or nothing.
+    /// May Mac Ctrl click and type in this app? Before 27.3 it was all or nothing.
     static func allows(_ bundle: String) -> Bool {
         #if PREVIEW
         if let pretend = ProcessInfo.processInfo.environment["MC_APPS"] { return pretend.split(separator: ",").contains { $0 == bundle } }

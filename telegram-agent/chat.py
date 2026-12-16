@@ -42,7 +42,7 @@ Actions (arg):
 - screenshot: sends a picture of the Mac's screen to the user, not to you
 - send_file: path of a file to send to the user
 - open: an https:// address, or an app name such as Safari
-- mac_control: sends the user the link and a sign-in code button for Mac Control, the web dashboard of this Mac. Use it when they
+- mac_control: sends the user the link and a sign-in code button for Mac Ctrl, the web dashboard of this Mac. Use it when they
   want its address, link, login, code or token. Never look for those yourself.
 - terminal_show: sends the user what the shared terminal (tmux) shows now, the same as their /term command. arg: empty,
   or "new" to open another terminal, "next" to switch to the next one, "list" to list them,
@@ -94,7 +94,7 @@ class ChatError(Exception):
 
 
 def current_model():
-    """Read from .env for every message, so a change in Mac Control applies without a restart."""
+    """Read from .env for every message, so a change in Mac Ctrl applies without a restart."""
     return dotenv_values(Path(__file__).with_name(".env")).get("CHAT_MODEL") or "sonnet"
 
 

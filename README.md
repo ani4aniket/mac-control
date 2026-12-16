@@ -1,8 +1,8 @@
 <p align="center"><img src="docs/images/icon.png" width="88" alt=""></p>
-<h1 align="center">Mac Control</h1>
+<h1 align="center">Mac Ctrl</h1>
 <p align="center">Use your Mac from your phone: see the screen, use the terminal, open your web apps, or just ask in Telegram.</p>
 <p align="center"><a href="https://github.com/ani4aniket/mac-control/releases/latest"><b>Download for Mac</b></a> · macOS 14 or later · free and open source</p>
-<p align="center"><img src="docs/images/panel.png" width="310" alt="The Mac Control panel: ready for your iPhone, with switches for the dashboard, Telegram bot and Keep awake"></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/panel-dark.png"><img src="docs/images/panel.png" width="310" alt="The Mac Ctrl panel: ready for your iPhone, with switches for the dashboard, Telegram bot and Keep awake"></picture></p>
 
 > [!WARNING]
 > This is an early version. It gives remote control of a whole Mac, has only been used on one Mac so far, and hasn't had an outside security review. Read [Security](#security) before you install it.
@@ -15,17 +15,19 @@
 - **Telegram bot (optional):** screenshots, commands, files and clicks from a chat. With Claude Code, you can ask in plain words.
 - **Menu bar app:** tells you whether your phone can reach the Mac and, if not, which button fixes it. Keeps the Mac awake and restarts anything that crashes.
 
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-dark.png"><img src="docs/images/dashboard.png" width="760" alt="The dashboard in a browser: everything is running, with web apps, services, memory and disk"></picture></p>
+
 ## Install
 
 You need a Mac with macOS 14 or later, its administrator password, a phone, and a free [Tailscale](https://tailscale.com) account. Allow about 45 minutes, much of it waiting for downloads.
 
 **[Every step with pictures and fixes](https://ani4aniket.github.io/mac-control/setup.html)**, or in short:
 
-1. Download the disk image from [Releases](https://github.com/ani4aniket/mac-control/releases/latest), open it, and drag **Mac Control** to **Applications**.
+1. Download the disk image from [Releases](https://github.com/ani4aniket/mac-control/releases/latest), open it, and drag **Mac Ctrl** to **Applications**.
 2. Open it. macOS will say it can't check the app, because it isn't registered with Apple yet. Choose **Done**, then go to **System Settings > Privacy & Security** and choose **Open Anyway**.
 3. Follow the **Setup guide** that opens. It installs what's needed and ticks off each step. You don't need to type any commands.
 
-<p align="center"><img src="docs/images/setup-guide.png" width="380" alt="The Setup guide, with three of ten steps done and the Homebrew step open"></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/setup-guide-dark.png"><img src="docs/images/setup-guide.png" width="380" alt="The Setup guide, with three of ten steps done and the Homebrew step open"></picture></p>
 
 | Used for | Installed by the guide |
 |---|---|
@@ -48,7 +50,7 @@ You need a Mac with macOS 14 or later, its administrator password, a phone, and 
 
 [How to get each one, step by step](https://ani4aniket.github.io/mac-control/setup.html#asked).
 
-On macOS 27.3 and later you can choose which apps and folders Mac Control may use, instead of giving it everything. That's the safer choice.
+On macOS 27.3 and later you can choose which apps and folders Mac Ctrl may use, instead of giving it everything. That's the safer choice.
 
 **Before you travel:** restart the Mac once and check that your phone can still reach it. After any restart, someone has to log in to the Mac before it works again.
 

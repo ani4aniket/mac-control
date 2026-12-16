@@ -2,26 +2,25 @@
 import AppKit
 import SwiftUI
 
-/// The Mac mini symbol. When something needs attention, a dot sits in a notch cut out of its corner.
+/// The logo in one colour: the ctrl key. When something needs attention, the sign on it becomes an exclamation mark.
 func statusIcon(attention: Bool) -> NSImage {
-    let config = NSImage.SymbolConfiguration(pointSize: 15, weight: .medium)
-    let base = (NSImage(systemSymbolName: "macmini", accessibilityDescription: nil)
-        ?? NSImage(systemSymbolName: "desktopcomputer", accessibilityDescription: nil)!).withSymbolConfiguration(config)!
-    let size = NSSize(width: max(22, base.size.width + 4), height: 18)
-    let image = NSImage(size: size, flipped: false) { r in
-        base.draw(at: NSPoint(x: (r.width - base.size.width) / 2, y: (r.height - base.size.height) / 2), from: .zero, operation: .sourceOver, fraction: 1)
+    let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
+        NSColor.black.set()
+        NSBezierPath(roundedRect: NSRect(x: 1.5, y: 1.5, width: 15, height: 15), xRadius: 4, yRadius: 4).fill()
+        NSGraphicsContext.current?.compositingOperation = .destinationOut  // the sign is cut out of the key
         if attention {
-            let dot = NSRect(x: r.width - 7, y: r.height - 8, width: 6, height: 6)
-            NSGraphicsContext.current?.compositingOperation = .clear
-            NSBezierPath(ovalIn: dot.insetBy(dx: -2, dy: -2)).fill()
-            NSGraphicsContext.current?.compositingOperation = .sourceOver
-            NSColor.black.setFill()
-            NSBezierPath(ovalIn: dot).fill()
+            NSBezierPath(roundedRect: NSRect(x: 8.05, y: 7.9, width: 1.9, height: 5.6), xRadius: 0.95, yRadius: 0.95).fill()
+            NSBezierPath(ovalIn: NSRect(x: 7.9, y: 4.5, width: 2.2, height: 2.2)).fill()
+        } else {
+            let p = NSBezierPath()
+            p.move(to: NSPoint(x: 5.5, y: 7.4)); p.line(to: NSPoint(x: 9, y: 10.9)); p.line(to: NSPoint(x: 12.5, y: 7.4))
+            p.lineWidth = 1.7; p.lineCapStyle = .round; p.lineJoinStyle = .round
+            p.stroke()
         }
         return true
     }
     image.isTemplate = true
-    image.accessibilityDescription = attention ? "Mac Control, needs attention" : "Mac Control"
+    image.accessibilityDescription = attention ? "Mac Ctrl, needs attention" : "Mac Ctrl"
     return image
 }
 
@@ -48,7 +47,7 @@ final class PanelWindow: NSPanel {
             edit.addItem(withTitle: name, action: action, keyEquivalent: key)
         }
         file.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
-        for m in [NSMenu(title: "Mac Control"), file, edit] {
+        for m in [NSMenu(title: "Mac Ctrl"), file, edit] {
             let holder = NSMenuItem()
             holder.submenu = m
             main.addItem(holder)
@@ -68,6 +67,7 @@ final class PanelWindow: NSPanel {
         Service.dashboard.routeThroughApp()
         Service.telegram.routeThroughApp()
         for s in [Service.dashboard, .telegram, .keepAwake] { s.comeBackByItself() }
+        moveFromOldName()
         model.refresh()
         schedule(every: 60)
     }
@@ -82,7 +82,7 @@ final class PanelWindow: NSPanel {
     private func show(_ s: Snapshot) {
         let attention = !s.reach.ok
         item.button?.image = statusIcon(attention: attention)
-        item.button?.toolTip = "Mac Control: " + s.reach.title
+        item.button?.toolTip = "Mac Ctrl: " + s.reach.title
         #if PREVIEW
         if !greeted {
             greeted = true; open()
@@ -146,7 +146,6 @@ final class PanelWindow: NSPanel {
         w.isOpaque = false            // only so the rounded corners are clean
         w.backgroundColor = .clear
         w.hasShadow = true
-        w.appearance = NSAppearance(named: .darkAqua)  // the purple design is dark in light mode too
         w.level = .statusBar
         w.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
         w.hidesOnDeactivate = false
@@ -172,8 +171,7 @@ final class PanelWindow: NSPanel {
             w.title = "Setup guide"
             w.titleVisibility = .hidden
             w.titlebarAppearsTransparent = true
-            w.appearance = NSAppearance(named: .darkAqua)
-            w.backgroundColor = NSColor(Color(hex: 0x2F2B45))
+            w.backgroundColor = NSColor(Color.paper)
             w.isReleasedWhenClosed = false
             w.contentView = NSHostingView(rootView: Guide(model: model))
             w.contentMinSize = NSSize(width: Guide.width, height: 360)

@@ -1,11 +1,11 @@
-# Mac Control, the menu bar app
+# Mac Ctrl, the menu bar app
 
 Shows whether this Mac can be reached from your phone and, if not, what is wrong and the one button that fixes it.
 It also switches the dashboard, the Telegram bot and Keep awake on and off.
 
 ## Install it on a Mac
 
-Needs macOS 14 or later. Open the disk image, drag **Mac Control** to **Applications** and open it. If macOS blocks it, go to System Settings, Privacy & Security, and choose **Open Anyway**.
+Needs macOS 14 or later. Open the disk image, drag **Mac Ctrl** to **Applications** and open it. If macOS blocks it, go to System Settings, Privacy & Security, and choose **Open Anyway**.
 
 The **Setup guide** then opens by itself (later: gear menu, **Setup guide**). It does the work with a button per step, without Terminal: dashboard, Homebrew and tools, Tailscale, sharing, permissions, the phone, and optionally the Telegram bot and Claude Code.
 
@@ -13,7 +13,7 @@ The services start at login and again if they crash. One you turn off stays off 
 
 ## Share it
 
-Run `./build.sh` and send `build/Mac Control <version>.dmg`. It contains the app and `Read me first.txt`, which covers the **Open Anyway** step, setup and removal. The build stops if a sign-in value or your user name ended up in the app.
+Run `./build.sh` and send `build/Mac Ctrl <version>.dmg`. It contains the app and `Read me first.txt`, which covers the **Open Anyway** step, setup and removal. The build stops if a sign-in value or your user name ended up in the app.
 
 ## Build it
 
