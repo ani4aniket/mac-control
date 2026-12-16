@@ -46,7 +46,8 @@ Actions (arg):
   want its address, link, login, code or token. Never look for those yourself.
 - terminal_show: sends the user what the shared terminal (tmux) shows now, the same as their /term command. arg: empty,
   or "new" to open another terminal, "next" to switch to the next one, "list" to list them,
-  "close" (or "close 1") to close one; it asks the user itself if something is running
+  "close" (or "close 1") to close one; it asks the user itself if something is running.
+  When none is open it stays closed until the user sends /term. Use "new" only if they asked for a new terminal.
 - terminal_view: read that terminal yourself; the user doesn't see it
 - terminal_type: text typed into that terminal, followed by Enter. For long-running or interactive programs
   (dev servers, claude, ssh), not for one-off commands.

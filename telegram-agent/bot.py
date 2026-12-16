@@ -606,6 +606,10 @@ async def on_button(update, ctx):
         await q.answer("This is no longer active.")
 
 
+TERMINAL_CLOSED = ("Not done: no terminal is open, and you must not open one yourself. If the task needs it, finish with done "
+                   "and tell the user to send /term first. If they only asked whether one is open or running, just answer.")
+
+
 async def do_step(chat, step):
     """Carry out one action. Returns the text Claude sees as the result."""
     action, arg = step["action"], step["arg"].strip()
@@ -645,10 +649,13 @@ async def do_step(chat, step):
             return "Handled. The user was told the result, or was asked to confirm with a button because something is running."
         if arg not in ("", "new", "next", "list"):
             return "Not done: arg must be empty, new, next, list or close."
+        if arg != "new" and not await tmux_is_open():
+            return TERMINAL_CLOSED
         await show_terminal(chat, arg)
         return "Sent to the user."
     if action.startswith("terminal_"):
-        await tmux_ensure(cwd)
+        if not await tmux_is_open():
+            return TERMINAL_CLOSED
         if action == "terminal_type":
             await run([TMUX, "send-keys", "-t", TMUX_SESSION, "-l", "--", arg], timeout=10)
             await run([TMUX, "send-keys", "-t", TMUX_SESSION, "Enter"], timeout=10)
@@ -781,6 +788,18 @@ async def cmd_sh(update, ctx):
 
 
 # ------------------------------------------------------------------ handlers: terminal (tmux)
+# Once the last terminal is closed it stays closed. Only /term and /term new (and their buttons) open one.
+NO_TERMINAL = "No terminal is open. Send /term to open one."
+
+
+async def tmux_is_open():
+    try:
+        rc, _ = await run([TMUX, "has-session", "-t", TMUX_SESSION], timeout=10)
+    except FileNotFoundError:
+        return False
+    return rc == 0
+
+
 async def tmux_ensure(cwd):
     rc, _ = await run([TMUX, "has-session", "-t", TMUX_SESSION], timeout=10)
     if rc != 0:
@@ -792,13 +811,16 @@ async def tmux_ensure(cwd):
 async def tmux_view(chat, lines=45):
     rc, out = await run([TMUX, "capture-pane", "-p", "-J", "-t", TMUX_SESSION, "-S", "-{}".format(lines)], timeout=10)
     if rc != 0:
-        await chat.send_message("No terminal yet. Send /term first.\n" + out.strip())
+        await chat.send_message(NO_TERMINAL)
         return
     await send_pre(chat, "\n".join(l.rstrip() for l in out.splitlines()).strip("\n"))
 
 
 async def show_terminal(chat, what="", lines=45):
-    """Send the shared terminal to the owner. what: "" as it is, "new", "next" or "list"."""
+    """Send the shared terminal to the owner. what: "" as it is, "new", "next" or "list". The last two never open one."""
+    if what in ("next", "list") and not await tmux_is_open():
+        await chat.send_message("0 terminals open. Send /term to open one." if what == "list" else NO_TERMINAL)
+        return
     cwd = cwd_of(chat.id)
     try:
         created = await tmux_ensure(cwd)
@@ -843,7 +865,7 @@ async def close_terminal(chat, number=""):
     except FileNotFoundError:
         wins = []
     if not wins:
-        await chat.send_message("No terminal is open.")
+        await chat.send_message(NO_TERMINAL)
         return
     w = next((w for w in wins if (w["index"] == number if number else w["active"] == "1")), None)
     if not w:
@@ -873,7 +895,7 @@ async def kill_terminal(chat, key):
     showing = next((x for x in left if x["active"] == "1"), None)
     await chat.send_message("Closed terminal {} ({}). ".format(w["index"], w["folder"]) + (
         "Now showing: {}  {}  {}".format(showing["index"], showing["program"], showing["folder"]) if showing
-        else "That was the last one. /term opens a new one."))
+        else "That was the last one. Send /term when you want a new one."))
 
 
 async def cmd_term(update, ctx):
@@ -898,7 +920,9 @@ async def cmd_term(update, ctx):
 async def cmd_t(update, ctx):
     text = arg_text(update)
     chat = update.effective_chat
-    await tmux_ensure(cwd_of(chat.id))
+    if not await tmux_is_open():
+        await chat.send_message(NO_TERMINAL)
+        return
     if text:
         await run([TMUX, "send-keys", "-t", TMUX_SESSION, "-l", text], timeout=10)
     await run([TMUX, "send-keys", "-t", TMUX_SESSION, "Enter"], timeout=10)
@@ -908,6 +932,9 @@ async def cmd_t(update, ctx):
 
 async def cmd_tk(update, ctx):
     keys = ctx.args or ["Enter"]
+    if not await tmux_is_open():
+        await update.effective_chat.send_message(NO_TERMINAL)
+        return
     await run([TMUX, "send-keys", "-t", TMUX_SESSION] + keys, timeout=10)
     await asyncio.sleep(1.5)
     await tmux_view(update.effective_chat)

@@ -52,6 +52,8 @@ open -e ~/.tg-agent/.env     # paste token + user ID, set DEFAULT_PROJECT_DIR
 ```
 It's the same session you see in Termius or Terminal: run `tmux new -A -s main` there to pick it up. To use Claude Code, start it like any other program with `/t claude`.
 
+When you close the last terminal, it stays closed. Only `/term` and `/term new` open one; `/term list` says 0 until then.
+
 **Screen and mouse:**
 ```
 /shot grid        → screenshot with numbered lines every 100 px
