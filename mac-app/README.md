@@ -45,6 +45,8 @@ Run `./build.sh` and send `build/Mac Ctrl <version>.dmg`. It contains the app an
 | `Sources/Panel.swift` | The panel |
 | `Sources/Guide.swift` | The setup guide: steps, wording, when each is done |
 | `Sources/Setup.swift` | What the guide does: official installers, tools, Telegram form, Claude Code |
+| `Sources/Connection.swift` | **Fix it**: repairs the way from the phone to the dashboard, step by step, and tests the link |
+| `Sources/Trouble.swift` | Why a setup step failed, in one sentence, and the repairs for the dashboard, the bot, Homebrew and Apple's tools |
 | `Sources/Signature.swift` | Clears permissions that stopped counting after an update |
 | `Sources/Update.swift` | Looks for a newer release on GitHub and shows it in the panel and About |
 | `Sources/Voice.swift` | Voice control: downloads and checks Whisper's speech model |

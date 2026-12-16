@@ -285,3 +285,9 @@ dialog.ask p { margin: 0 0 14px; }
 .talk-msg img { width: 100%; border-radius: 10px; margin-bottom: 8px; display: block; }
 .talk-msg .btns { margin-top: 10px; }
 @media (prefers-reduced-motion: reduce) { .talk-now i { transition: none; } }
+
+/* Tailscale checks on the System page */
+.checks { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; font-size: 14px; }
+.checks li { display: flex; gap: 10px; }
+.checks .dot { flex: none; margin-top: 6px; }
+.checks small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }

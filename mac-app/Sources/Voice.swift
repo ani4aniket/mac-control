@@ -1,5 +1,5 @@
-// Voice control: Whisper, a free speech recognizer that runs on this Mac. The bot lets it listen along with macOS, so
-// Claude can compare what both heard (see listen() in telegram-agent/bot.py).
+// Voice control: Whisper, a free speech recognizer that runs on this Mac. Once it is here the
+// bot uses its words and not those of macOS (see listen() in telegram-agent/bot.py).
 import Foundation
 
 enum Voice {
@@ -26,7 +26,7 @@ enum Voice {
         let have = (try? fm.attributesOfItem(atPath: part))?[.size] as? Int ?? 0
         if have < size {
             let rc = sh("/usr/bin/curl", ["-fsSL", "--retry", "3", "-C", "-", "--proto", "=https", "--proto-redir", "=https", "-o", part, link], timeout: 7200).0
-            if rc == 23 { return "The speech model couldn't be saved. It needs 574 MB of free space." }
+            if rc == 23 { return Cause.full.text }
             guard rc == 0 else { return "The speech model couldn't be downloaded. Check the internet connection and try again. It carries on where it stopped." }
         }
         guard sh("/usr/bin/shasum", ["-a", "256", part], timeout: 120).1.hasPrefix(sha) else {

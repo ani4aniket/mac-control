@@ -8,6 +8,7 @@ import SwiftUI
 struct Snapshot: Equatable {
     var inApplications = true
     var hasTools = true
+    var toolsCause: Cause?       // why they don't work, when they are there
     var dashboardInstalled = true
     var dashboard = ServiceState.on
     var dashboardAnswering = true
@@ -33,9 +34,10 @@ struct Snapshot: Equatable {
         #else
         let placed = runsFromApplications
         #endif
+        let tools = AppleTools.trouble()
         let permissions = Permission.read(), missing = permissions.missing, dashboard = Service.dashboard.state
         return Snapshot(inApplications: placed,
-                 hasTools: sh("/usr/bin/xcode-select", ["-p"]).0 == 0,
+                 hasTools: !tools.missing, toolsCause: tools.cause,
                  dashboardInstalled: Service.dashboard.installed, dashboard: dashboard,
                  dashboardAnswering: dashboard == .on && dashboardAnswers(),
                  telegramInstalled: Service.telegram.installed, telegram: Service.telegram.state,
@@ -48,7 +50,7 @@ struct Snapshot: Equatable {
     var reach: Reach { Reach(self) }
 }
 
-enum Fix { case moveApp, installTools, setUp, getTailscale, openTailscale, startDashboard, restart, showLog, share, addPhone, keepAwake }
+enum Fix { case moveApp, installTools, setUp, getTailscale, openTailscale, startDashboard, restart, showLog, repair, share, addPhone, keepAwake, restartTailscale, loginItems, newBot }
 
 /// Whether the Mac can be reached from away and, if not, the first thing to repair.
 struct Reach: Equatable {
@@ -69,22 +71,24 @@ struct Reach: Equatable {
         if !s.inApplications {
             stop("arrow.down.app", "Move Mac Ctrl to Applications", "It has to run from there. The app can do this for you.", "Move it", .moveApp)
         } else if !s.dashboardInstalled && !s.hasTools {
-            stop("hammer.fill", "Install Apple's command line tools", "Mac Ctrl needs them to run. It's a free download from Apple.", "Install tools", .installTools)
+            stop("hammer.fill", s.toolsCause == .licence ? "Accept Xcode's license" : "Install Apple's command line tools", s.toolsCause?.text ?? "Mac Ctrl needs them to run. It's a free download from Apple.", s.toolsCause == .licence ? "Open Xcode" : "Install tools", .installTools)
         } else if !s.dashboardInstalled {
             stop("sparkles", "Set up this Mac", "Installs the dashboard you'll use from your phone. Takes about a minute.", "Set up", .setUp)
         } else if s.net.state == .missing {
             stop("network", "Install Tailscale", "It connects your phone to this Mac privately.", "Install Tailscale", .getTailscale)
         } else if s.net.state != .on {
             let (title, why) = s.net.trouble
-            stop("network.slash", title, why + telegram, "Open Tailscale", .openTailscale)
+            stop("network.slash", title, why + telegram, "Fix it", .repair)
         } else if s.dashboard == .off {
             stop("power", "The dashboard is off", "There's nothing for your phone to open." + telegram, "Start dashboard", .startDashboard)
         } else if s.dashboard == .waiting {
-            stop("arrow.clockwise", "The dashboard stopped", "It's starting again by itself. If this stays here, its log says why.", "Show log", .showLog)
+            stop("arrow.clockwise", "The dashboard stopped", "It's starting again by itself. If this stays here, let Mac Ctrl repair it.", "Fix it", .repair)
         } else if !s.dashboardAnswering {
-            stop("exclamationmark.triangle.fill", "The dashboard isn't responding", "It's running, but doesn't answer." + telegram, "Restart services", .restart)
+            stop("exclamationmark.triangle.fill", "The dashboard isn't responding", "It's running, but doesn't answer." + telegram, "Fix it", .repair)
         } else if s.net.dashboardLink == nil {
             stop("link", "The dashboard isn't shared yet", "Only your own Tailscale devices will be able to open it.", "Share with my devices", .share)
+        } else if !s.net.https {
+            stop("lock", "The link needs HTTPS", "Your Tailscale account has to turn it on once." + telegram, "Fix it", .repair)
         } else if s.net.phone == nil {
             stop("iphone.gen3", "Add your phone to Tailscale", "Install Tailscale on it and sign in with the same account.", "Show me how", .addPhone)
         } else if !s.keepAwakeOn && !s.neverSleeps {
@@ -150,6 +154,13 @@ enum Switch: String, CaseIterable, Identifiable {
     var showAbout: (() -> Void)?
     var onChange: ((Snapshot) -> Void)?
     private var reading = false
+    @Published var need: Need?                      // what only a person can do, found by "Fix it"
+    @Published var step = ""                        // what "Fix it" is doing now
+    @Published var fixAnswer: String?               // "Check and fix" found nothing wrong
+    @Published var botAgain = false                 // the bot is set up, but the person wants to connect it again
+    @Published var asked: [Permission: Date] = [:]  // when Allow… was pressed
+    var failingSince: Date?, repairedAt = Date.distantPast
+    @Published var linkTest: LinkTest?              // how the dashboard's link answered the last time it was tried
     @Published var rechecking = false               // the refresh button was pressed
 
     init() {}
@@ -166,6 +177,7 @@ enum Switch: String, CaseIterable, Identifiable {
                 if self.snap != s { self.snap = s }
                 if self.atLogin != login { self.atLogin = login }
                 self.onChange?(s)
+                self.noticed(s)
             }
         }
     }
@@ -180,6 +192,7 @@ enum Switch: String, CaseIterable, Identifiable {
             refresh()
             await pause(0.6)
             while reading { await pause(0.1) }
+            if let net = snap?.net, net.dashboardLink != nil { linkTest = await Task.detached { net.testLink() }.value }
             rechecking = false
         }
     }
@@ -242,12 +255,19 @@ enum Switch: String, CaseIterable, Identifiable {
     func fix(_ f: Fix) {
         switch f {
         case .moveApp: moveToApplications()
-        case .installTools: perform("fix") { sh("/usr/bin/xcode-select", ["--install"]); return nil }
+        case .installTools: installAppleTools()
+        case .loginItems:
+            need = nil
+            open("x-apple.systempreferences:com.apple.LoginItems-Settings.extension")
+        case .newBot: need = nil; botAgain = true; showGuide?(.telegram)
         case .getTailscale: install(.tailscale)
         case .addPhone: showGuide?(.phone)
         case .openTailscale:
             if let app = Tailnet.app { NSWorkspace.shared.open(app) }
             else { problem = "Tailscale is on this Mac without its app. Start it the way you installed it, or install the app from tailscale.com." }
+        case .repair: repair()
+        case .share: repair(share: true)
+        case .restartTailscale: restartTailscale()
         case .startDashboard: apply(.dashboard, true)
         case .restart: restart()
         case .showLog: openFolder(Service.dashboard.logs)
@@ -259,23 +279,10 @@ enum Switch: String, CaseIterable, Identifiable {
                 return
             }
             perform("fix", logs: logsFolder) {
-                let (rc, out) = sh("/bin/zsh", [script], timeout: 600)
-                writeLog(out, "setup.log")
-                usleep(1_500_000)
-                return rc == 0 && Service.dashboard.running ? nil : "Setup didn't finish. setup.log says why."
-            }
-        case .share:
-            perform("fix") {
-                let web = Tailnet.run(["serve", "status", "--json"]).1
-                if web.contains(":443\"") { return "Another app already uses this Mac's Tailscale address. Turn that off first." }
-                let (rc, out) = Tailnet.run(["serve", "--bg", "--yes", String(dashboardURL.port!)], timeout: 20)
-                if rc == 0 { return nil }
-                // A new Tailscale account has to allow this once. Tailscale prints its own page for that: open it.
-                if let r = out.range(of: #"https://login\.tailscale\.com/[A-Za-z0-9/?=&_.%-]+"#, options: .regularExpression), let page = URL(string: String(out[r])) {
-                    DispatchQueue.main.async { NSWorkspace.shared.open(page) }
-                    return "Accept on the Tailscale page that just opened, then share again."
-                }
-                return "Tailscale couldn't share it. Check that you're signed in, then try again."
+                if let full = noRoom(500) { return full }
+                if let o = portOwner(), !o.ours { return "\(o.name) uses the port that the dashboard needs (\(dashboardURL.port!)). Quit it, then try again." }
+                if let failure = Service.dashboard.reinstall() { return failure }
+                return repairDashboard { _ in }.map { $0.title + ". " + $0.detail }
             }
         }
     }
@@ -296,6 +303,7 @@ enum Switch: String, CaseIterable, Identifiable {
         copied = name
         Task { try? await Task.sleep(nanoseconds: 1_800_000_000); if self.copied == name { self.copied = nil } }
     }
+    func copyPlain(_ text: String, as name: String) { copy(text, as: name) }
     func copyLink() { if let l = snap?.net.dashboardLink { copy(l, as: "link") } }
     private func setting(_ name: String) -> String? {
         guard let d = FileManager.default.contents(atPath: "\(home)/.mac-control/config.json"),

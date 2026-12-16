@@ -689,28 +689,197 @@ def cached(key, fn, ttl=300):
     return val
 
 
-TAILSCALE = shutil.which("tailscale") or "/Applications/Tailscale.app/Contents/MacOS/Tailscale"
+# There can be two Tailscales on a Mac, such as the app and Homebrew's, and only one of them runs.
+TAILSCALES = ["/Applications/Tailscale.app/Contents/MacOS/Tailscale", os.path.expanduser("~/Applications/Tailscale.app/Contents/MacOS/Tailscale"),
+              "/opt/homebrew/bin/tailscale", "/usr/local/bin/tailscale", "/opt/local/bin/tailscale"]
+TS_NAME = re.compile(r"[a-z0-9-]+(\.[a-z0-9-]+)*\.ts\.net", re.I)
+TS_PAGE = re.compile(r"https://login\.tailscale\.com/[A-Za-z0-9/?=&_.%-]+")
+_ts = {"cli": None, "name": "", "seen": 0}  # the one that answered last, and when a page was last opened over Tailscale
 
 
-def tailscale(*args, timeout=8):
+def tailscales():
+    found = []
+    running = []  # the command next to any Tailscale that runs now, however it was installed
+    for path in run(["ps", "-axo", "comm="], timeout=5)[1].splitlines():
+        if os.path.basename(path).lower() == "tailscaled" and path.startswith("/"):
+            running.append(os.path.join(os.path.dirname(path), "tailscale"))
+        elif path.endswith("/Tailscale.app/Contents/MacOS/Tailscale"):
+            running.append(path)
+    for p in [_ts["cli"], *TAILSCALES, *running, shutil.which("tailscale")]:
+        if p and p not in found and os.access(p, os.X_OK):
+            found.append(p)
+    return found
+
+
+def tailscale(*args, timeout=8, cli=None):
+    """(exit code, answer, warnings and errors). Kept apart: a harmless warning must not spoil the answer."""
+    cli = cli or next(iter(tailscales()), None)
+    if not cli:
+        return 127, "", "Tailscale isn't installed."
     # The Mac app's binary only acts as a CLI when it looks like it was started from a shell (SHLVL set);
     # under launchd it otherwise tries to launch the GUI and fails with "CLIError error 3".
-    return run([TAILSCALE] + list(args), timeout=timeout, env=dict(os.environ, SHLVL="1", TAILSCALE_BE_CLI="1"))
+    try:
+        r = subprocess.run([cli, *args], capture_output=True, text=True, errors="replace", timeout=timeout,
+                           env=dict(os.environ, SHLVL="1", TAILSCALE_BE_CLI="1"))
+        return r.returncode, r.stdout, r.stderr.strip()
+    except subprocess.TimeoutExpired:
+        return 124, "", "It didn't answer within {} seconds.".format(timeout)
+    except OSError as e:
+        return 126, "", str(e)
+
+
+def ts_json(out):
+    """The answer, even with other lines before or after it."""
+    try:
+        j = json.loads(out[out.index("{"):out.rindex("}") + 1])
+        return j if isinstance(j, dict) else {}
+    except ValueError:
+        return {}
+
+
+def seen_over_tailscale():
+    """This page was opened over Tailscale a moment ago, so it works, whatever the program on the Mac says."""
+    return time.time() - _ts["seen"] < 120
+
+
+@app.before_request
+def notice_tailscale():
+    name = request.host.partition(":")[0]
+    if session.get("ok") and TS_NAME.fullmatch(name):
+        _ts.update(name=name.lower(), seen=time.time())
+
+
+TS_HELP = {  # state: (what is wrong, what to do, what a button can do)
+    "missing": ("Tailscale isn't installed on the Mac", "Install it from tailscale.com/download, then sign in with the same account as on your phone.", None),
+    "Stopped": ("Tailscale is off on the Mac", "Connect it here, or choose Connect in Tailscale's menu on the Mac.", "connect"),
+    "NeedsLogin": ("Tailscale is signed out on the Mac", "Open it on the Mac and sign in with the same account as on your phone.", "open"),
+    "NeedsMachineAuth": ("Tailscale waits for approval", "Whoever manages the Tailscale account has to approve this Mac, on Tailscale's Machines page.", None),
+    "InUseOtherUser": ("Tailscale is used by another account on this Mac", "Log in to that account on the Mac and quit Tailscale there, then open it here.", None),
+    "Starting": ("Tailscale is starting", "Check again in a moment. If it stays like this, quit Tailscale on the Mac and open it again.", None),
+    "silent": ("Tailscale doesn't answer on the Mac", "Open it on the Mac and allow what it asks for. If it is open already, quit it and open it again.", "open"),
+}
 
 
 def tailscale_info():
-    if not os.path.exists(TAILSCALE):
-        return {"installed": False}
-    rc, out = tailscale("status", "--json")
+    best, state, errors = {}, "missing", []
+    for cli in tailscales():  # the one that runs, or else the first that says anything
+        rc, out, err = tailscale("status", "--json", cli=cli)
+        j = ts_json(out)
+        now = j.get("BackendState") or "silent"
+        now = now if now in TS_HELP or now == "Running" else "silent"
+        errors.append({"program": cli, "state": now, "version": (j.get("Version") or "").partition("-")[0], "said": err[:300] or ("" if j else out.strip()[:300])})
+        if state == "missing" or state == "silent" and now != "silent" or now == "Running":
+            best, state, _ts["cli"] = j, now, cli
+        if now == "Running":
+            break
+    me, proof = best.get("Self") or {}, seen_over_tailscale()
+    title, todo, fix = ("", "", None) if state == "Running" or proof else TS_HELP[state]
+    return {"installed": state != "missing" or proof, "running": state == "Running" or proof, "state": state,
+            "dns": (me.get("DNSName") or "").rstrip(".") or (_ts["name"] if proof else ""), "ips": best.get("TailscaleIPs") or [],
+            "tailnet": (best.get("CurrentTailnet") or {}).get("Name", ""),
+            "peers": sum(1 for p in (best.get("Peer") or {}).values() if p.get("Online")),
+            "https": bool(best.get("CertDomains")), "title": title, "todo": todo, "fix": fix, "programs": errors}
+
+
+def shares():
+    """{port: target} for everything Tailscale shares from this Mac."""
+    found = {}
+    for host, conf in (ts_json(tailscale("serve", "status", "--json")[1]).get("Web") or {}).items():
+        port = host.rpartition(":")[2]
+        target = (((conf or {}).get("Handlers") or {}).get("/") or {}).get("Proxy", "")
+        if port.isdigit() and target:
+            found[int(port)] = target
+    return found
+
+
+def mine(target):
+    return re.search(r":{}/?$".format(MY_PORT), target) is not None
+
+
+def answers_at(ip, name, port):
+    """Asks for the dashboard the way a phone does. None if it answers, or else what went wrong."""
     try:
-        j = json.loads(out)
-    except ValueError:
-        return {"installed": True, "running": False, "error": out.strip()[:200]}
-    me = j.get("Self") or {}
-    return {"installed": True, "running": j.get("BackendState") == "Running", "state": j.get("BackendState"),
-            "dns": (me.get("DNSName") or "").rstrip("."), "ips": me.get("TailscaleIPs") or [],
-            "tailnet": (j.get("CurrentTailnet") or {}).get("Name", ""),
-            "peers": sum(1 for p in (j.get("Peer") or {}).values() if p.get("Online"))}
+        with socket.create_connection((ip, port), 5) as raw:
+            raw.settimeout(20)  # the first time, Tailscale gets a certificate
+            with ssl.create_default_context().wrap_socket(raw, server_hostname=name) as c:
+                c.sendall("GET /api/health HTTP/1.0\r\nHost: {}\r\n\r\n".format(name).encode())
+                head = c.recv(200).decode("latin-1")
+        return None if " 200 " in head else "It answered: " + head.partition("\r")[0][:80]
+    except (OSError, ValueError) as e:
+        return str(e)[:200]
+
+
+@app.get("/api/tailscale")
+def api_tailscale():
+    """Every link between a phone and this dashboard, checked now, with what to do about the first one that fails."""
+    t = tailscale_info()
+    _cache["ts"] = (time.time(), t)
+    proof, steps = seen_over_tailscale(), []
+
+    def step(name, ok, note="", fix=None):
+        steps.append({"name": name, "ok": ok, "note": note, "fix": fix})
+        return ok
+    if t["state"] == "Running":
+        step("Tailscale on the Mac", True)
+    elif proof:
+        step("Tailscale on the Mac", None, "It works, because you opened this page over Tailscale. But Tailscale's program on the Mac didn't say so. "
+             "If sharing apps fails, quit Tailscale on the Mac and open it again.")
+    else:
+        step("Tailscale on the Mac", False, t["title"] + ". " + t["todo"], t["fix"])
+    if len(t["programs"]) > 1 and t["state"] == "Running":
+        step("Two Tailscales", None, "There is more than one Tailscale on this Mac. That can cause trouble, so keep only the one you use.")
+    if t["state"] == "Running":
+        shared = shares()
+        link = next((p for p, to in shared.items() if mine(to)), None)
+        if link:
+            step("Sharing the dashboard", True)
+            if not proof:
+                bad = answers_at(t["ips"][0], t["dns"], link) if t["ips"] and t["dns"] else "The Mac has no Tailscale address."
+                step("The dashboard's address", not bad, "" if not bad else "{}. Turn off other VPNs on the Mac, then check again. If it stays, quit Tailscale and open it again.".format(bad.rstrip(".")))
+        elif 443 in shared:
+            step("Sharing the dashboard", False, "Another app ({}) already uses this Mac's main Tailscale address. Share the dashboard on port 8443 instead.".format(shared[443]), "share8443")
+        else:
+            step("Sharing the dashboard", False, "Your phone can't open the dashboard until it is shared. Only your own Tailscale devices can open it.", "share")
+        if not t["https"] and not proof:
+            step("HTTPS", False, "Turn it on once for your account: on Tailscale's DNS page, choose Enable HTTPS near the bottom.", "https")
+        if not t["peers"]:
+            step("Your phone", None if not proof else True, "" if proof else "No other device is online. Turn on Tailscale on your phone, with the same account as on this Mac.")
+    # for "Copy details": without the account, the Mac's name or its addresses
+    secret = [x for x in [t["tailnet"], t["dns"], _ts["name"], t["dns"].partition(".")[0], *t["ips"], os.path.expanduser("~")] if x]
+    lines = ["Mac Ctrl, Tailscale check", "macOS " + run(["sw_vers", "-productVersion"])[1].strip(), "Page opened over Tailscale: " + ("yes" if proof else "no")]
+    lines += ["{program}: {state} {version} {said}".format(**p).strip() for p in t["programs"]] or ["No Tailscale found"]
+    lines += ["{}: {} {}".format(x["name"], {True: "ok", False: "PROBLEM", None: "note"}[x["ok"]], x["note"]).strip() for x in steps]
+    text = "\n".join(lines)
+    for x in sorted(secret, key=len, reverse=True):
+        text = re.sub(r"(?<![\w-]){}(?![\w-])".format(re.escape(x)), "[hidden]", text, flags=re.I)
+    return jsonify(dict(t, steps=steps, details=text))
+
+
+@app.post("/api/tailscale/<what>")
+def api_tailscale_fix(what):
+    if what == "open":
+        for bundle in ("io.tailscale.ipn.macsys", "io.tailscale.ipn.macos"):
+            if run(["open", "-b", bundle])[0] == 0:
+                return jsonify(ok=True, output="Tailscale is opening on the Mac. Finish there, then check again.")
+        return jsonify(error="The Tailscale app isn't on this Mac. Start it the way you installed it, or get the app from tailscale.com/download."), 404
+    if what == "connect":
+        rc, out, err = tailscale("up", timeout=20)
+        done = "Connected."
+    elif what in ("share", "share8443"):
+        port, shared = 8443 if what == "share8443" else 443, shares()
+        if port in shared and not mine(shared[port]):  # never replace another app's address
+            return jsonify(error="Another app already uses that address. Stop sharing it first."), 409
+        rc, out, err = tailscale("serve", "--bg", "--yes", "--https={}".format(port), str(MY_PORT), timeout=25)
+        done = "The dashboard is shared."
+    else:
+        return jsonify(error="Unknown action"), 404
+    _cache.pop("ts", None)
+    page = TS_PAGE.search(out + err)
+    if rc == 0:
+        return jsonify(ok=True, output=done)
+    if page:
+        return jsonify(ok=False, page=page.group(0), output="Tailscale needs your OK on its website. Then check again.")
+    return jsonify(error="That didn't work: " + ((err or out).strip()[:300] or "Tailscale gave no reason.")), 500
 
 
 # ------------------------------------------------------------------ local servers (a React app on port 3000, say)
@@ -732,18 +901,7 @@ def vite_env():
 
 def shared_ports():
     """{port: target} for what Tailscale already shares, apart from this dashboard."""
-    rc, out = tailscale("serve", "status", "--json")
-    try:
-        web = json.loads(out).get("Web") or {}
-    except (ValueError, AttributeError):
-        return {}
-    found = {}
-    for host, conf in web.items():
-        port = host.rpartition(":")[2]
-        target = ((conf.get("Handlers") or {}).get("/") or {}).get("Proxy", "")
-        if port.isdigit() and int(port) != 443 and target:
-            found[int(port)] = target
-    return found
+    return {p: to for p, to in shares().items() if p != 443 and not mine(to)}
 
 
 def listening():
@@ -830,7 +988,8 @@ def api_servers():
     if name:
         run(["tmux", "set-environment", "-g", VITE_HOST, name], timeout=5)  # for terminals opened from now on
     running = {s["port"] for s in servers}
-    return jsonify(servers=servers, stale=sorted(p for p in shared if p not in running), tailscale=bool(name),
+    return jsonify(servers=servers, stale=sorted(p for p in shared if p not in running),
+                   tailscale=bool(name) and cached("ts", tailscale_info, 20)["running"],
                    fix="export {}={}".format(VITE_HOST, name) if name else "")
 
 
@@ -840,12 +999,12 @@ def api_server_share(port):
     s = next((s for s in find_servers() if s["port"] == port), None)
     if not s:
         return jsonify(error="Nothing is running on port {} now.".format(port)), 404
-    if not tailnet_name():
-        return jsonify(error="Tailscale isn't connected on the Mac."), 400
+    if not (tailnet_name() and cached("ts", tailscale_info, 20)["running"]):
+        return jsonify(error=cached("ts", tailscale_info, 20)["title"] or "Tailscale isn't connected on the Mac."), 400
     target = "{}://localhost:{}".format("https+insecure" if s["scheme"] == "https" else "http", port)
-    rc, out = tailscale("serve", "--bg", "--yes", "--https={}".format(port), target, timeout=20)
+    rc, out, err = tailscale("serve", "--bg", "--yes", "--https={}".format(port), target, timeout=20)
     if rc != 0:
-        return jsonify(error="Tailscale couldn't share it: " + out.strip()[:300]), 500
+        return jsonify(error="Tailscale couldn't share it: " + (err or out).strip()[:300]), 500
     return jsonify(ok=True, url="https://{}:{}/".format(tailnet_name(), port))
 
 
@@ -853,8 +1012,8 @@ def api_server_share(port):
 def api_server_unshare(port):
     if port not in shared_ports():  # this also protects the dashboard's own address
         return jsonify(error="Port {} isn't shared.".format(port)), 404
-    rc, out = tailscale("serve", "--https={}".format(port), "off", timeout=20)
-    return jsonify(ok=True) if rc == 0 else (jsonify(error=out.strip()[:300]), 500)
+    rc, out, err = tailscale("serve", "--https={}".format(port), "off", timeout=20)
+    return jsonify(ok=True) if rc == 0 else (jsonify(error=(err or out).strip()[:300]), 500)
 
 
 def memory_info():

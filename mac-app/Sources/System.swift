@@ -4,7 +4,11 @@ import ApplicationServices
 import Foundation
 
 let logsFolder = "\(home)/.mac-control/logs"
+#if PREVIEW
+let dashboardURL = URL(string: "http://127.0.0.1:" + (ProcessInfo.processInfo.environment["MC_DASHBOARD"] ?? "8787"))!
+#else
 let dashboardURL = URL(string: "http://127.0.0.1:8787")!
+#endif
 let runsFromApplications = Bundle.main.bundlePath.hasPrefix("/Applications/")
 
 /// Runs a command and returns its exit code and output. Stops it after `timeout` seconds.
@@ -33,8 +37,8 @@ func sh(_ path: String, _ args: [String], env extra: [String: String] = [:], tim
 
 /// Whether the dashboard really answers, not only whether its program is running.
 func dashboardAnswers() -> Bool {
-    let code = sh("/usr/bin/curl", ["-s", "-o", "/dev/null", "-m", "4", "-w", "%{http_code}", dashboardURL.absoluteString + "/api/health"]).1
-    return (Int(code) ?? 0) > 0 && (Int(code) ?? 0) < 500
+    // its own words, because another program on this port would answer too
+    sh("/usr/bin/curl", ["-s", "-m", "4", dashboardURL.absoluteString + "/api/health"]).1.filter { !$0.isWhitespace }.hasPrefix("{\"ok\":true")
 }
 
 // ------------------------------------------------------------------ services
@@ -167,6 +171,8 @@ struct Tailnet: Equatable {
     enum State { case missing, off, signedOut, unapproved, otherUser, starting, silent, on }
     var state = State.missing
     var host = ""
+    var ip = ""
+    var https = true            // the account may have certificates, which links need
     var phone: String?          // "iPhone", "Phone", or "Your device" for another computer
     var phoneOnline = true
     var dashboardLink: String?  // set once the dashboard is shared
@@ -177,15 +183,23 @@ struct Tailnet: Equatable {
         ["io.tailscale.ipn.macsys", "io.tailscale.ipn.macos"].lazy.compactMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }.first
     }
     /// Every Tailscale on this Mac. There can be two, such as the app and Homebrew's, and only one of them runs.
-    private static var all: [String] {
+    static var all: [String] {
         #if PREVIEW
         if let test = ProcessInfo.processInfo.environment["MC_TAILSCALE"] { return test.split(separator: ":").map(String.init) }
         #endif
         let bundled = "/Contents/MacOS/Tailscale"
         var found: [String] = []
-        for p in ["/Applications/Tailscale.app" + bundled, app.map { $0.path + bundled } ?? "", "/opt/homebrew/bin/tailscale", "/usr/local/bin/tailscale"]
+        for p in ["/Applications/Tailscale.app" + bundled, app.map { $0.path + bundled } ?? "", "/opt/homebrew/bin/tailscale", "/usr/local/bin/tailscale", "/opt/local/bin/tailscale"] + running()
         where !found.contains(p) && FileManager.default.isExecutableFile(atPath: p) { found.append(p) }
         return found
+    }
+    /// The command next to any Tailscale that runs now, however it was installed.
+    private static func running() -> [String] {
+        sh("/bin/ps", ["-axo", "comm="]).1.split(separator: "\n").compactMap { line in
+            let path = String(line), name = (path as NSString).lastPathComponent.lowercased()
+            guard path.hasPrefix("/"), name == "tailscaled" || path.hasSuffix("Tailscale.app" + "/Contents/MacOS/Tailscale") else { return nil }
+            return name == "tailscaled" ? (path as NSString).deletingLastPathComponent + "/tailscale" : path
+        }
     }
     private static let lock = NSLock()
     private static var answering: String?   // the one that answered last
@@ -198,11 +212,11 @@ struct Tailnet: Equatable {
         return run(cli, args, timeout)
     }
     // The app's own binary only acts as a command line tool when it is told to.
-    private static func run(_ cli: String, _ args: [String], _ timeout: Double) -> (Int32, String) {
+    static func run(_ cli: String, _ args: [String], _ timeout: Double) -> (Int32, String) {
         sh(cli, args, env: ["TAILSCALE_BE_CLI": "1", "SHLVL": "1"], timeout: timeout)
     }
     /// It may print warnings before or after the answer.
-    private static func json(_ out: String) -> [String: Any] {
+    static func json(_ out: String) -> [String: Any] {
         guard let a = out.firstIndex(of: "{"), let b = out.lastIndex(of: "}"), a < b else { return [:] }
         return (try? JSONSerialization.jsonObject(with: Data(out[a...b].utf8)) as? [String: Any]) ?? [:]
     }
@@ -241,7 +255,7 @@ struct Tailnet: Equatable {
         case .otherUser: return ("Tailscale is used by another account", "Someone else who is logged in to this Mac uses it. Quit it there, then open it here.")
         case .starting: return ("Tailscale is starting", "This takes a moment. If it stays here, turn Tailscale off and on again in its menu.")
         case .silent: return ("Tailscale doesn't answer", "It may be open but not finished setting up. Open it and allow what it asks for, or quit it and open it again.")
-        default: return ("Tailscale is off", "It may be open but not connected. Choose Connect in its menu.")
+        default: return ("Tailscale is off", "Mac Ctrl can connect it for you.")
         }
     }
 
@@ -260,6 +274,10 @@ struct Tailnet: Equatable {
         return folder.isEmpty || folder == "/" || folder == home ? "" : (folder as NSString).lastPathComponent
     }
 
+    static func sharedPorts() -> Set<Int> {
+        Set((json(run(["serve", "status", "--json"]).1)["Web"] as? [String: Any] ?? [:]).keys.compactMap { $0.split(separator: ":").last.flatMap { Int($0) } })
+    }
+
     static func read() -> Tailnet {
         var t = Tailnet()
         var s: [String: Any] = [:], used: String?
@@ -271,6 +289,8 @@ struct Tailnet: Equatable {
         cli = used
         guard t.state == .on else { return t }
         t.host = ((s["Self"] as? [String: Any])?["DNSName"] as? String ?? "").trimmingCharacters(in: ["."])
+        t.ip = (s["TailscaleIPs"] as? [String])?.first { $0.contains(".") } ?? ""
+        t.https = !((s["CertDomains"] as? [String]) ?? []).isEmpty
         let peers = ((s["Peer"] as? [String: [String: Any]]) ?? [:]).values
         let phones = peers.filter { ["iOS", "android"].contains($0["OS"] as? String) }
         let known = phones.isEmpty ? Array(peers) : phones

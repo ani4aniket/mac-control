@@ -169,11 +169,13 @@ For a new release, raise both numbers in `mac-app/Info.plist` first: `CFBundleSh
 
 | Problem | Try |
 |---|---|
+| Anything in the setup | **Check and fix everything** in the app's gear menu |
 | Is everything running? | `./mac-remote.sh status` |
 | Restart the dashboard and bot | `./mac-remote.sh restart` |
 | What the dashboard says | `tail -f ~/.mac-control/logs/err.log` |
 | What the bot says | `tail -f ~/.tg-agent/logs/out.log ~/.tg-agent/logs/err.log` |
-| A permission is on, but still listed as missing | Switch it off and on again in System Settings > Privacy & Security, then choose **Restart** in the app |
+| The phone can't open the dashboard | **Fix it** in the app, or **Check again** next to Tailscale. Use the link from **Scan link**, not an address with `:8787` |
+| A permission is on, but still listed as missing | **Allow…**, then **It's on already** in the app. It clears the old switch and asks again |
 | macOS asks for the permissions after every build | Run `./mac-app/dev.sh --cert`, build again, and allow them once more |
 
 ### Send your change

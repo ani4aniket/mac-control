@@ -348,7 +348,7 @@ async function loadHome() {
       || '<div class="item empty">No web apps are running.</div>');
   }
   if (sy) {
-    if (!sy.tailscale.running) warn("Tailscale isn't connected", "You can't reach this Mac from your phone without it.", 'system');
+    if (!sy.tailscale.running) warn(sy.tailscale.title || "Tailscale isn't connected", `${sy.tailscale.todo || ''} Tap to fix it.`.trim(), 'system');
     const mem = sy.memory.used / sy.memory.total * 100, disk = sy.disk.used / sy.disk.total * 100;
     if (disk > 90) warn('The disk is almost full', `${fmtBytes(sy.disk.total - sy.disk.used)} left.`, 'system');
     const bar = (name, text, pct) => `<div class="item"><span class="t"><span class="row between"><b>${name}</b><span class="v">${text}</span></span>
@@ -569,7 +569,7 @@ async function loadServers() {
       <p class="muted">Still shared, so anything that starts on this port can be opened from your Tailscale devices.</p>
       <div class="btns"><button class="btn danger" data-do="unshare" data-port="${p}">Stop sharing</button></div></div>`));
   const local = r.servers.filter((s) => s.blocked === 'other');
-  draw('#servers', (r.tailscale ? '' : '<p class="warn-text note">Tailscale isn\'t connected on the Mac, so these can\'t be opened from here.</p>')
+  draw('#servers', (r.tailscale ? '' : '<div class="card" style="margin-bottom:12px"><h2>Tailscale isn\'t connected on the Mac</h2><p class="muted">Until it is, these can\'t be opened from here.</p><div class="btns"><button class="btn primary" data-go="system">Fix it</button></div></div>')
     + (cards.length ? `<div class="grid">${cards.join('')}</div>` : '<div class="card"><h2>No web apps are running</h2><p class="muted">Start one in the Terminal, for example with <code>npm run dev</code>. It shows up here by itself.</p></div>')
     + (local.length ? `<details class="more"><summary>${local.length} that only work${local.length === 1 ? 's' : ''} on the Mac</summary><div class="list" style="margin-top:8px">${local.map((s) =>
       `<div class="item"><span class="t"><b>${esc(appName(s))}</b><small>${where(s)}</small></span><span class="v">Port ${s.port}</span></div>`).join('')}</div></details>` : ''));
@@ -594,6 +594,41 @@ document.addEventListener('click', async (e) => {
 });
 
 /* ---------------- system ---------------- */
+// The Tailscale checks: each link between a phone and this dashboard, and a button for what can be repaired from here
+let tsCheck = null, tsAt = 0, tsBusy = '', tsSaid = '', tsPage = '';
+const TS_FIX = { connect: 'Connect', open: 'Open Tailscale on the Mac', share: 'Share the dashboard', share8443: 'Share it on port 8443' };
+function tsChecks() {
+  const c = tsCheck, bad = c && c.steps.find((x) => x.ok === false), fix = bad && bad.fix;
+  const row = (x) => `<li><span class="dot ${x.ok ? 'ok' : x.ok === false ? 'bad' : 'warn'}" role="img" aria-label="${x.ok ? 'Works' : x.ok === false ? 'Problem' : 'Note'}"></span><span><b>${esc(x.name)}</b>${x.note ? `<small>${esc(x.note)}</small>` : ''}</span></li>`;
+  return `<div aria-live="polite">${c ? `<ul class="checks">${c.steps.map(row).join('')}</ul>` : ''}${tsSaid ? `<p class="${tsPage ? 'muted' : 'warn-text'}">${esc(tsSaid)}</p>` : ''}</div>
+    <div class="btns">${tsPage ? `<a class="btn primary" href="${esc(tsPage)}" target="_blank" rel="noopener">Open Tailscale's page</a>` : ''}
+      ${fix === 'https' ? '<a class="btn primary" href="https://login.tailscale.com/admin/dns" target="_blank" rel="noopener">Open the DNS page</a>'
+        : fix && !tsPage ? `<button class="btn primary" data-ts="${fix}" ${tsBusy ? 'disabled' : ''}>${tsBusy === fix ? 'Working…' : TS_FIX[fix]}</button>` : ''}
+      <button class="btn" data-ts="check" ${tsBusy ? 'disabled' : ''}>${tsBusy === 'check' ? 'Checking…' : 'Check again'}</button>
+      ${c ? '<button class="btn" data-ts="copy">Copy details</button>' : ''}</div>`;
+}
+async function checkTs() {
+  if (tsBusy) return;
+  tsAt = Date.now(); tsBusy = 'check';
+  try { tsCheck = await api('/api/tailscale'); } catch (err) { tsSaid = err.message; }
+  tsBusy = ''; tsAt = Date.now();
+  if (current === 'system') loadSystem();
+}
+document.addEventListener('click', async (e) => {
+  const what = e.target.closest('button[data-ts]')?.dataset.ts; if (!what) return;
+  if (what === 'copy') {
+    try { await navigator.clipboard.writeText(tsCheck.details); toast('Copied. Names and addresses are hidden.'); } catch (err) { toast("Couldn't copy on this browser."); }
+    return;
+  }
+  if (tsBusy) return;
+  tsSaid = tsPage = '';
+  if (what !== 'check') {
+    tsBusy = what; loadSystem();
+    try { const r = await post('/api/tailscale/' + what); tsPage = r.page || ''; if (r.ok) toast(r.output, 6000); else tsSaid = r.output; } catch (err) { tsSaid = err.message; }
+    tsBusy = '';
+  }
+  const done = checkTs(); loadSystem(); await done;
+});
 async function loadSystem() {
   const [s, pm] = await Promise.all([api('/api/system'), api('/api/perms').catch(() => ({ app: false }))]);
   const permRow = (ok, label, why) => `<tr><td>${label}<div class="muted">${why}</div></td><td>${ok ? 'Allowed' : '<span class="warn-text">Not allowed</span>'}</td></tr>`;
@@ -610,9 +645,9 @@ async function loadSystem() {
   const memPct = Math.round(s.memory.used / s.memory.total * 100), diskPct = Math.round(s.disk.used / s.disk.total * 100);
   const ts = s.tailscale;
   const tr = (k, v) => `<tr><td>${k}</td><td>${v}</td></tr>`;
-  const tsHtml = !ts.installed ? '<p class="muted">Not installed. Run <code>brew install --cask tailscale</code>.</p>'
-    : `<table class="kv">${ts.tailnet ? tr('Account', esc(ts.tailnet)) : ''}${ts.dns ? tr('Address', `<code>${esc(ts.dns)}</code>`) : ''}
-       ${ts.ips && ts.ips.length ? tr('IP', `<code>${esc(ts.ips[0])}</code>`) : ''}${ts.running ? tr('Other devices online', ts.peers) : ''}</table>`;
+  const tsHtml = `<table class="kv">${ts.tailnet ? tr('Account', esc(ts.tailnet)) : ''}${ts.dns ? tr('Address', `<code>${esc(ts.dns)}</code>`) : ''}
+       ${ts.ips && ts.ips.length ? tr('IP', `<code>${esc(ts.ips[0])}</code>`) : ''}${ts.state === 'Running' ? tr('Other devices online', ts.peers) : ''}</table>${tsChecks()}`;
+  if (Date.now() - tsAt > 60000) checkTs();
   const tool = (k, label) => tr(label, s.tools[k] ? 'Installed' : '<span class="bad-text">Missing</span>');
   const meter = (p) => `<div class="meter ${level(p)}"><i style="width:${p}%"></i></div>`;
   draw('#sys', `
@@ -620,7 +655,7 @@ async function loadSystem() {
       ${tr('On for', s.uptime ? fmtDur(s.uptime) : '?')}${tr('Load', `${s.load[0].toFixed(1)} on ${s.cpus} cores`)}
       ${tr(`Memory${meter(memPct)}`, `${fmtBytes(s.memory.used)} of ${fmtBytes(s.memory.total)}`)}
       ${tr(`Disk${meter(diskPct)}`, `${fmtBytes(s.disk.total - s.disk.used)} free`)}</table></div>
-    <div class="card"><div class="row between"><h2>Tailscale</h2><span class="pill ${ts.running ? 'ok' : 'bad'}">${ts.running ? 'Connected' : esc(ts.state || 'Off')}</span></div>${tsHtml}</div>
+    <div class="card"><div class="row between"><h2>Tailscale</h2><span class="pill ${ts.running ? 'ok' : 'bad'}">${ts.running ? 'Connected' : 'Not connected'}</span></div>${tsHtml}</div>
     <div class="card"><h2>Permissions</h2>${permHtml}</div>
     <div class="card"><h2>Tools</h2><table class="kv">${tr('Terminal session', s.tmux.length ? esc(s.tmux.join(', ')) : 'None')}
       ${tool('tmux', 'tmux, for the terminal')}${tool('cliclick', 'cliclick, for clicks')}${tool('brew', 'Homebrew')}</table></div>`);

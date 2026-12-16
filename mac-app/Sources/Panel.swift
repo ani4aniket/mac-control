@@ -50,13 +50,14 @@ struct Panel: View {
                             .padding(12)
                         }
                     }
+                    if let a = model.fixAnswer, model.need == nil { Card { Text(a).foregroundStyle(Color.soft).frame(maxWidth: .infinity, alignment: .leading).padding(12) } }
                     if let u = model.update { Card { UpdateRow(update: u) } }
                     if s.dashboardInstalled && s.inApplications {
                         if !s.missing.isEmpty { Card { Permissions(model: model, missing: s.missing) } }
                         Card {
                             SectionTitle("Services")
                             ForEach(Switch.allCases) { ServiceRow(model: model, item: $0, snap: s) }
-                            Row(dim: s.net.state != .on, title: "Tailscale", note: s.net.status, warn: s.net.state != .on) {
+                            Row(dim: s.net.state != .on, title: "Tailscale", note: s.net.state == .on && s.net.dashboardLink != nil && model.linkTest != nil ? (model.linkTest == .works ? "Connected, link works" : model.linkTest == .certificate ? "Connected, but the link isn't ready" : "Connected. Try the link on your phone") : s.net.status, warn: s.net.state != .on || model.linkTest == .certificate) {
                                 Image(systemName: "network").font(.system(size: 14, weight: .medium))
                             } control: { RecheckButton(model: model) }
                             Color.clear.frame(height: 5)
@@ -115,6 +116,7 @@ struct TopBar: View {
             .buttonStyle(.plain).foregroundStyle(Color.soft).help("Check everything again").accessibilityLabel("Check everything again")
             Menu {
                 Button("Setup guide") { model.showGuide?(nil) }
+                if snap.dashboardInstalled { Button("Check and fix everything") { model.repair() }.disabled(!model.busy.isEmpty) }
                 Divider()
                 if snap.dashboardInstalled {
                     if snap.dashboardOn { Button("Open dashboard") { model.openDashboard() } }
@@ -158,26 +160,31 @@ struct StatusCard: View {
     let reach: Reach
 
     var body: some View {
-        let working = !model.busy.isEmpty && reach.fix != nil
+        let need = model.need, fixing = model.busy.contains("repair")
+        let working = !model.busy.isEmpty && (reach.fix != nil || fixing)
         VStack(alignment: .leading, spacing: 13) {
             HStack(alignment: .firstTextBaseline, spacing: 9) {
-                Circle().fill(reach.color).frame(width: 9, height: 9).offset(y: -2).accessibilityHidden(true)
+                Circle().fill(need != nil && reach.ok ? Color.amber : reach.color).frame(width: 9, height: 9).offset(y: -2).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(reach.title).font(.system(size: 19, weight: .semibold)).tracking(-0.6)
-                    Text(reach.detail).foregroundStyle(Color.soft)
+                    Text(fixing ? "Fixing the connection" : need?.title ?? reach.title).font(.system(size: 19, weight: .semibold)).tracking(-0.6)
+                    Text(fixing ? model.step : need?.detail ?? reach.detail).foregroundStyle(Color.soft)
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
             .accessibilityElement(children: .combine)
-            Button { if let f = reach.fix { model.fix(f) } else { model.openDashboard() } } label: {
+            Button { if let f = need?.fix ?? reach.fix { model.fix(f) } else { model.openDashboard() } } label: {
                 HStack(spacing: 6) {
                     if working { Busy() }
-                    Text(working ? "Working…" : reach.button)
+                    Text(working ? "Working…" : need?.button ?? reach.button)
                 }
                 .frame(maxWidth: .infinity)
             }
             .buttonStyle(Solid(height: 32)).disabled(working).keyboardShortcut(.defaultAction)
+            if need != nil && !working {
+                Button(model.copied == "report" ? "Copied. It has no names or addresses." : "Copy a report to ask for help") { model.copyReport() }
+                    .buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(Color.soft).frame(maxWidth: .infinity).padding(.top, -4)
+            }
         }
         .padding(14)
         .background(Color.card, in: RoundedRectangle(cornerRadius: 12))

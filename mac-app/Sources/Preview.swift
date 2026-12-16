@@ -86,6 +86,13 @@ import SwiftUI
         }
         print("this build:", Signature.now); UserDefaults.standard.removeObject(forKey: "signature"); exit(0)
     }
+    if folder == "--repair" { tryRepairs(); exit(0) }
+    if folder == "--repair-here" { print(repairConnection(share: false) { print($0) } ?? "nothing to do"); exit(0) }  // never shares
+    if folder == "--services" { print(repairServices { print("  " + $0) }.map { "\($0.title) | \($0.detail) [\($0.button)]" } ?? "nothing left to do"); exit(0) }
+    if folder == "--set-up" { print(Service.dashboard.reinstall() ?? "set up"); exit(0) }
+    if folder == "--cause" { print(Cause.of(String(decoding: FileHandle.standardInput.readDataToEndOfFile(), as: UTF8.self))?.rawValue ?? "none"); exit(0) }
+    if folder == "--brew" { print(brewInstall(["tmux"], have: { tool("tmux") != nil }, log: "tools.log", what: "The tools couldn't be installed.") ?? "installed"); exit(0) }
+    if folder == "--report" { print(Tailnet.report(Snapshot.read())); exit(0) }
     if folder == "--tailscale" { let t = Tailnet.read(); print(t.state, "|", t.state == .on ? t.host : t.trouble.0, "| uses", Tailnet.cli ?? "-"); exit(0) }
     if folder == "--code" {  // makes a real sign-in code and prints it, to check it against the dashboard
         let m = Model(preview: Snapshot())
@@ -107,6 +114,14 @@ import SwiftUI
         ("05-tailscale-off", model(with { $0.net = Tailnet(state: .off) })),
         ("05b-signed-out", model(with { $0.net = Tailnet(state: .signedOut) }) { $0.rechecking = true }),
         ("05c-silent", model(with { $0.net = Tailnet(state: .silent) })),
+        ("05d-fixing", model(with { $0.net = Tailnet(state: .off) }) { $0.busy = ["repair"]; $0.step = "Connecting Tailscale…" }),
+        ("05h-all-works", model(with { _ in }) { $0.fixAnswer = "Everything that is set up works." }),
+        ("05i-tools-broken", model(with { $0.hasTools = false; $0.toolsCause = .tools; $0.dashboard = .waiting; $0.dashboardAnswering = false })),
+        ("05j-in-the-way", model(with { $0.dashboard = .off; $0.dashboardAnswering = false }) { $0.need = Need(title: "Another program is in the way", detail: "Python uses the port that the dashboard needs (8787). Quit it, then try again.", button: "Try again") }),
+        ("05k-allow-again", model(with { $0.missing = [.screen, .accessibility] }) { $0.asked = [.screen: Date(timeIntervalSinceNow: -60)] }),
+        ("05e-sign-in", model(with { $0.net = Tailnet(state: .signedOut) }) { $0.need = Need(title: "Sign in to Tailscale", detail: "Use the same account as on your phone. Mac Ctrl goes on by itself after that.", button: "Open Tailscale", state: .signedOut) }),
+        ("05f-link-works", model(good) { $0.linkTest = .works }),
+        ("05g-https", model(with { $0.net.https = false })),
         ("06-dashboard-off", model(with { $0.dashboard = .off })),
         ("07-not-shared", model(with { $0.net.dashboardLink = nil })),
         ("08-no-phone", model(with { $0.net.phone = nil; $0.telegramInstalled = false; $0.telegram = .off })),
@@ -249,5 +264,55 @@ import SwiftUI
         ("may sleep", with { $0.keepAwake = .off; $0.neverSleeps = false }), ("permission missing", with { $0.missing = [.screen] })]
     for (n, s) in dots { print(n.padding(toLength: 28, withPad: " ", startingAt: 0), s.reach.ok ? "no dot" : s.reach.unreachable ? "RED" : "orange") }
     exit(0)
+}
+
+/// "Fix it" on pretend Macs: what it does, and where it stops.
+func tryRepairs() {
+    let page = "To enable, visit:\n\n  https://login.tailscale.com/f/serve?node=abc"
+    func go(_ name: String, _ first: Tailnet.State, linked: Bool = true, share: Bool = true, taken: Set<Int> = [], app: Bool = true, answers: Bool = true, https: Bool = true, address: Bool = false,
+            tests: [LinkTest] = [.works], serve: (Int32, String) = (0, ""), starts: Bool = true, after: [String: Tailnet.State] = [:]) {
+        var t = Tailnet(state: first), did: [String] = [], up = answers, left = tests, waited = 0.0
+        t.https = https
+        if linked && first == .on { t.dashboardLink = "https://x" }
+        func became(_ what: String) { did.append(what); if let s = after[what] { t.state = s; if s == .on && linked { t.dashboardLink = "https://x" } } }
+        let h = Hands(read: { t }, taken: { taken }, run: { a, _ in
+            became(a[0])
+            if a[0] == "serve" { did[did.count - 1] += " " + a[3]; if serve.0 == 0 && serve.1.isEmpty { t.dashboardLink = "https://x" }; return serve }
+            return (0, "")
+        }, openApp: { if app { became("open app") }; return app }, openPage: { did.append("page " + $0.path) }, hasAddress: { address }, services: { _ in
+            if !up { did.append("start dashboard"); up = starts }
+            return up ? nil : Need(title: "The dashboard doesn't start", detail: "", button: "Show log")
+        }, test: { _ in left.count > 1 ? left.removeFirst() : left[0] }, wait: { waited += $0 })
+        let need = repairConnection(h, share: share) { _ in }
+        print(name.padding(toLength: 34, withPad: " ", startingAt: 0), did.joined(separator: ", "), "=>", need.map { "\($0.title) [\($0.button)]" } ?? "DONE", "(\(Int(waited)) s)")
+    }
+    go("all fine", .on)
+    go("off", .off, after: ["up": .on])
+    go("off, opening it is enough", .off, after: ["open app": .on])
+    go("off, will not connect", .off)
+    go("off, but another copy connected", .off, address: true)
+    go("app closed", .silent, after: ["open app": .on])
+    go("app closed, then off", .silent, after: ["open app": .off, "up": .on])
+    go("never answers", .silent)
+    go("no app, does not run", .silent, app: false)
+    go("signed out", .signedOut)
+    go("signed out, no app", .signedOut, app: false, after: ["up": .signedOut])
+    go("waits for approval", .unapproved)
+    go("other account", .otherUser)
+    go("not installed", .missing)
+    go("stuck starting", .starting)
+    go("dashboard dead", .on, answers: false)
+    go("dashboard will not start", .on, answers: false, starts: false)
+    go("not shared", .on, linked: false)
+    go("not shared, not agreed yet", .on, linked: false, share: false)
+    go("address taken", .on, linked: false, taken: [443])
+    go("all taken", .on, linked: false, taken: [443, 8443, 10000])
+    go("sharing needs OK", .on, linked: false, serve: (1, page))
+    go("sharing fails", .on, linked: false, serve: (1, "Warning: x\nsomething broke"))
+    go("no HTTPS", .on, https: false, tests: [.certificate])
+    go("certificate comes", .on, tests: [.certificate, .certificate, .works])
+    go("certificate never comes", .on, tests: [.certificate])
+    go("link cannot be tested here", .on, tests: [.unreachable])
+    go("everything wrong at once", .silent, linked: false, taken: [443], answers: false, tests: [.certificate, .works], after: ["open app": .off, "up": .on])
 }
 #endif

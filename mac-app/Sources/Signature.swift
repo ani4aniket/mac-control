@@ -28,6 +28,6 @@ enum Signature {
     }
 }
 
-private extension Permission {
+extension Permission {
     var service: String { self == .screen ? "ScreenCapture" : self == .accessibility ? "Accessibility" : "SystemPolicyAllFiles" }
 }

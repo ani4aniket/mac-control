@@ -12,6 +12,7 @@ import json
 import os
 import re
 import secrets
+import shutil
 import signal
 import tempfile
 import time
@@ -190,10 +191,10 @@ async def on_voice(update, ctx):
         await chat.send_message("❌ I couldn't listen to that. {} Please type it.".format(problem))
     elif not heard:
         await chat.send_message("🎤 I didn't hear any words in that.")
-    elif msg.forward_origin:  # someone else's words are not a request
-        await msg.reply_text("🎤 “{}”".format(heard[0][:TG_LIMIT]))
     else:
-        await on_words(update, ctx, short(heard[0]), spoken_note(heard))
+        await msg.reply_text("🎤 “{}”".format(heard[:TG_LIMIT]))  # so you can see how well it listens
+        if not msg.forward_origin:  # someone else's words are not a request
+            await on_words(update, ctx, short(heard), spoken_note())
 
 
 WHISPER = os.environ.get("WHISPER_BIN", "whisper-cli")
@@ -201,8 +202,11 @@ WHISPER_MODELS = Path("~/Library/Application Support/Mac Ctrl/speech").expanduse
 
 
 async def listen(path):
-    """What is said in a sound file, as heard by up to two programs on this Mac: macOS itself (Hear.swift) and Whisper, if it is
-    installed. They make different mistakes, so Claude gets both. Returns (texts, None) or ([], what went wrong)."""
+    """What is said in a sound file, worked out on this Mac by Whisper. macOS listens too (Hear.swift), but only to tell whether
+    anyone spoke at all, because Whisper makes up words for silence. Its words are used only on a Mac without Whisper.
+    Returns (text, None), or ("", what went wrong or None)."""
+    model = next(iter(sorted(WHISPER_MODELS.glob("ggml-*.bin"))), None)
+
     async def macos():
         try:
             return json.loads((await run([MAC_APP + "/Contents/MacOS/Mac Ctrl", "--hear", path], timeout=120))[1].strip().splitlines()[-1])
@@ -210,9 +214,6 @@ async def listen(path):
             return {"error": "Something went wrong on the Mac."}
 
     async def whisper():
-        model = next(iter(sorted(WHISPER_MODELS.glob("ggml-*.bin"))), None)
-        if not model:
-            return None
         wav = path + ".wav"
         try:
             rc, out = await run(["afconvert", path, "-f", "WAVE", "-d", "LEI16@16000", "-c", "1", wav], timeout=60)
@@ -231,12 +232,16 @@ async def listen(path):
         finally:
             if os.path.exists(wav):
                 os.remove(wav)
-    first, second = await asyncio.gather(macos(), whisper())
-    texts = [t.strip() for t in (first.get("text"), second) if t and t.strip()]
-    print("{} voice: heard {}".format(time.strftime("%F %T"), [len(t) for t in texts]), flush=True)  # not the words
-    if first.get("text") == "":  # silence: Whisper makes up words then, such as "Thank you"
-        return [], None
-    return (texts, None) if texts else ([], first.get("error") if second is None else None)
+    if model and shutil.which(WHISPER):
+        mac, text = await asyncio.gather(macos(), whisper())
+        problem = "Whisper didn't work." if text is None else None
+        if mac.get("text") == "" or not any(c.isalnum() for c in text or ""):
+            text = ""
+    else:
+        mac = await macos()
+        text, problem = (mac.get("text") or "").strip(), mac.get("error")
+    print("{} voice: heard {} characters".format(time.strftime("%F %T"), len(text)), flush=True)  # not the words
+    return text, problem
 
 
 def short(text):
@@ -244,7 +249,7 @@ def short(text):
     return text.rstrip(".?!") if len(text.split()) <= 6 else text
 
 
-def spoken_note(heard, live=False):
+def spoken_note(live=False):
     """Tells Claude the words may be wrong, and which names exist here. No list of known mistakes: it goes by the sound."""
     def names(folder, only="*"):
         try:
@@ -252,12 +257,8 @@ def spoken_note(heard, live=False):
         except OSError:
             return set()
     apps, projects = names("/Applications", "*.app") | names("/System/Applications", "*.app"), names(DEFAULT_DIR)
-    if len(heard) > 1:
-        note = ("This was spoken. Two speech recognition programs listened to it, and each gets names wrong in its own way:\n1: {}\n2: {}\n"
-                "Compare them and work out what was really said: what both sounds point to and what makes sense as a request.").format(*(h[:3000] for h in heard))
-    else:
-        note = ("This was spoken. If something makes no sense or names nothing you know, take the app, website, project or word that "
-                "sounds closest and fits the request.")
+    note = ("This was spoken. If something makes no sense or names nothing you know, take the app, website, project or word that "
+            "sounds closest and fits the request.")
     note += (" Names are often replaced by other words that sound alike. If it isn't clear who should get a message, or what to delete or "
              "change, ask first.\nThe user wants no confirmation: when the task is simply done, finish with an empty message. Write one only "
              "if they asked to know something, if something didn't work, or if you have a question.")
@@ -1006,7 +1007,7 @@ MENU = [[("📷 Screenshot", "shot"), ("🔑 Mac Ctrl", "mac")], [("💻 Termina
         [("⏭ Next terminal", "next"), ("📋 List terminals", "list")], [("⏰ Saved tasks", "tasks"), ("✨ New chat", "chat")],
         [("🛑 Stop", "stop"), ("❌ Close terminal", "close")], [("📁 Status", "status"), ("❔ All commands", "help")]]
 DASHBOARD = "com.local.mac-control"
-TAILSCALE = "/Applications/Tailscale.app/Contents/MacOS/Tailscale"
+TAILSCALES = ["/Applications/Tailscale.app/Contents/MacOS/Tailscale", "/opt/homebrew/bin/tailscale", "/usr/local/bin/tailscale", "/opt/local/bin/tailscale"]
 
 
 def buttons(rows):
@@ -1028,12 +1029,16 @@ async def dashboard_up():
 
 async def dashboard_url():
     """The private https address Tailscale serves the dashboard on, or None."""
-    try:  # the Mac app's binary only acts as a command when SHLVL is set
-        rc, out = await run(["/usr/bin/env", "SHLVL=1", TAILSCALE, "serve", "status"], timeout=10)
-    except OSError:
-        return None
-    m = re.search(r"https://[\w.-]+\.ts\.net(:\d+)?", out) if rc == 0 else None
-    return m.group(0) if m else None
+    for cli in filter(os.path.exists, TAILSCALES):  # there can be two, and only one of them runs
+        try:  # the Mac app's binary only acts as a command when it is told to
+            rc, out = await run(["/usr/bin/env", "SHLVL=1", "TAILSCALE_BE_CLI=1", cli, "serve", "status", "--json"], timeout=10)
+            web = json.loads(out[out.index("{"):out.rindex("}") + 1]).get("Web") or {}
+        except (OSError, ValueError, AttributeError):
+            continue
+        for host, conf in web.items():
+            if re.search(r":8787/?$", (((conf or {}).get("Handlers") or {}).get("/") or {}).get("Proxy", "")):
+                return "https://" + host.removesuffix(":443")
+    return None
 
 
 async def vite_env():
@@ -1049,7 +1054,7 @@ async def show_mac(chat):
         text = "Mac Ctrl is stopped."
         rows.append([InlineKeyboardButton("▶️ Start it", callback_data="do:startmac")])
     elif not url:
-        text = "Mac Ctrl is running, but Tailscale isn't sharing it. Open Tailscale on the Mac, then run: tailscale serve --bg 8787"
+        text = "Mac Ctrl is running, but Tailscale isn't sharing it. Open Mac Ctrl on the Mac: it shows what is wrong and has a button to share it."
     else:
         text = "Mac Ctrl is running:\n{}\n\nTurn on Tailscale on your phone before you open it. It asks for a sign-in code once.".format(url)
         rows.append([InlineKeyboardButton("🖥 Open Mac Ctrl", url=url)])
@@ -1256,10 +1261,10 @@ async def talk_page(bot, reader, writer):
             heard, problem = await listen(path)
         finally:
             os.remove(path)
-        chat.put(heard=heard[0][:500] if heard else "", problem=problem)
+        chat.put(heard=heard[:500], problem=problem)
         if not heard:
             return
-        if is_stop(heard[0]) or len(heard) > 1 and is_stop(heard[1]):
+        if is_stop(heard):
             if OWNER in JOBS:
                 JOBS[OWNER].cancel()
         elif waiting.full():
@@ -1273,7 +1278,7 @@ async def talk_page(bot, reader, writer):
             while OWNER in JOBS:  # also one from Telegram
                 await asyncio.sleep(0.3)
             # a task of its own, so that Stop ends the job and not this loop
-            job = asyncio.create_task(on_words(here, None, short(heard[0]), spoken_note(heard, live=True)))
+            job = asyncio.create_task(on_words(here, None, short(heard), spoken_note(live=True)))
             RUNNING.add(job)
             await asyncio.wait([job])
             if not job.cancelled() and job.exception():

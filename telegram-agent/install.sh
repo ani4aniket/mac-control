@@ -23,9 +23,18 @@ for p in tmux cliclick; do
 done
 # Lets the bot check what is under a click. Without it, every click and key press asks first.
 if xcrun --find swiftc >/dev/null 2>&1; then xcrun swiftc -O "$DEST/axscreen.swift" -o "$DEST/axscreen" || true; fi
-python3 -m venv "$DEST/venv"
-"$DEST/venv/bin/pip" install -q --upgrade pip
-"$DEST/venv/bin/pip" install -q -r "$DEST/requirements.txt"
+# Its own Python. Made again when it or a package no longer works, for example after a macOS or Python update.
+make_python() {
+  PYTHON=python3; "$PYTHON" -c "import venv, ensurepip" 2>/dev/null || PYTHON=/usr/bin/python3   # another Python may be broken
+  rm -rf "$DEST/venv"
+  "$PYTHON" -m venv "$DEST/venv"
+  "$DEST/venv/bin/python" -m pip install -q --upgrade pip || true   # an older one works too
+}
+add_packages() { "$DEST/venv/bin/python" -m pip install -q --retries 5 -r "$DEST/requirements.txt"; }
+"$DEST/venv/bin/python" -m pip --version >/dev/null 2>&1 || make_python
+add_packages
+# pip can believe that a damaged package is fine
+"$DEST/venv/bin/python" -c "import telegram, dotenv, PIL" 2>/dev/null || { make_python; add_packages; }
 
 # Node may come from nvm, which background services don't load: find it now and add it to PATH
 NODE_BIN="$( { command -v node 2>/dev/null || true; } | head -1)"

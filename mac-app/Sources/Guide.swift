@@ -50,7 +50,7 @@ enum Step: String, CaseIterable, Identifiable {
     func how(_ s: Snapshot) -> [String] {
         switch self {
         case .move: return ["Choose **Move it**. The app copies itself to your **Applications** folder and opens again from there.", "Doesn't work? Drag Mac Ctrl to Applications in Finder, then open it there."]
-        case .tools: return ["Choose **Install tools**, then **Install** in the window that appears. No window? Look behind your other windows.", "Wait for it to finish. It's a free download from Apple and can take several minutes."]
+        case .tools: return s.toolsCause != nil ? [s.toolsCause!.text] : ["Choose **Install tools**, then **Install** in the window that appears. No window? Look behind your other windows.", "Wait for it to finish. It's a free download from Apple and can take several minutes."]
         case .setUp: return ["Choose **Set up** and wait about a minute. It needs the internet."]
         case .tailscale: return ["Tailscale is a free, private connection between your own devices.",
                                  "Choose **Install Tailscale**. It downloads, then Apple's Installer opens: click through it and type this Mac's password.",
@@ -64,7 +64,7 @@ enum Step: String, CaseIterable, Identifiable {
         case .phone: return ["Scan this code, or search for **Tailscale** in the App Store or Google Play.", "Open it and allow the VPN configuration.", "Sign in with the **same account** as on this Mac. If this Mac isn't in the list on your phone, the accounts are different."]
         case .permissions: return ["Choose **Allow…** for each one, then switch on **Mac Ctrl** in the window that opens.",
                                    "Not in the list? Choose **+** and pick Mac Ctrl from Applications.",
-                                   "Switched on but still listed here? Remove it with **–**, then add it again with **+**.",
+                                   "Switched on but still listed here? Choose **It's on already**, which shows up after a moment. It clears the old switch and asks again.",
                                    "For Accessibility, macOS may call it **System & App Protection Override** and offer **Choose Apps**. That's the safer choice: you can then click and type only in those apps.",
                                    "For Full Disk Access, macOS may offer **Choose Folders**. That's the safer choice: pick the folders you need, come back and choose **I chose folders**.",
                                    "To add an app later, choose **Change…** here, then the **info button (i)** next to Mac Ctrl.",
@@ -93,9 +93,9 @@ enum Step: String, CaseIterable, Identifiable {
                                    "Paste it here and choose **Save**. The bot restarts by itself. Then close the window, and send your bot a message to try it.",
                                    "Keep it secret: anyone who has it can use your Claude plan."]
         case .voice: return ["Say what you want instead of typing. Send your bot a voice message, or open **Screen** in the dashboard and turn on **Talk to the agent**. This needs the Telegram bot and Claude above.",
-                             "macOS 26 or newer can already listen. This adds **Whisper**, a free second listener that helps with names and accents. An older macOS needs it.",
+                             "This adds **Whisper**, a free program that turns speech into text. Without it, macOS 26 or newer listens itself, and an older macOS can't listen at all.",
                              s.hasBrew ? "Choose **Install Whisper**. It comes from Homebrew, then its speech model is downloaded (574 MB)." : "It comes from **Homebrew**, so choose **Install Homebrew** first. Apple's Installer opens: click through it and type this Mac's password.",
-                             "Both listen on this Mac. What you said goes to Claude as text. Voice messages also pass through Telegram."]
+                             "The listening happens on this Mac. The bot shows you what it heard. What you said goes to Claude as text. Voice messages also pass through Telegram."]
         }
     }
 }
@@ -135,6 +135,7 @@ struct Guide: View {
             ScrollViewReader { scroll in ScrollView {
                 VStack(spacing: 6) {
                     if let p = model.problem { Card { Problem(model: model, text: p) } }
+                    if s.dashboardInstalled { Card { Doctor(model: model) } }
                     Card { list(Step.needed, s, open, numbered: true) }
                     Card { SectionTitle("Optional"); list(Step.optional, s, open, numbered: false) }
                     Card { Asked() }
@@ -155,6 +156,29 @@ struct Guide: View {
             }
         }
         .padding(.vertical, 4)
+    }
+}
+
+/// For when something that was set up stopped working.
+struct Doctor: View {
+    @ObservedObject var model: Model
+    var body: some View {
+        let fixing = model.busy.contains("repair")
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(fixing ? "Checking and fixing" : model.need?.title ?? "Something not working?").fontWeight(.semibold)
+                    Text(fixing ? model.step : model.need?.detail ?? model.fixAnswer ?? "Checks what is set up and repairs what it can.").foregroundStyle(Color.soft).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                if fixing { ProgressView().controlSize(.small) }
+                else { Button(model.need?.button ?? "Check and fix") { model.fix(model.need?.fix ?? .repair) }.buttonStyle(Pill()).disabled(!model.busy.isEmpty) }
+            }
+            if (model.need != nil || model.problem != nil) && !fixing {
+                Button(model.copied == "report" ? "Copied. It has no names or addresses." : "Copy a report to ask for help") { model.copyReport() }.buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(Color.soft)
+            }
+        }
+        .padding(EdgeInsets(top: 10, leading: 14, bottom: 10, trailing: 12))
     }
 }
 
@@ -204,19 +228,20 @@ struct StepRow: View {
     @ViewBuilder private func actions(_ done: Bool) -> some View {
         switch step {
         case .move: if !done { main("Move it", .moveApp) }
-        case .tools: if !done { main("Install tools", .installTools) }
+        case .tools: if !done { main(snap.toolsCause == .licence ? "Open Xcode" : "Install tools", .installTools) }
         case .setUp: if !done { main("Set up", .setUp, ready: snap.inApplications && snap.hasTools, wait: "Finish the steps above first.") }
         case .tailscale:
             HStack(spacing: 8) {
-                if !done { main(snap.net.state == .missing ? "Install Tailscale" : "Open Tailscale", snap.net.state == .missing ? .getTailscale : .openTailscale) }
+                if !done { main(snap.net.state == .missing ? "Install Tailscale" : "Fix it", snap.net.state == .missing ? .getTailscale : .repair) }
                 RecheckButton(model: model)
                 if done { Text("Connected").foregroundStyle(Color.soft) }
             }
-            if !done && snap.net.state != .missing { Text(snap.net.trouble.0 + ". " + snap.net.trouble.1).foregroundStyle(Color.fault).fixedSize(horizontal: false, vertical: true) }
+            if !done && snap.net.state != .missing { Text(model.step.isEmpty ? (model.need?.title ?? snap.net.trouble.0) + ". " + (model.need?.detail ?? snap.net.trouble.1) : model.step).foregroundStyle(Color.fault).fixedSize(horizontal: false, vertical: true) }
         case .share:
             if !done {
                 main("Share with my devices", .share, ready: snap.dashboardOn && snap.net.state == .on, wait: "Finish the steps above first.")
                 Button("Tailscale DNS page") { model.open("https://login.tailscale.com/admin/dns") }.buttonStyle(Pill())
+                if !model.step.isEmpty || model.need != nil { Text(model.step.isEmpty ? model.need!.title + ". " + model.need!.detail : model.step).foregroundStyle(Color.fault).fixedSize(horizontal: false, vertical: true) }
             }
         case .phone: QRCode(link: "https://tailscale.com/download", size: 90, label: "Code for the Tailscale download page")
         case .permissions:
@@ -251,8 +276,9 @@ struct StepRow: View {
         case .extras:
             if !done { GuideButton(title: snap.hasBrew ? "Install the tools" : "Install Homebrew", working: !model.busy.isEmpty) { if snap.hasBrew { model.installTools() } else { model.install(.homebrew) } } }
         case .telegram:
-            if done { 
+            if done && !model.botAgain {
                 Text("Your bot is set up. Send it **/help** in Telegram. To change its starting folder, pictures or Claude model, open the dashboard, then **Services**, then the Telegram agent's **Settings**.").foregroundStyle(Color.soft).fixedSize(horizontal: false, vertical: true)
+                Button("Connect it again") { model.botAgain = true }.buttonStyle(Pill())
             }
             else if snap.dashboardInstalled { TelegramForm(model: model) }
             else { Text("Finish step 3 first.").foregroundStyle(Color.fault) }

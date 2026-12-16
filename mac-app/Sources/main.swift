@@ -12,7 +12,11 @@ import CoreGraphics
 import Foundation
 import SwiftUI
 
+#if PREVIEW
+let home = ProcessInfo.processInfo.environment["MC_HOME"] ?? FileManager.default.homeDirectoryForCurrentUser.path  // tests use one of their own
+#else
 let home = FileManager.default.homeDirectoryForCurrentUser.path
+#endif
 let uid = getuid()
 let appBinary = Bundle.main.executablePath ?? CommandLine.arguments[0]
 let appName = Bundle.main.infoDictionary?["CFBundleName"] as? String ?? "Mac Ctrl"  // "Mac Ctrl (dev)" when built with dev.sh

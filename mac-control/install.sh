@@ -16,11 +16,18 @@ mkdir -p "$DEST/app"
 rsync -a --delete --exclude '.claude' --exclude '__pycache__' --exclude '.env' \
   "$PROJECT/mac-control" "$PROJECT/telegram-agent" "$DEST/app/"
 SRC="$DEST/app/mac-control"
-if [[ ! -x "$DEST/venv/bin/python" ]]; then
-  python3 -m venv "$DEST/venv"
-  "$DEST/venv/bin/pip" install -q --upgrade pip
-fi
-"$DEST/venv/bin/pip" install -q -r "$SRC/requirements.txt"
+# Its own Python. Made again when it or a package no longer works, for example after a macOS or Python update.
+make_python() {
+  PYTHON=python3; "$PYTHON" -c "import venv, ensurepip" 2>/dev/null || PYTHON=/usr/bin/python3   # another Python may be broken
+  rm -rf "$DEST/venv"
+  "$PYTHON" -m venv "$DEST/venv"
+  "$DEST/venv/bin/python" -m pip install -q --upgrade pip || true   # an older one works too
+}
+add_packages() { "$DEST/venv/bin/python" -m pip install -q --retries 5 -r "$SRC/requirements.txt"; }
+"$DEST/venv/bin/python" -m pip --version >/dev/null 2>&1 || make_python
+add_packages
+# pip can believe that a damaged package is fine
+"$DEST/venv/bin/python" -c "import flask" 2>/dev/null || { make_python; add_packages; }
 
 if [[ "${1:-}" == "--token" ]]; then
   "$DEST/venv/bin/python" "$SRC/app.py" --print-token

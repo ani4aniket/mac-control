@@ -54,6 +54,18 @@ private func descendants(of pid: Int32) -> [Int32] {
 /// Whether Quit stopped this service, and it waits for the app to turn it on again.
 func stoppedByQuit(_ s: Service) -> Bool { (UserDefaults.standard.stringArray(forKey: stoppedKey) ?? []).contains(s.label) }
 
+/// The bot rests while the person connects it again. If the app closes meanwhile, the bot comes back when it opens.
+func pauseBot() {
+    guard Service.telegram.loaded else { return }
+    UserDefaults.standard.set((UserDefaults.standard.stringArray(forKey: stoppedKey) ?? []) + [Service.telegram.label], forKey: stoppedKey)
+    Service.telegram.stop()
+}
+func resumeBot() {
+    guard stoppedByQuit(.telegram) else { return }
+    _ = Service.telegram.start()
+    UserDefaults.standard.set((UserDefaults.standard.stringArray(forKey: stoppedKey) ?? []).filter { $0 != Service.telegram.label }, forKey: stoppedKey)
+}
+
 /// Turns on again what Quit stopped. Anything the person had switched off stays off.
 func startWhatQuitStopped() {
     for s in everyService where stoppedByQuit(s) { _ = s.start() }

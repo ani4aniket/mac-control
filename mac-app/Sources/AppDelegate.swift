@@ -100,6 +100,8 @@ final class PanelWindow: NSPanel {
             moveFromOldName()
             for s in moved where s.loaded { s.stop(); _ = s.start() }
             startWhatQuitStopped()
+            // A macOS or Python update may have taken away the Python a service runs on
+            if runsFromApplications { for s in [Service.dashboard, .telegram] where s.installed && s.loaded && !s.pythonWorks && !AppleTools.trouble().missing { _ = s.reinstall() } }
             return nil
         }
         model.refresh()

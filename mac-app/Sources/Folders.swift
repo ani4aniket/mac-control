@@ -50,7 +50,15 @@ struct AllowButtons: View {
     let permission: Permission
     var body: some View {
         VStack(alignment: .trailing, spacing: 4) {
-            Button("Allow…") { permission.request() }.buttonStyle(Pill()).accessibilityLabel("Allow \(permission.title)")
+            Button("Allow…") { model.allow(permission) }.buttonStyle(Pill()).accessibilityLabel("Allow \(permission.title)")
+            if let at = model.asked[permission] {
+                TimelineView(.periodic(from: at, by: 5)) { now in
+                    if now.date.timeIntervalSince(at) > 14 {
+                        Button("It's on already") { model.startOver(permission) }.buttonStyle(Pill()).disabled(model.busy.contains("permission"))
+                            .help("Clears the old switch, which may belong to another version, and asks again")
+                    }
+                }
+            }
             if permission == .disk {
                 if model.busy.contains("folders") { ProgressView().controlSize(.small) }
                 else { Button("I chose folders") { model.useChosenFolders() }.buttonStyle(Pill()).help("Use the folders you picked in System Settings instead of Full Disk Access") }

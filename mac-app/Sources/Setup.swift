@@ -4,7 +4,10 @@ import SwiftUI
 
 /// Where a command line tool is installed, if it is.
 func tool(_ name: String) -> String? {
-    ["/opt/homebrew/bin/", "/usr/local/bin/", home + "/.local/bin/"].map { $0 + name }.first { FileManager.default.isExecutableFile(atPath: $0) }
+    #if PREVIEW
+    if let t = ProcessInfo.processInfo.environment["MC_TOOLS"] { return FileManager.default.isExecutableFile(atPath: t + "/" + name) ? t + "/" + name : nil }
+    #endif
+    return ["/opt/homebrew/bin/", "/usr/local/bin/", home + "/.local/bin/"].map { $0 + name }.first { FileManager.default.isExecutableFile(atPath: $0) }
 }
 
 #if PREVIEW
@@ -25,8 +28,10 @@ enum Package: String {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let file = folder.appendingPathComponent(name + ".pkg")
-        let rc = sh("/usr/bin/curl", ["-fsSL", "--proto", "=https", "--proto-redir", "=https", "-o", file.path, rawValue], timeout: 1800).0
-        guard rc == 0 else { return (nil, "\(name) couldn't be downloaded. Check the internet connection and try again.") }
+        if let full = noRoom(1000) { return (nil, full) }
+        guard isAdmin else { return (nil, "\(name) can only be installed by an administrator of this Mac. " + Cause.notAdmin.text) }
+        let (rc, out) = sh("/usr/bin/curl", ["-fsSL", "--retry", "3", "--proto", "=https", "--proto-redir", "=https", "-o", file.path, rawValue], timeout: 1800)
+        guard rc == 0 else { return (nil, "\(name) couldn't be downloaded. " + (Cause.of(out) ?? .offline).text) }
         guard Package.isTrusted(file) else {
             try? FileManager.default.removeItem(at: folder)
             return (nil, "The \(name) download didn't pass Apple's check, so it wasn't opened. Try again later.")
@@ -83,6 +88,7 @@ struct BotSetup: Equatable {
     var bot = ""                // its user name, once the token works
     var person: Person?         // who wrote to it
     var ignored: Set<Int> = []
+    var trouble = ""            // why no message arrives
     struct Person: Equatable { var id: Int; var name: String }
 }
 
@@ -96,33 +102,50 @@ extension Model {
         }
     }
 
+    /// Apple's own window takes over. If the tools are there but broken, that window refuses, and Software Update has the fix.
+    func installAppleTools() {
+        need = nil
+        if snap?.toolsCause == .licence, let xcode = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.dt.Xcode") { NSWorkspace.shared.open(xcode); return }
+        perform("fix") {
+            let out = sh("/usr/bin/xcode-select", ["--install"]).1
+            guard out.contains("already installed") else { return nil }
+            DispatchQueue.main.async { self.open("x-apple.systempreferences:com.apple.Software-Update-Settings.extension") }
+            return "Apple's tools are here but don't work. Install what Software Update offers, including Command Line Tools. Nothing there? Restart this Mac and try again."
+        }
+    }
+
+    /// For a switch that is on but does nothing: forgets the old answer, then asks again.
+    func startOver(_ p: Permission) {
+        asked[p] = nil
+        perform("permission", keep: true) {
+            sh("/usr/bin/tccutil", ["reset", p.service, Bundle.main.bundleIdentifier ?? ""])
+            DispatchQueue.main.async { self.allow(p) }
+            return nil
+        }
+    }
+    func allow(_ p: Permission) { asked[p] = Date(); p.request() }
+
     func installTools() {
         perform("install", logs: logsFolder, keep: true) {
-            guard let brew = tool("brew") else { return "Install Homebrew first." }
-            let out = sh(brew, ["install", "tmux", "cliclick"], env: ["NONINTERACTIVE": "1", "HOMEBREW_NO_ENV_HINTS": "1"], timeout: 1800).1
-            if tool("tmux") != nil && tool("cliclick") != nil { return nil }
-            writeLog(out, "tools.log")
-            return "The tools couldn't be installed. tools.log says why."
+            brewInstall(["tmux", "cliclick"], have: { tool("tmux") != nil && tool("cliclick") != nil }, log: "tools.log", what: "The tools couldn't be installed.")
         }
     }
 
     func installClaude() {
         perform("install", logs: logsFolder, keep: true) {
-            let out = sh("/bin/bash", ["-c", "set -o pipefail; curl -fsSL https://claude.ai/install.sh | bash"], timeout: 1200).1
-            if tool("claude") != nil { return nil }
-            writeLog(out, "claude.log")
-            return "Claude Code couldn't be installed. claude.log says why."
+            if let full = noRoom(1000) { return full }
+            var out = ""
+            for _ in 0..<2 {
+                out = sh("/bin/bash", ["-c", "set -o pipefail; curl -fsSL --retry 3 https://claude.ai/install.sh | bash"], timeout: 1200).1
+                if tool("claude") != nil { return nil }
+            }
+            return explain("Claude Code couldn't be installed.", out, log: "claude.log")
         }
     }
 
     func installVoice() {
         perform("voice", logs: logsFolder, keep: true) {
-            if tool("whisper-cli") == nil {
-                guard let brew = tool("brew") else { return "Install Homebrew first." }
-                let out = sh(brew, ["install", "whisper-cpp"], env: ["NONINTERACTIVE": "1", "HOMEBREW_NO_ENV_HINTS": "1"], timeout: 1800).1
-                guard tool("whisper-cli") != nil else { writeLog(out, "voice.log"); return "Whisper couldn't be installed. voice.log says why." }
-            }
-            return Voice.download()
+            brewInstall(["whisper-cpp"], have: { tool("whisper-cli") != nil }, log: "voice.log", what: "Whisper couldn't be installed.") ?? noRoom(700) ?? Voice.download()
         }
     }
 
@@ -164,10 +187,16 @@ extension Model {
         let dest = URL(fileURLWithPath: "/Applications/Mac Ctrl.app")
         perform("fix") {
             let fm = FileManager.default
-            do {
+            let new = dest.deletingLastPathComponent().appendingPathComponent(".Mac Ctrl new.app")
+            do {  // the old one goes only when the new one is complete
+                try? fm.removeItem(at: new)
+                try fm.copyItem(at: Bundle.main.bundleURL, to: new)
                 if fm.fileExists(atPath: dest.path) { try fm.trashItem(at: dest, resultingItemURL: nil) }
-                try fm.copyItem(at: Bundle.main.bundleURL, to: dest)
-            } catch { return "macOS didn't allow that. Drag Mac Ctrl to Applications in Finder instead." }
+                try fm.moveItem(at: new, to: dest)
+            } catch {
+                try? fm.removeItem(at: new)
+                return isAdmin ? "macOS didn't allow that. Drag Mac Ctrl to Applications in Finder instead." : "Only an administrator can put apps in Applications. " + Cause.notAdmin.text
+            }
             DispatchQueue.main.async {
                 let opener = Process()
                 opener.executableURL = URL(fileURLWithPath: "/bin/sh")
@@ -189,6 +218,7 @@ extension Model {
         problem = nil
         Task {
             busy.insert("bot"); defer { busy.remove("bot") }
+            if botAgain { await Task.detached { pauseBot() }.value }  // or it would take the message this waits for
             let (me, failure) = await askTelegram(token, "getMe")
             guard let name = (me as? [String: Any])?["username"] as? String else { problem = failure; return }
             botSetup = BotSetup(token: token, bot: name)
@@ -200,8 +230,10 @@ extension Model {
     func waitForPerson() {
         botWait?.cancel()
         botWait = Task {
-            for _ in 0..<300 where !Task.isCancelled && botSetup.person == nil {
-                let (found, _) = await askTelegram(botSetup.token, "getUpdates")
+            while !Task.isCancelled && botSetup.person == nil {
+                let (found, failure) = await askTelegram(botSetup.token, "getUpdates")
+                if Task.isCancelled { return }
+                if botSetup.trouble != failure { botSetup.trouble = failure }
                 let people = (found as? [[String: Any]] ?? []).compactMap { u -> BotSetup.Person? in
                     guard let m = u["message"] as? [String: Any], (m["chat"] as? [String: Any])?["type"] as? String == "private",
                           let f = m["from"] as? [String: Any], let id = f["id"] as? Int, f["is_bot"] as? Bool != true, !botSetup.ignored.contains(id) else { return nil }
@@ -218,21 +250,25 @@ extension Model {
         botSetup.person = nil
         waitForPerson()
     }
-    func forgetBot() { botWait?.cancel(); botSetup = BotSetup() }
+    func forgetBot() {
+        botWait?.cancel(); botSetup = BotSetup()
+        botAgain = false
+        Task.detached { resumeBot() }
+    }
 
     func finishBot() {
         guard let p = botSetup.person else { return }
         let token = botSetup.token
         perform("telegram", logs: logsFolder, keep: true) {
             guard BotSettings.save([("TELEGRAM_BOT_TOKEN", token), ("TELEGRAM_OWNER_ID", String(p.id))]) else { return "The bot's settings couldn't be saved." }
-            let (rc, out) = sh("/bin/zsh", [servicesFolder + "/telegram-agent/install.sh"], timeout: 1800)
+            if let full = noRoom(500) { return full }
+            if let failure = Service.telegram.reinstall() { return failure }
             #if !PREVIEW
             usleep(3_000_000)
-            guard rc == 0, Service.telegram.running else { writeLog(out, "telegram-setup.log"); return "The bot didn't start. telegram-setup.log says why." }
-            #else
-            guard rc == 0 else { return "stub failed: \(out)" }
+            guard Service.telegram.running else { return "The bot didn't start. " + (Service.telegram.complaint?.text ?? "Try again. If it keeps happening, its log says why.") }
             #endif
             DispatchQueue.main.async {
+                self.botAgain = false
                 self.forgetBot()
                 Task { _ = await self.askTelegram(token, "sendMessage", ["chat_id": String(p.id), "text": "Mac Ctrl is connected to this chat. Send /help to see what you can do."]) }
             }
@@ -246,7 +282,9 @@ extension Model {
         if !values.isEmpty { c.queryItems = values.map { URLQueryItem(name: $0, value: $1) } }
         guard let url = c.url, let (d, _) = try? await URLSession.shared.data(for: URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)),
               let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return (nil, "Couldn't reach Telegram. Check the internet connection and try again.") }
-        return j["ok"] as? Bool == true ? (j["result"], "") : (nil, "Telegram doesn't know that token. Copy it again from BotFather.")
+        if j["ok"] as? Bool == true { return (j["result"], "") }
+        if j["error_code"] as? Int == 409 { return (nil, Cause.botElsewhere.text) }
+        return (nil, j["error_code"] as? Int == 429 ? "Telegram asks to wait a moment. This goes on by itself." : "Telegram doesn't know that token. Copy it again from BotFather.")
     }
 }
 
@@ -295,6 +333,7 @@ struct TelegramForm: View {
                     }
                 }
                 HStack(spacing: 6) { ProgressView().controlSize(.mini); Text("Waiting for your message…").foregroundStyle(Color.soft) }
+                if !b.trouble.isEmpty { Text(b.trouble).foregroundStyle(Color.fault).fixedSize(horizontal: false, vertical: true) }
                 Button("Use another token") { model.forgetBot() }.buttonStyle(Pill())
             }
         }
