@@ -181,6 +181,11 @@ struct Row<Icon: View, Control: View>: View {
     }
 }
 
+extension Switch {
+    /// The icon's color while the service is on.
+    var tint: Color { self == .dashboard ? .purple : self == .telegram ? .cyan : .orange }
+}
+
 struct ServiceRow: View {
     @ObservedObject var model: Model
     let item: Switch
@@ -191,6 +196,7 @@ struct ServiceRow: View {
         let absent = item == .telegram && !snap.telegramInstalled
         Row(dim: state == .off, title: item.title, note: note(state, absent), warn: state == .waiting) {
             Image(systemName: item.symbol).font(.system(size: 14, weight: .medium))
+                .foregroundStyle(state == .off ? Color.soft : item.tint)
         } control: {
             if busy { ProgressView().controlSize(.small) }
             if absent {
