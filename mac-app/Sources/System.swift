@@ -219,6 +219,20 @@ struct Tailnet: Equatable {
         }
     }
 
+    /// For the Tailscale row: "Connected", "Signed out".
+    var status: String {
+        switch state {
+        case .on: return "Connected"
+        case .missing: return "Not installed"
+        case .off: return "Off"
+        case .signedOut: return "Signed out"
+        case .unapproved: return "Waiting for approval"
+        case .otherUser: return "Used by another account"
+        case .starting: return "Starting"
+        case .silent: return "Doesn't answer"
+        }
+    }
+
     /// What is wrong, and what to do about it.
     var trouble: (String, String) {
         switch state {

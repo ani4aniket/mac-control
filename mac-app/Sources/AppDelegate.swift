@@ -94,6 +94,9 @@ final class PanelWindow: NSPanel {
         let moved = [Service.dashboard, .telegram].filter { $0.routeThroughApp() }
         for s in [Service.dashboard, .telegram, .keepAwake] { s.comeBackByItself() }
         model.perform("start", keep: true) {  // as a change in progress, so Quit can't cross it
+            #if !PREVIEW
+            if runsFromApplications { Signature.forgetOldSwitches() }
+            #endif
             moveFromOldName()
             for s in moved where s.loaded { s.stop(); _ = s.start() }
             startWhatQuitStopped()

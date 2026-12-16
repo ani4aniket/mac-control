@@ -78,6 +78,14 @@ import SwiftUI
         print(m.update.map { "\($0.version) | \($0.news)" } ?? "nothing", "|", m.updateAnswer ?? "-", "| next try in", Int((6 * 3600 + m.updateAsked.timeIntervalSinceNow) / 60), "min")
         exit(0)
     }
+    if folder == "--signature" {  // pretend launches: which switches are cleared
+        UserDefaults.standard.removeObject(forKey: "signature")
+        for (what, s, gone) in [("first launch, two missing", "A", [Permission.accessibility, .disk]), ("opened again, one missing", "A", [.disk]), ("new signature, all work", "B", []),
+                                ("new signature, all missing", "C", Permission.allCases), ("no signature", "", Permission.allCases)] {
+            var cleared: [String] = []; Signature.forgetOldSwitches(s, missing: { gone }, reset: { cleared.append($0) }); print(what, "->", cleared)
+        }
+        print("this build:", Signature.now); UserDefaults.standard.removeObject(forKey: "signature"); exit(0)
+    }
     if folder == "--tailscale" { let t = Tailnet.read(); print(t.state, "|", t.state == .on ? t.host : t.trouble.0, "| uses", Tailnet.cli ?? "-"); exit(0) }
     if folder == "--code" {  // makes a real sign-in code and prints it, to check it against the dashboard
         let m = Model(preview: Snapshot())
@@ -164,6 +172,7 @@ import SwiftUI
         ("homebrew", .extras, open { $0.hasBrew = false; $0.hasTmux = false; $0.hasCliclick = false }),
         ("extras", .extras, open { $0.hasTmux = false; $0.hasCliclick = false }),
         ("tailscale", .tailscale, open { $0.net = Tailnet() }),
+        ("tailscale-done", .tailscale, open { _ in }),
         ("tailscale-signed-out", .tailscale, open { $0.net = Tailnet(state: .signedOut) }),
         ("share", .share, open { $0.net = Tailnet(state: .on, host: host) }),
         ("phone", .phone, open { $0.net.phone = nil }),

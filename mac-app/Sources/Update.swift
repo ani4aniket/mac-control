@@ -1,5 +1,5 @@
-// Tells the person when a newer version is on GitHub. It only looks and links: an update makes macOS ask for the
-// permissions again, so it should be installed on purpose, by someone at the Mac.
+// Tells the person when a newer version is on GitHub. It only looks and links: an update restarts the
+// services and macOS may ask something, so it should be installed on purpose, by someone at the Mac.
 import AppKit
 import SwiftUI
 
@@ -61,7 +61,7 @@ extension Model {
 struct UpdateRow: View {
     let update: Update
     var body: some View {
-        Row(title: "Version \(update.version) is out", note: (update.news.isEmpty ? "" : "New: \(update.news). ") + "Install it at this Mac: macOS asks for permissions again.") {
+        Row(title: "Version \(update.version) is out", note: (update.news.isEmpty ? "" : "New: \(update.news). ") + "Install it while you're at this Mac.") {
             Image(systemName: "arrow.down").font(.system(size: 13, weight: .semibold))
         } control: {
             Button("Get it") { NSWorkspace.shared.open(Update.page) }.buttonStyle(Pill())

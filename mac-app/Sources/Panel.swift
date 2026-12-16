@@ -56,6 +56,9 @@ struct Panel: View {
                         Card {
                             SectionTitle("Services")
                             ForEach(Switch.allCases) { ServiceRow(model: model, item: $0, snap: s) }
+                            Row(dim: s.net.state != .on, title: "Tailscale", note: s.net.status, warn: s.net.state != .on) {
+                                Image(systemName: "network").font(.system(size: 14, weight: .medium))
+                            } control: { RecheckButton(model: model) }
                             Color.clear.frame(height: 5)
                         }
                         if !s.net.apps.isEmpty { Card { WebApps(model: model, apps: s.net.apps) } }
@@ -175,7 +178,6 @@ struct StatusCard: View {
                 .frame(maxWidth: .infinity)
             }
             .buttonStyle(Solid(height: 32)).disabled(working).keyboardShortcut(.defaultAction)
-            if reach.fix == .openTailscale { RecheckButton(model: model).frame(maxWidth: .infinity).padding(.top, -4) }
         }
         .padding(14)
         .background(Color.card, in: RoundedRectangle(cornerRadius: 12))

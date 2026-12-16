@@ -5,11 +5,8 @@ import Foundation
 import SwiftUI
 
 enum Folders {
-    /// Permissions belong to one build of this app, so a newer build has to ask again.
-    private static var build: String {
-        let changed = (try? FileManager.default.attributesOfItem(atPath: appBinary))?[.modificationDate] as? Date
-        return "\(Bundle.main.infoDictionary?["CFBundleVersion"] ?? "")-\(Int(changed?.timeIntervalSince1970 ?? 0))"
-    }
+    /// Permissions belong to this signature, so an app with another one has to ask again.
+    private static var build: String { Signature.now }
     static var saved: [String] {
         let d = UserDefaults.standard
         return d.string(forKey: "foldersBuild") == build ? d.stringArray(forKey: "folders") ?? [] : []

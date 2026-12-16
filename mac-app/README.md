@@ -33,8 +33,7 @@ Run `./build.sh` and send `build/Mac Ctrl <version>.dmg`. It contains the app an
 
 **Mac Ctrl (dev)** is a separate app with its own permissions, so the released **Mac Ctrl** can stay installed. They share one setup, so opening one closes the other. Don't share these builds: they only run on your kind of processor.
 
-An Apple Developer account removes both the **Open Anyway** step and the repeated permissions. `build.sh` says which two
-settings to use. Build after finishing any change to `mac-control/` or `telegram-agent/`, because copies of both go inside the app.
+`build.sh` signs with the certificate from `./dev.sh --cert`. Use the same one for every release, and keep a copy of it: with another one, everybody has to allow the permissions again. An Apple Developer account also removes the **Open Anyway** step. `build.sh` says which two settings to use. Build after finishing any change to `mac-control/` or `telegram-agent/`, because copies of both go inside the app.
 
 ## Code
 
@@ -46,6 +45,7 @@ settings to use. Build after finishing any change to `mac-control/` or `telegram
 | `Sources/Panel.swift` | The panel |
 | `Sources/Guide.swift` | The setup guide: steps, wording, when each is done |
 | `Sources/Setup.swift` | What the guide does: official installers, tools, Telegram form, Claude Code |
+| `Sources/Signature.swift` | Clears permissions that stopped counting after an update |
 | `Sources/Update.swift` | Looks for a newer release on GitHub and shows it in the panel and About |
 | `Sources/Voice.swift` | Voice control: downloads and checks Whisper's speech model |
 | `Sources/Hear.swift` | `--hear <file>`: what is said in a recording, as macOS hears it |

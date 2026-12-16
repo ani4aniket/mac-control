@@ -4,10 +4,10 @@
 #   ./build.sh --install          build, then replace the copy in /Applications and open it
 #   ./build.sh --preview <dir>    draw every state of the panel to PNG files
 #
-# Signing: without a certificate the app is signed "ad hoc". Two things follow:
-#   - every rebuild you install needs Screen Recording, Accessibility and Full Disk Access granted again
-#   - on other Macs, macOS blocks the first launch until the person allows it in Privacy & Security
-# With an Apple Developer account neither happens. Set these first:
+# Signing: uses the certificate that ./dev.sh --cert makes, so people keep their permissions when they update. Every
+# release needs that same certificate: keep a copy of it. Without one the app is signed "ad hoc", and each build needs
+# its permissions granted again. Either way, macOS blocks the first launch on other Macs until the person allows it.
+# An Apple Developer account removes that too. Set these first:
 #   SIGN_ID="Developer ID Application: Name (TEAMID)"
 #   NOTARY_PROFILE=<name saved with: xcrun notarytool store-credentials>
 set -euo pipefail
@@ -17,7 +17,10 @@ BUILD="$HERE/build"
 APP="$BUILD/Mac Ctrl.app"
 DEST="/Applications/Mac Ctrl.app"
 PY="$HOME/.tg-agent/venv/bin/python"   # has Pillow (installed with the Telegram agent)
-SIGN_ID="${SIGN_ID:--}"
+CERT="Mac Ctrl Dev"
+if [[ -z "${SIGN_ID:-}" ]]; then
+  if security find-identity -p codesigning | grep -q "\"$CERT\""; then SIGN_ID="$CERT"; else SIGN_ID="-"; fi
+fi
 VERSION="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$HERE/Info.plist")"
 compile() { xcrun swiftc -O -swift-version 5 "$@" "$HERE"/Sources/*.swift; }
 
@@ -75,7 +78,10 @@ fi
 
 echo ">> Signing"
 if [[ "$SIGN_ID" == "-" ]]; then
+  echo "   No certificate: people who install this have to allow the permissions again"
   codesign --force --sign - --identifier com.local.maccontrol "$APP"
+elif [[ "$SIGN_ID" == "$CERT" ]]; then
+  codesign --force --sign "$CERT" --identifier com.local.maccontrol "$APP"
 else
   codesign --force --options runtime --timestamp --sign "$SIGN_ID" --identifier com.local.maccontrol "$APP"
 fi
@@ -88,7 +94,7 @@ ditto "$APP" "$STAGE/Mac Ctrl.app"; ln -s /Applications "$STAGE/Applications"
 cp "$HERE/Read me first.txt" "$STAGE/"
 hdiutil create -quiet -volname "Mac Ctrl" -srcfolder "$STAGE" -fs HFS+ -format UDZO "$DMG"
 rm -rf "$STAGE"
-if [[ "$SIGN_ID" != "-" && -n "${NOTARY_PROFILE:-}" ]]; then
+if [[ "$SIGN_ID" != "-" && "$SIGN_ID" != "$CERT" && -n "${NOTARY_PROFILE:-}" ]]; then
   echo ">> Apple's check (a few minutes)"
   codesign --sign "$SIGN_ID" --timestamp "$DMG"
   xcrun notarytool submit "$DMG" --keychain-profile "$NOTARY_PROFILE" --wait

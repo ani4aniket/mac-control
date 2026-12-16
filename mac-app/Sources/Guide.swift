@@ -206,11 +206,13 @@ struct StepRow: View {
         case .move: if !done { main("Move it", .moveApp) }
         case .tools: if !done { main("Install tools", .installTools) }
         case .setUp: if !done { main("Set up", .setUp, ready: snap.inApplications && snap.hasTools, wait: "Finish the steps above first.") }
-        case .tailscale: if !done { HStack(spacing: 8) {
-                main(snap.net.state == .missing ? "Install Tailscale" : "Open Tailscale", snap.net.state == .missing ? .getTailscale : .openTailscale)
+        case .tailscale:
+            HStack(spacing: 8) {
+                if !done { main(snap.net.state == .missing ? "Install Tailscale" : "Open Tailscale", snap.net.state == .missing ? .getTailscale : .openTailscale) }
                 RecheckButton(model: model)
+                if done { Text("Connected").foregroundStyle(Color.soft) }
             }
-            if snap.net.state != .missing { Text(snap.net.trouble.0 + ". " + snap.net.trouble.1).foregroundStyle(Color.fault).fixedSize(horizontal: false, vertical: true) } }
+            if !done && snap.net.state != .missing { Text(snap.net.trouble.0 + ". " + snap.net.trouble.1).foregroundStyle(Color.fault).fixedSize(horizontal: false, vertical: true) }
         case .share:
             if !done {
                 main("Share with my devices", .share, ready: snap.dashboardOn && snap.net.state == .on, wait: "Finish the steps above first.")
