@@ -5,17 +5,22 @@ keep it awake, check its health and read logs. Open it from your iPhone over Tai
   python app.py                 run (default http://127.0.0.1:8787)
   python app.py --print-token   show the login token
 """
+import base64
+import ctypes
+import hashlib
 import hmac
 import html
 import http.client
 import json
 import logging
+import math
 import os
 import re
 import secrets
 import shutil
 import socket
 import ssl
+import struct
 import subprocess
 import sys
 import tempfile
@@ -152,7 +157,7 @@ def api_health():
     return jsonify(ok=True)
 
 
-logging.getLogger("werkzeug").addFilter(lambda r: "/api/health" not in r.getMessage())  # keep those out of the log
+logging.getLogger("werkzeug").addFilter(lambda r: not any(p in r.getMessage() for p in ("/api/health", "/api/input/pointer")))  # keep those out of the log
 
 
 @app.get("/login")
@@ -1143,6 +1148,310 @@ def api_input_key():
         args.append("ku:" + ",".join(mods))
     ok, out = cliclick(args)
     return jsonify(ok=True) if ok else (jsonify(error=out), 400)
+
+
+class Pointer:
+    """The trackpad's pointer. It calls macOS directly, because starting a program for every little move is far too slow."""
+    DOWN, UP, MOVED, DRAGGED = {"left": 1, "right": 3}, {"left": 2, "right": 4}, 5, 6
+    LET_GO = 6  # seconds: a button held by a phone that lost its connection is let go
+    SWIPES = {"left": 123, "right": 124, "down": 125, "up": 126}  # Ctrl with these arrow keys: spaces and Mission Control
+
+    class Point(ctypes.Structure):
+        _fields_ = [("x", ctypes.c_double), ("y", ctypes.c_double)]
+
+    class Rect(ctypes.Structure):
+        _fields_ = [("x", ctypes.c_double), ("y", ctypes.c_double), ("w", ctypes.c_double), ("h", ctypes.c_double)]
+
+    def __init__(self):
+        self.lock, self.held, self.timer = threading.Lock(), False, None
+        self.at, self.moved = (0, 0), 0  # where it was last put, and when
+        q = self.q = ctypes.CDLL("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices")
+        ref, num = ctypes.c_void_p, ctypes.c_int32
+        for name, result, args in [
+                ("CGEventCreate", ref, [ref]), ("CGEventGetLocation", self.Point, [ref]), ("CFRelease", None, [ref]),
+                ("CGMainDisplayID", ctypes.c_uint32, []), ("CGDisplayBounds", self.Rect, [ctypes.c_uint32]),
+                ("CGEventCreateMouseEvent", ref, [ref, ctypes.c_uint32, self.Point, ctypes.c_uint32]),
+                ("CGEventCreateScrollWheelEvent2", ref, [ref, ctypes.c_uint32, ctypes.c_uint32, num, num, num]),
+                ("CGEventCreateKeyboardEvent", ref, [ref, ctypes.c_uint16, ctypes.c_bool]),
+                ("CGEventSetIntegerValueField", None, [ref, ctypes.c_uint32, ctypes.c_int64]),
+                ("CGEventSetFlags", None, [ref, ctypes.c_uint64]), ("CGEventPost", None, [ctypes.c_uint32, ref]),
+                ("AXIsProcessTrusted", ctypes.c_bool, [])]:
+            f = getattr(q, name)
+            f.restype, f.argtypes = result, args
+
+    def allowed(self):
+        return self.q.AXIsProcessTrusted()
+
+    def where(self):
+        e = self.q.CGEventCreate(None)
+        p = self.q.CGEventGetLocation(e)
+        self.q.CFRelease(e)
+        return p.x, p.y
+
+    def screen(self):
+        r = self.q.CGDisplayBounds(self.q.CGMainDisplayID())
+        return r.x, r.y, r.w, r.h
+
+    def post(self, event):
+        self.q.CGEventPost(0, event)
+        self.q.CFRelease(event)
+
+    def mouse(self, kind, x, y, button="left", count=0, dx=0, dy=0):
+        e = self.q.CGEventCreateMouseEvent(None, kind, self.Point(x, y), 1 if button == "right" else 0)
+        for field, value in ((1, count), (4, round(dx)), (5, round(dy))):  # click count, and how far it moved
+            self.q.CGEventSetIntegerValueField(e, field, value)
+        self.post(e)
+
+    def wheel(self, dx, dy):
+        self.post(self.q.CGEventCreateScrollWheelEvent2(None, 0, 2, round(dy), round(dx), 0))  # in pixels
+
+    def swipe(self, way):
+        for down in (True, False):
+            e = self.q.CGEventCreateKeyboardEvent(None, self.SWIPES[way], down)
+            self.q.CGEventSetFlags(e, 0x40000 | 0x800000)  # Ctrl, and Fn as real arrow keys have it
+            self.post(e)
+
+    def let_go(self):
+        with self.lock:
+            self.release()
+
+    def release(self):
+        if self.held:
+            self.held = False
+            self.mouse(self.UP["left"], *self.now(), count=1)
+
+    def now(self):
+        """macOS needs a moment to carry out a move, so right after one the place it was sent to counts."""
+        return self.at if time.time() - self.moved < 0.3 else self.where()
+
+    def do(self, events):
+        """Carry out what the fingers did, in order. Returns where the pointer is, as fractions of the screen, and the screen's size."""
+        with self.lock:
+            x, y = self.now()
+            sx, sy, w, h = self.screen()
+            for e in events:
+                kind = e["t"]
+                if kind == "move":
+                    nx, ny = min(max(x + e["dx"], sx), sx + w - 1), min(max(y + e["dy"], sy), sy + h - 1)
+                    self.mouse(self.DRAGGED if self.held else self.MOVED, nx, ny, count=int(self.held), dx=nx - x, dy=ny - y)
+                    x, y = nx, ny
+                    self.at, self.moved = (x, y), time.time()
+                elif kind == "scroll":
+                    self.wheel(e["dx"], e["dy"])
+                elif kind == "swipe":
+                    self.swipe(e["way"])
+                elif kind == "up":
+                    self.release()
+                elif kind in ("down", "click"):
+                    if kind == "click":
+                        self.release()
+                        self.mouse(self.DOWN[e["button"]], x, y, e["button"], e["count"])
+                        self.mouse(self.UP[e["button"]], x, y, e["button"], e["count"])
+                    elif not self.held:
+                        self.held = True
+                        self.mouse(self.DOWN["left"], x, y, count=e["count"])
+            if self.timer:
+                self.timer.cancel()
+                self.timer = None
+            if self.held:
+                self.timer = threading.Timer(self.LET_GO, self.let_go)
+                self.timer.daemon = True
+                self.timer.start()
+        return {"fx": (x - sx) / w, "fy": (y - sy) / h, "w": w, "h": h}
+
+    def blocked(self, events):
+        """If macOS ignored a click because that app wasn't chosen, the reason. Asked afterwards, so clicks don't wait for it."""
+        return control_blocked(*map(int, self.now())) if any(e["t"] in ("click", "down") for e in events) else None
+
+
+def pointer_events(raw):
+    """Only well-formed events get through. Raises ValueError for anything else."""
+    if not isinstance(raw, list) or len(raw) > 200:
+        raise ValueError
+    out = []
+    for e in raw:
+        kind = e.get("t") if isinstance(e, dict) else None
+        if kind in ("move", "scroll"):
+            dx, dy = (float(e.get(k) or 0) for k in ("dx", "dy"))
+            if not (math.isfinite(dx) and math.isfinite(dy)):
+                raise ValueError
+            out.append({"t": kind, "dx": min(max(dx, -5000), 5000), "dy": min(max(dy, -5000), 5000)})
+        elif kind in ("click", "down"):
+            button = e.get("button", "left")
+            if button not in ("left", "right") or e.get("count", 1) not in (1, 2, 3):
+                raise ValueError
+            out.append({"t": kind, "button": button, "count": int(e.get("count", 1))})
+        elif kind == "swipe" and e.get("way") in Pointer.SWIPES:
+            out.append({"t": kind, "way": e["way"]})
+        elif kind == "up":
+            out.append({"t": kind})
+        else:
+            raise ValueError
+    return out
+
+
+pointer = Pointer()
+
+
+@app.post("/api/input/pointer")
+def api_input_pointer():
+    """The trackpad. An empty list only asks where the pointer is, and keeps a held button held."""
+    try:
+        events = pointer_events((request.get_json(silent=True) or {}).get("events"))
+    except (ValueError, TypeError):
+        return jsonify(error="That isn't something the trackpad can do"), 400
+    if events and not pointer.allowed():
+        return jsonify(error=AX_HELP), 400
+    place, problem = pointer.do(events), pointer.blocked(events)
+    return (jsonify(error=problem), 400) if problem else jsonify(ok=True, **place)
+
+
+class WebSocket:
+    """Just enough of the WebSocket protocol for /api/live, so the dashboard needs no extra package."""
+    def __init__(self, sock, key):
+        self.sock, self.lock = sock, threading.Lock()
+        sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)  # small moves must not wait for more
+        sock.settimeout(15)  # the page says something every few seconds
+        answer = base64.b64encode(hashlib.sha1((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()).digest()).decode()
+        sock.sendall(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                      "Sec-WebSocket-Accept: " + answer + "\r\n\r\n").encode())
+
+    def read(self, n):
+        data = b""
+        while len(data) < n:
+            part = self.sock.recv(n - len(data))
+            if not part:
+                raise ConnectionError
+            data += part
+        return data
+
+    def receive(self):
+        """The next text message. Raises ConnectionError or OSError when it's over."""
+        text = b""
+        while True:
+            a, b = self.read(2)
+            kind, size = a & 15, b & 127
+            if size == 126:
+                size = struct.unpack(">H", self.read(2))[0]
+            if not b & 128 or size > 65000 or len(text) > 65000:  # pages always mask, and have nothing long to say
+                raise ConnectionError
+            mask, data = self.read(4), self.read(size)
+            data = bytes(c ^ mask[i & 3] for i, c in enumerate(data))
+            if kind == 8:
+                raise ConnectionError
+            if kind == 9:
+                self.send(data, 10)
+            elif kind in (0, 1):
+                text += data
+                if a & 128:
+                    return text.decode("utf-8", "replace")
+
+    def send(self, data, kind=2):
+        n = len(data)
+        head = bytes([128 | kind]) + (bytes([n]) if n < 126 else b"\x7e" + struct.pack(">H", n) if n < 65536 else b"\x7f" + struct.pack(">Q", n))
+        with self.lock:
+            self.sock.sendall(head + data)
+
+    def say(self, **what):
+        self.send(json.dumps(what).encode(), 1)
+
+
+class LivePicture:
+    """Runs `Mac Ctrl --stream` (Stream.swift) and passes its pictures on to one page."""
+    def __init__(self, ws, width):
+        self.ws, self.over = ws, False
+        self.proc = subprocess.Popen([os.path.join(MAC_APP, "Contents/MacOS/Mac Ctrl"), "--stream", str(width)],
+                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        threading.Thread(target=self.pump, daemon=True).start()
+
+    def pump(self):
+        out = self.proc.stdout
+        try:
+            while True:
+                head = out.read(4)
+                if len(head) < 4:
+                    break
+                data = out.read(struct.unpack(">I", head)[0])
+                if self.over:
+                    return
+                self.ws.send(data)
+            if not self.over:
+                why = self.proc.stderr.read(300).decode("utf-8", "replace").strip()
+                print("live picture ended:", why, flush=True)
+                self.ws.say(picture=False, stopped=why == "stopped here")  # single pictures explain a missing permission
+        except OSError:
+            pass
+
+    def tell(self, line):
+        try:
+            self.proc.stdin.write(line.encode() + b"\n")
+            self.proc.stdin.flush()
+        except OSError:
+            pass
+
+    def stop(self):
+        self.over = True
+        self.proc.kill()
+        self.proc.wait()
+
+
+@app.route("/api/live", websocket=True)
+def api_live():
+    """One open line for the Screen page: pictures go out, trackpad moves come in. Signing in was checked in guard()."""
+    origin = request.headers.get("Origin", "").split("://")[-1]
+    key, sock = request.headers.get("Sec-WebSocket-Key"), request.environ.get("werkzeug.socket")
+    if origin not in (request.host, request.headers.get("X-Forwarded-Host")):  # another website, or a shared app on another port
+        return jsonify(error="Bad request origin"), 403
+    if not key or not sock or request.headers.get("Upgrade", "").lower() != "websocket":
+        return jsonify(error="Only for the Screen page"), 400
+    picture, held = None, False
+    try:
+        ws = WebSocket(sock, key)
+        while True:
+            msg = json.loads(ws.receive())
+            if "a" in msg and picture:
+                picture.tell("a {}".format(int(msg["a"])))
+            if "calm" in msg and picture:
+                picture.tell("c {}".format(int(bool(msg["calm"]))))
+            if "t" in msg:
+                ws.say(t=msg["t"])  # how long does an answer take?
+            if "width" in msg:
+                if picture:
+                    picture.stop()
+                picture = LivePicture(ws, min(max(int(msg["width"]), 320), 2560)) if msg["width"] else None
+            if "events" in msg:
+                events = pointer_events(msg["events"])
+                if events and not pointer.allowed():
+                    ws.say(error=AX_HELP)
+                    continue
+                held = held or any(e["t"] == "down" for e in events)
+                place = pointer.do(events)
+                ws.say(n=msg.get("n"), **place)
+                if picture and events:
+                    picture.tell("p {:.4f} {:.4f}".format(place["fx"], place["fy"]))
+                if any(e["t"] in ("click", "down") for e in events):
+                    threading.Thread(target=lambda: _say_if_blocked(ws, events), daemon=True).start()
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        pass  # the page was closed, or sent nonsense
+    finally:
+        if held:
+            pointer.let_go()
+        if picture:
+            picture.stop()
+        try:
+            sock.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
+    return Response(status=204)
+
+
+def _say_if_blocked(ws, events):
+    problem = pointer.blocked(events)
+    if problem:
+        try:
+            ws.say(error=problem)
+        except OSError:
+            pass
 
 
 @app.post("/api/open")

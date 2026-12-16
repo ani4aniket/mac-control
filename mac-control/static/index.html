@@ -165,12 +165,16 @@
   <!-- SCREEN -->
   <section class="view" id="v-screen">
     <div class="stack">
-      <div class="shot-wrap"><img class="shot" id="shot" alt="The Mac's screen"><span class="tap-dot" id="tapDot" hidden></span></div>
+      <div class="shot-wrap"><div class="shot-in" id="shotIn"><img class="shot" id="shot" alt="The Mac's screen"><canvas class="live" id="live" hidden></canvas><span class="tap-dot" id="tapDot" hidden></span>
+        <svg class="ptr" id="ptr" viewBox="0 0 20 28" aria-hidden="true" hidden><path d="M2 2v20.5l5-4.6 3.5 8 4-1.8-3.5-7.8h6.8z"/></svg></div></div>
       <div id="shotErr"></div>
       <div class="list">
         <div class="item"><span class="t"><b id="ctL">Control the Mac</b><small id="shotHint">Off. Tap the picture to see it full screen.</small></span>
-          <span class="switch"><input type="checkbox" id="ctrlToggle" aria-labelledby="ctL"><span></span></span></div>
+          <span class="switch"><input type="checkbox" id="ctrlToggle" autocomplete="off" aria-labelledby="ctL"><span></span></span></div>
         <div class="ctrl" id="ctrl" hidden>
+          <div class="pad" id="pad" role="application" aria-label="Trackpad. Use the buttons below to click."><span id="padHelp">Drag to move, tap to click<br>Two fingers: scroll, or tap to right-click<br>Double-tap and hold to drag things</span></div>
+          <div class="pad-btns"><button class="btn" id="padL">Left</button><button class="btn" id="padR">Right</button>
+            <button class="btn" id="padZoom" aria-pressed="false">Zoom</button></div>
           <form class="ctrl-row" id="typeForm" autocomplete="off">
             <input type="text" id="typeText" placeholder="Type text on the Mac" aria-label="Type text on the Mac" autocapitalize="off" spellcheck="false">
             <button class="btn primary" type="submit">Type</button></form>
@@ -184,11 +188,12 @@
           <form class="ctrl-row" id="openForm" autocomplete="off">
             <input type="text" id="openText" placeholder="Open a website or app" aria-label="Open a website or app" autocapitalize="off" spellcheck="false">
             <button class="btn" type="submit">Open</button></form>
-          <label class="row"><input type="checkbox" id="dblClick"> Double-click when I tap</label>
+          <label class="row"><input type="checkbox" id="dblClick"> Double-click when I tap the picture</label>
+          <label class="row between"><span>Pointer speed</span><select id="padSpeed"><option value="0.6">Slow</option><option value="1" selected>Normal</option><option value="1.7">Fast</option></select></label>
         </div>
       </div>
       <div class="row">
-        <select id="shotAuto" aria-label="How often to update"><option value="2" selected>Live</option><option value="5">Every 5 s</option><option value="15">Every 15 s</option><option value="0">Paused</option></select>
+        <select id="shotAuto" aria-label="How often to update"><option value="2" selected>Every 2 s</option><option value="5">Every 5 s</option><option value="15">Every 15 s</option><option value="0">Paused</option></select>
         <select id="shotSize" aria-label="Picture quality"><option value="800">Low data</option><option value="1280" selected>Normal</option><option value="1920">Sharp</option></select>
         <button class="btn" id="shotBtn">Refresh</button>
         <button class="btn" id="wakeBtn">Wake display</button>
@@ -295,7 +300,7 @@ function show(v) {
   document.querySelectorAll('section.view').forEach((s) => s.classList.toggle('on', s.id === 'v-' + v));
   if (moved) scrollTo(0, 0);
   try { localStorage.setItem('mc-tab-v3', v); } catch (e) {}
-  refresh();
+  refresh(); live.sync();
 }
 // While the phone's keyboard is open, fit the terminal into what is still visible.
 if (window.visualViewport) {
@@ -616,12 +621,12 @@ async function loadSystem() {
 }
 
 /* ---------------- screen ---------------- */
-let shotUrl, shotBusy = false, shotTimer = null;
+let shotUrl, shotBusy = false, shotTimer = null, zoomed = false, padUsed = 0;
 async function loadShot() {
   if (shotBusy) return;
   shotBusy = true;
   try {
-    const size = $('#shotSize').value, q = size === '800' ? 40 : 60;
+    const size = $('#shotSize').value === '1280' && zoomed ? '1920' : $('#shotSize').value, q = size === '800' ? 40 : 60;
     const blob = await api(`/api/screenshot?size=${size}&q=${q}`);
     if (shotUrl) URL.revokeObjectURL(shotUrl);
     shotUrl = URL.createObjectURL(blob);
@@ -637,7 +642,9 @@ async function loadShot() {
 }
 function scheduleShot() {
   clearTimeout(shotTimer);
-  const every = +$('#shotAuto').value;
+  let every = +$('#shotAuto').value;
+  if (every === 2 && $('#ctrlToggle').checked && Date.now() - padUsed < 4000) every = $('#shotSize').value === '800' ? 1 : 0.4;  // the trackpad needs a quicker picture
+  if (live.on && $('#shotFull').hidden) return;  // the live picture does it
   if (every && current === 'screen' && !document.hidden) shotTimer = setTimeout(loadShot, every * 1000);
 }
 $('#shotBtn').addEventListener('click', loadShot);
@@ -649,7 +656,7 @@ $('#wakeBtn').addEventListener('click', async () => {
 });
 $('#shot').addEventListener('click', async (e) => {
   if (!shotUrl) return;
-  if (!$('#ctrlToggle').checked) { $('#shotFullImg').src = shotUrl; $('#shotFull').hidden = false; fullFit(innerHeight > innerWidth); return; }
+  if (!$('#ctrlToggle').checked) { $('#shotFullImg').src = shotUrl; $('#shotFull').hidden = false; fullFit(innerHeight > innerWidth); loadShot(); return; }
   const r = e.currentTarget.getBoundingClientRect();
   const fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
   const dot = $('#tapDot');
@@ -659,13 +666,235 @@ $('#shot').addEventListener('click', async (e) => {
   catch (err) { showCtrlError(err.message); }
 });
 function showCtrlError(msg) { $('#shotErr').innerHTML = `<p class="bad-text" style="margin:0">${esc(msg)}</p>`; }
-$('#ctrlToggle').addEventListener('change', (e) => {
-  const on = e.target.checked;
+function control(on) {
+  $('#ctrlToggle').checked = on;
   $('#ctrl').hidden = !on;
   $('#shot').classList.toggle('controlling', on);
-  $('#shotHint').textContent = on ? 'On. Tapping the picture clicks on your Mac.' : 'Off. Tap the picture to see it full screen.';
-  if (on && +$('#shotAuto').value === 0) { $('#shotAuto').value = '2'; loadShot(); }
+  $('#shotAuto').options[0].textContent = on ? 'Live' : 'Every 2 s';  // without Control there are only single pictures
+  if (on && $('#shotAuto').value === '0') $('#shotAuto').value = '2';
+  live.touched = Date.now(); live.calm = false; live.broken = live.retry = 0;
+  if (on) $('#shotErr').innerHTML = ''; else { padLetGo(); zoomPad(false); $('#shotMeta').textContent = ''; }
+  live.sync(); live.tell(); showPtr();
+  if (!on && current === 'screen') scheduleShot();
+}
+$('#ctrlToggle').addEventListener('change', (e) => control(e.target.checked));
+
+/* the trackpad: fingers become a short list of events, sent one batch at a time so they arrive in order */
+const ZOOM = 2.6, pad = $('#pad'), fingers = new Map();
+let padQ = [], padBusy = false, padHeld = false, padBeat, ptrAt = [0.5, 0.5];
+let gesture = null, lastTap = 0, lastBtn = 0, glide = 0;
+const TOUCH = 10, TAP = 250, AGAIN = 320;  // pixels a tap may wander, how long it lasts, and the gap in a double tap (ms)
+
+let scr = [1512, 949], padN = 0, frame = 0;  // the Mac's screen in points, and the number of the last batch sent
+function padSend(ev) {
+  if (ev.t === 'move') {  // the arrow follows the finger at once; the Mac catches up
+    ptrAt = [Math.min(Math.max(ptrAt[0] + ev.dx / scr[0], 0), 1 - 1 / scr[0]), Math.min(Math.max(ptrAt[1] + ev.dy / scr[1], 0), 1 - 1 / scr[1])];
+    showPtr();
+  }
+  const last = padQ[padQ.length - 1];
+  if (last && last.t === ev.t && (ev.t === 'move' || ev.t === 'scroll')) { last.dx += ev.dx; last.dy += ev.dy; } else padQ.push(ev);
+  if (ev.t === 'move' || ev.t === 'scroll') { if (!frame) frame = requestAnimationFrame(() => { frame = 0; padPump(); }); } else padPump();
+}
+function padPlace(r) {
+  scr = [r.w, r.h];
+  if (!padQ.length && (r.n === undefined || r.n === padN)) { ptrAt = [r.fx, r.fy]; showPtr(); }  // nothing newer is on its way
+}
+async function padPump(ask) {
+  if (padBusy || !(padQ.length || ask)) return;
+  if (live.ready()) {
+    if (live.ws.bufferedAmount > 4000) { setTimeout(padPump, 20); return; }  // a slow line: join more moves together
+    live.say({ events: padQ, n: ++padN }); padQ = []; padUsed = Date.now();
+    return;
+  }
+  padBusy = true;
+  const events = padQ; padQ = [];
+  try {
+    padPlace(await api('/api/input/pointer', { method: 'POST', body: JSON.stringify({ events }), signal: AbortSignal.timeout(5000) }));
+    if (events.length) {
+      padUsed = Date.now();
+      if (!live.on && (events.some((e) => e.t !== 'move') || !shotBusy)) { clearTimeout(shotTimer); shotTimer = setTimeout(loadShot, 300); }
+    }
+  } catch (err) {
+    padQ = padQ.filter((e) => e.t === 'up');  // never leave the button down
+    showCtrlError(err.name === 'TimeoutError' ? "The Mac didn't answer. Check the connection." : err.message);
+  } finally { padBusy = false; if (padQ.length) padPump(); }
+}
+let picW = 0, picH = 0;
+new ResizeObserver(() => { picW = $('#shot').offsetWidth; picH = $('#shot').offsetHeight; showPtr(); }).observe($('#shot'));
+function showPtr() {
+  const p = $('#ptr'), z = zoomed ? ZOOM : 1;
+  p.toggleAttribute('hidden', !$('#ctrlToggle').checked);
+  p.style.transform = `translate3d(${ptrAt[0] * picW}px, ${ptrAt[1] * picH}px, 0) scale(${zoomed ? .45 : 1})`;
+  const at = (f, size) => -Math.min(Math.max(f * z - 0.5, 0), z - 1) * size;  // keeps the pointer in the middle
+  $('#shotIn').style.transform = zoomed ? `translate3d(${at(ptrAt[0], picW)}px, ${at(ptrAt[1], picH)}px, 0) scale(${z})` : '';
+}
+
+/* The live picture: one open line to the Mac, only while Control is on. It sends the parts that changed, and they are
+   drawn over each other. How fast this page answers tells the Mac how good the line is. */
+const CALM = 15000;  // ms without a touch before it slows down to save battery
+const live = {
+  ws: null, on: false, want: 0, fails: 0, retry: 0, broken: 0, bytes: 0, count: 0, line: Promise.resolve(),
+  born: 0, heard: 0, asked: 0, trip: 0, calm: false, touched: 0,
+  ready() { return !!this.ws && this.ws.readyState === 1; },
+  say(m) { if (this.ready()) this.ws.send(JSON.stringify(m)); },
+  width() { const s = +$('#shotSize').value; return s === 1280 && zoomed ? 1920 : s; },
+  wanted() { return current === 'screen' && !document.hidden && $('#ctrlToggle').checked; },
+  sync() {  // open, close or change it to fit what is being looked at
+    if (!this.wanted()) { if (this.ws) this.close(); this.end(); return; }
+    const now = Date.now(), width = $('#shotAuto').value === '2' && now > this.broken ? this.width() : 0;
+    if (!this.ws) { if (now > this.retry) this.open(); return; }
+    if (now - (this.heard || this.born) > (this.calm ? 10000 : 4000)) { this.lost(); this.open(); return; }  // it went quiet: a new line is quicker than waiting
+    if (!this.ready()) return;
+    if (width !== this.want) { this.want = width; this.say({ width, calm: this.calm }); if (!width) this.end(); }
+    this.rest(now - this.touched > CALM);
+    if (now - this.asked > (this.calm ? 3000 : 900)) { this.asked = now; this.say({ t: Math.round(performance.now()) }); }
+  },
+  rest(calm) { if (calm !== this.calm) { this.calm = calm; this.say({ calm }); } },
+  open() {
+    const ws = this.ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/api/live');
+    ws.binaryType = 'arraybuffer'; this.want = 0; this.born = Date.now(); this.heard = 0; this.trip = 0;
+    ws.onopen = () => { if (ws !== this.ws) return; this.heard = Date.now(); this.sync(); padPump(true); };
+    ws.onmessage = (e) => {
+      if (ws !== this.ws) return;
+      this.heard = Date.now();
+      if (typeof e.data !== 'string') { this.line = this.line.then(() => this.draw(ws, e.data)).catch(() => {}); return; }
+      const m = JSON.parse(e.data);
+      if (m.t !== undefined) { const ms = performance.now() - m.t; this.trip = this.trip ? this.trip * 0.6 + ms * 0.4 : ms; this.fails = 0; this.tell(); }
+      else if (m.error) showCtrlError(m.error);
+      else if (m.stopped) { $('#shotAuto').value = '0'; control(false); showCtrlError('Screen sharing was stopped on the Mac. Turn Control on to start it again.'); }
+      else if (m.picture === false) { this.end(); this.want = 0; this.broken = Date.now() + 30000; loadShot(); }
+      else padPlace(m);
+    };
+    ws.onclose = () => { if (ws === this.ws) this.lost(); };
+  },
+  lost() {  // the last picture stays until there is a new one
+    const ws = this.ws; this.ws = null; if (ws.readyState < 2) ws.close();
+    this.retry = Date.now() + Math.min(300 * 2 ** this.fails++, 3000); this.want = 0; this.tell();
+    if (this.fails > 2) { this.end(); loadShot(); }
+  },
+  close() { const ws = this.ws; this.ws = null; this.retry = 0; this.fails = 0; ws.close(); },
+  end() { this.on = false; $('#live').hidden = true; },
+  tell() {
+    const hint = !$('#ctrlToggle').checked ? 'Off. Tap the picture to see it full screen.'
+      : !this.ready() ? (this.fails ? 'Reconnecting…' : 'Connecting…')
+      : !this.trip ? 'On' : (this.trip > 180 ? `Slow connection, ${Math.round(this.trip)} ms` : 'Good connection') + (this.calm && this.on ? ', saving battery' : '');
+    if ($('#shotHint').textContent !== hint) $('#shotHint').textContent = hint;
+  },
+  async draw(ws, data) {
+    const v = new DataView(data), n = v.getUint32(0), w = v.getUint16(4), h = v.getUint16(6), parts = [];
+    for (let i = 0, at = 10; i < v.getUint16(8); i++) {
+      const box = [0, 2, 4, 6].map((o) => v.getUint16(at + o)), size = v.getUint32(at + 8);
+      parts.push(createImageBitmap(new Blob([new Uint8Array(data, at + 12, size)], { type: 'image/jpeg' })).then((b) => [b, box], () => null));
+      at += 12 + size;
+    }
+    const pictures = await Promise.all(parts);
+    if (ws !== this.ws || !this.want) return;
+    const c = $('#live');
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; this.pen = c.getContext('2d'); }
+    for (const p of pictures) if (p) { this.pen.drawImage(p[0], ...p[1]); p[0].close(); }  // a quick part is half size: stretch it
+    this.say({ a: n });
+    if (!this.on) { this.on = true; c.hidden = false; clearTimeout(shotTimer); $('#shotErr').innerHTML = ''; }
+    this.bytes += data.byteLength; this.count++;
+  },
+};
+setInterval(() => {
+  live.sync(); live.tell();
+  if (live.on) { $('#shotMeta').textContent = live.count ? `Live, ${live.count} picture${live.count > 1 ? 's' : ''} a second, ${fmtBytes(live.bytes)}/s` : 'Live'; live.bytes = live.count = 0; }
+}, 1000);
+for (const k of ['pointerdown', 'pointermove', 'keydown', 'input']) document.addEventListener(k, () => { live.touched = Date.now(); live.rest(false); }, { capture: true, passive: true });
+document.addEventListener('visibilitychange', () => live.sync());
+$('#shotAuto').addEventListener('change', () => live.sync());
+$('#shotSize').addEventListener('change', () => live.sync());
+
+function zoomPad(on) {
+  zoomed = on; $('#shotIn').classList.toggle('zoomed', on);
+  $('#padZoom').setAttribute('aria-pressed', on); $('#padZoom').classList.toggle('primary', on);
+  showPtr(); if (on) { live.sync(); if (!live.on) loadShot(); }
+}
+$('#padZoom').addEventListener('click', () => zoomPad(!zoomed));
+
+function padHold(count) {
+  if (padHeld) return;
+  padHeld = true; padSend({ t: 'down', count });
+  padBeat = setInterval(() => padPump(true), 2000);  // the Mac lets go by itself when it hears nothing
+}
+function padLetGo() { if (!padHeld) return; padHeld = false; clearInterval(padBeat); padSend({ t: 'up' }); }
+
+try { const s = localStorage.getItem('padSpeed'); if (s && [...$('#padSpeed').options].some((o) => o.value === s)) $('#padSpeed').value = s; } catch { }
+$('#padSpeed').addEventListener('change', (e) => { try { localStorage.setItem('padSpeed', e.target.value); } catch { } });
+
+const middle = () => { let x = 0, y = 0; fingers.forEach((f) => { x += f.x; y += f.y; }); return [x / fingers.size, y / fingers.size]; };
+pad.addEventListener('pointerdown', (e) => {
+  if (e.button > 0) return;
+  e.preventDefault(); pad.setPointerCapture(e.pointerId); cancelAnimationFrame(glide);
+  if (!fingers.size) gesture = { at: Date.now(), most: 0, far: 0, again: Date.now() - lastTap < AGAIN, sum: [0, 0], vx: 0, vy: 0 };
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  gesture.most = Math.max(gesture.most, fingers.size);
+  gesture.mid = middle(); gesture.t = e.timeStamp;
+  pad.classList.add('on'); $('#padHelp').hidden = true;
 });
+pad.addEventListener('pointermove', (e) => {
+  if (!fingers.has(e.pointerId)) return;
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  const [x, y] = middle(), dx = x - gesture.mid[0], dy = y - gesture.mid[1], ms = Math.max(e.timeStamp - gesture.t, 1);
+  gesture.mid = [x, y]; gesture.t = e.timeStamp;
+  gesture.sum[0] += dx; gesture.sum[1] += dy;
+  const was = gesture.far;
+  gesture.far = Math.max(was, Math.hypot(...gesture.sum));
+  if (gesture.far < (gesture.most > 1 ? 6 : 3)) return;  // a finger is never quite still
+  if (gesture.most >= 3) return;  // a swipe counts when the fingers lift
+  if (gesture.most === 2) {
+    if (fingers.size < 2) return;  // one finger left first: not a move
+    gesture.vx = 0.7 * gesture.vx + 0.3 * dx / ms; gesture.vy = 0.7 * gesture.vy + 0.3 * dy / ms;
+    padSend({ t: 'scroll', dx: dx * 2, dy: dy * 2 });
+    return;
+  }
+  if (gesture.again && gesture.far >= TOUCH) padHold(1);  // double-tap and drag
+  const speed = Math.hypot(dx, dy) / ms, gain = $('#padSpeed').value * (1.1 + Math.min(speed * 2.2, 3.4));  // slow is precise, fast goes far
+  padSend({ t: 'move', dx: dx * gain, dy: dy * gain });
+});
+function padUp(e) {
+  if (!fingers.delete(e.pointerId)) return;
+  const g = gesture;
+  if (fingers.size) { g.mid = middle(); return; }
+  pad.classList.remove('on');
+  const tap = e.type === 'pointerup' && g.far < TOUCH && Date.now() - g.at < TAP;
+  lastTap = 0;
+  if (padHeld && g.most === 1 && g.again) { padLetGo(); return; }
+  if (tap && g.most === 1) { padSend({ t: 'click', count: g.again ? 2 : 1 }); lastTap = g.again ? 0 : Date.now(); }
+  else if (tap && g.most === 2) padSend({ t: 'click', button: 'right' });
+  else if (g.most === 2 && e.type === 'pointerup' && e.timeStamp - g.t < 60) coast(g.vx, g.vy);
+  else if (g.most >= 3 && e.type === 'pointerup' && g.far > 40) {
+    const [x, y] = g.sum;  // like on a Mac: swipe left for the next space, up for Mission Control
+    padSend({ t: 'swipe', way: Math.abs(x) > Math.abs(y) ? (x < 0 ? 'right' : 'left') : (y < 0 ? 'up' : 'down') });
+  }
+}
+pad.addEventListener('pointerup', padUp);
+pad.addEventListener('pointercancel', padUp);
+pad.addEventListener('contextmenu', (e) => { e.preventDefault(); });
+function coast(vx, vy) {  // scrolling slows down by itself after a flick
+  let t = performance.now();
+  const go = (now) => {
+    const ms = Math.min(now - t, 50); t = now;
+    if (Math.hypot(vx, vy) < 0.05) return;
+    padSend({ t: 'scroll', dx: vx * ms * 2, dy: vy * ms * 2 });
+    const slow = Math.pow(0.995, ms); vx *= slow; vy *= slow;
+    glide = requestAnimationFrame(go);
+  };
+  glide = requestAnimationFrame(go);
+}
+// The left button can be held with one thumb while the other moves the pointer.
+$('#padL').addEventListener('pointerdown', (e) => {
+  if (e.button > 0) return;
+  e.currentTarget.setPointerCapture(e.pointerId); cancelAnimationFrame(glide);
+  const twice = Date.now() - lastBtn < 400; lastBtn = twice ? 0 : Date.now();
+  padHold(twice ? 2 : 1);
+});
+for (const k of ['pointerup', 'pointercancel']) $('#padL').addEventListener(k, padLetGo);
+$('#padL').addEventListener('click', (e) => { if (e.detail === 0) padSend({ t: 'click' }); });  // from a keyboard
+$('#padR').addEventListener('click', () => padSend({ t: 'click', button: 'right' }));
+document.addEventListener('visibilitychange', () => { if (document.hidden) { padLetGo(); cancelAnimationFrame(glide); } });
+
 $('#typeForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const t = $('#typeText').value; if (!t) return;
@@ -782,7 +1011,7 @@ async function refresh() {
     if (current === 'logs') { if (!$('#lAgent').options.length) await loadAgents(); await loadLogs(); }
     if (current === 'system') await loadSystem();
     if (current === 'servers') await loadServers();
-    if (current === 'screen') await loadShot();
+    if (current === 'screen' && !live.on) await loadShot();
     if (current === 'term') await termPoll();
   } catch (err) { if (err.message !== 'signed out') toast(err.message, 4000); }
 }

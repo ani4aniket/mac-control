@@ -74,6 +74,9 @@ if CommandLine.arguments.count >= 2, CommandLine.arguments[1] == "--cursor" {  /
     Cursor.send(Array(CommandLine.arguments.dropFirst(2)))
     exit(0)
 }
+if CommandLine.arguments.count >= 2, CommandLine.arguments[1] == "--stream" {  // "--stream 1280": the dashboard's live picture
+    ScreenStream.run(Array(CommandLine.arguments.dropFirst(2)))
+}
 if CommandLine.arguments.count >= 2, CommandLine.arguments[1] == "--folders" {  // which of the usual folders open
     print(json(Folders.readable()))
     exit(0)

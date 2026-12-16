@@ -72,7 +72,7 @@ To tap inside the Simulator, use `/shot grid` and then `/click` on the Simulator
 
 ## 4. Live screen and terminal from the iPhone
 Use the **Mac Ctrl** dashboard (see `../mac-control`), opened in Safari over Tailscale. No extra apps are needed.
-- **Screen** tab: a live view of the Mac's screen. Turn on **Control** to click, type and press keys.
+- **Screen** tab: a new picture of the Mac's screen every 2 seconds. Turn on **Control the Mac** for a live picture and a trackpad (move, click, right-click, scroll, drag), typing and keys. Turning it off ends the screen sharing.
 - **Terminal** tab: the same `main` terminal session this bot uses, live, with a type box and key buttons.
 - On the Mac itself, you can attach to the same session with `tmux attach -t main`. Press Ctrl+b, then d, to leave without stopping it.
 
