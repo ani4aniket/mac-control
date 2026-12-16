@@ -19,7 +19,7 @@ Run `./build.sh` and send `build/Mac Ctrl <version>.dmg`. It contains the app an
 
 | Command | Result |
 |---|---|
-| `./build.sh` | App and disk image in `build/`. Changes nothing else. |
+| `./build.sh` | Disk image in `build/`. Changes nothing else. |
 | `./build.sh --install` | Also replaces the copy in Applications. Permissions then have to be granted again, at the Mac. |
 | `./build.sh --preview <folder>` | Pictures of every state of the panel. |
 

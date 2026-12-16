@@ -1,6 +1,6 @@
 #!/bin/zsh
-# Builds "Mac Ctrl.app" and a disk image to share.
-#   ./build.sh                    build only, into build/
+# Builds a disk image of "Mac Ctrl.app" to share.
+#   ./build.sh                    build only: the disk image goes into build/
 #   ./build.sh --install          build, then replace the copy in /Applications and open it
 #   ./build.sh --preview <dir>    draw every state of the panel to PNG files
 #
@@ -103,4 +103,5 @@ if [[ "${1:-}" == "--install" ]]; then
   sleep 0.5
   rm -rf "$DEST"; ditto "$APP" "$DEST"; open "$DEST"
 fi
+rm -rf "$APP"   # it's in the disk image, and opening this copy would close the installed one
 echo ">> Done: $DMG"
