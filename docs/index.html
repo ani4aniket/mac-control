@@ -2,155 +2,492 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mac Control: use your Mac from your phone</title>
-<meta name="description" content="See your Mac's screen, use its terminal and open your web apps from your phone, over your own private network. Free and open source.">
-<meta property="og:title" content="Mac Control">
-<meta property="og:description" content="Use your Mac from your phone, over your own private network.">
-<meta name="theme-color" content="#1a1330">
-<link rel="icon" href="images/icon.png">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mac Ctrl: your Mac at home, from your phone, on bad internet</title>
+<meta name="description" content="For developers who travel light. Use your home Mac's terminal, screen and web apps from your phone, even on a weak connection. Free and open source.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffffff">
+<link rel="canonical" href="https://ani4aniket.github.io/mac-control/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://ani4aniket.github.io/mac-control/">
+<meta property="og:title" content="Mac Ctrl: your Mac stays home, your work comes with you">
+<meta property="og:description" content="Your home Mac's terminal, screen and web apps on your phone, even on a weak connection. Free and open source.">
+<meta property="og:image" content="https://ani4aniket.github.io/mac-control/images/landing/social.png">
+<meta property="og:image:width" content="1280"><meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="images/logo.png">
 <style>
-:root { --bg:#171127; --card:#211938; --line:#3a2f58; --ink:#f4f1fb; --soft:#bdb3d4; --go:linear-gradient(100deg,#6c4df2,#b53ac4); }
-* { box-sizing:border-box; }
-html { scroll-behavior:smooth; }
-body { margin:0; background:var(--bg); color:var(--ink); font:17px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; -webkit-text-size-adjust:100%; }
-a { color:#c3b2ff; }
-:focus-visible { outline:3px solid #c3b2ff; outline-offset:3px; border-radius:6px; }
-img { display:block; max-width:100%; height:auto; }
-.wrap { max-width:1060px; margin:0 auto; padding:0 24px; }
-header .wrap { display:flex; align-items:center; gap:12px; padding-top:20px; padding-bottom:20px; }
-header img { width:34px; border-radius:8px; }
-header b { flex:1; }
-header a { color:var(--soft); text-decoration:none; padding:8px 0 8px 14px; }
-header a:hover { color:var(--ink); }
-.hero { background:radial-gradient(900px 520px at 78% 0,#43308a 0,transparent 70%),radial-gradient(700px 460px at 8% 90%,#4a1f4d 0,transparent 70%); }
-.hero .wrap { display:grid; grid-template-columns:1.15fr .85fr; gap:56px; align-items:center; padding-top:64px; padding-bottom:88px; }
-h1 { font-size:clamp(40px,6.4vw,68px); line-height:1.04; letter-spacing:-.03em; margin:0 0 20px; text-wrap:balance; }
-h2 { font-size:clamp(28px,3.6vw,38px); line-height:1.15; letter-spacing:-.02em; margin:0 0 14px; text-wrap:balance; }
-h3 { font-size:19px; margin:0 0 6px; }
-p { margin:0 0 16px; }
-.lead { font-size:20px; color:var(--soft); max-width:33em; }
-.soft { color:var(--soft); }
-.btn { display:inline-block; background:var(--go); color:#fff; font-weight:650; text-decoration:none; padding:14px 26px; border-radius:12px; }
-.more { display:inline-block; padding:14px 0 14px 22px; font-weight:600; }
-@media (max-width:520px) { .more { display:block; padding-left:0; } header a { font-size:15px; padding-left:8px !important; } header b, header strong, header span { white-space:nowrap; } }
-.btn:hover { filter:brightness(1.1); }
-.small { font-size:15px; color:var(--soft); margin-top:14px; }
-.shot { width:310px; margin:0 auto; border-radius:13px; box-shadow:0 30px 70px rgba(0,0,0,.5); }
-section { padding:76px 0; border-top:1px solid var(--line); }
-.two { display:grid; grid-template-columns:1fr 1fr; gap:56px; align-items:center; }
-dl { margin:28px 0 0; display:grid; grid-template-columns:150px 1fr; gap:18px 24px; }
-dt { font-weight:650; } dd { margin:0; color:var(--soft); }
-.chat { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:20px; display:flex; flex-direction:column; gap:10px; }
-.chat p { margin:0; padding:10px 14px; border-radius:16px; max-width:84%; background:#33284f; align-self:flex-start; }
-.chat .me { background:#4b6bea; align-self:flex-end; }
-.chat span { display:inline-block; margin:10px 8px 0 0; padding:5px 14px; border-radius:9px; background:#4a3c70; font-weight:600; font-size:15px; }
-ol { padding:0; margin:28px 0 0; list-style:none; counter-reset:n; }
-ol li { counter-increment:n; padding-left:52px; position:relative; margin-bottom:26px; color:var(--soft); }
-ol li::before { content:counter(n); position:absolute; left:0; top:0; width:34px; height:34px; border-radius:50%; background:var(--go); color:#fff; font-weight:700; display:grid; place-items:center; }
-ol h3 { color:var(--ink); }
-.guide { width:380px; margin:0 auto; border-radius:13px; box-shadow:0 30px 70px rgba(0,0,0,.45); }
-.safe ul { margin:24px 0 0; padding-left:20px; color:var(--soft); } .safe li { margin-bottom:12px; }
-.note { background:#35230f; border:1px solid #7a5320; border-radius:14px; padding:22px 24px; }
-.note p:last-child { margin:0; }
-footer { border-top:1px solid var(--line); padding:32px 0 48px; color:var(--soft); font-size:15px; }
-footer a { margin-right:20px; }
-footer p { margin:14px 0 0; }
-@media (max-width:820px) {
-  .hero .wrap,.two { grid-template-columns:1fr; gap:44px; }
-  .hero .wrap { padding-top:36px; padding-bottom:64px; }
-  section { padding:56px 0; }
-  dl { grid-template-columns:1fr; gap:4px; } dd { margin-bottom:16px; }
+:root {
+  --paper:#fff; --raised:#f5f5f6; --ink:#0c0c0e; --soft:#626268; --line:#e3e3e6; --live:#0c0c0e;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --out:cubic-bezier(.23,1,.32,1);
 }
-@media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+@media (prefers-color-scheme:dark) { :root { --paper:#111113; --raised:#1a1a1d; --ink:#f5f5f6; --soft:#a2a2a9; --line:#2d2d32; --live:#f5f5f6; } }
+.dark { --paper:#000; --raised:#161618; --ink:#fff; --soft:#a2a2a9; --line:#2b2b30; --live:#fff; background:#000; color:#fff; }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; -webkit-text-size-adjust:100%; font:100%/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--paper); }
+body { margin:0; background:var(--paper); color:var(--ink); font-size:1.0625rem; -webkit-font-smoothing:antialiased; }
+h1,h2,h3,p,ul,ol,dl,dd { margin:0; } ul,ol { padding:0; list-style:none; }
+h1 { font-size:clamp(2.9rem,7.6vw,6.5rem); line-height:.98; letter-spacing:-.045em; font-weight:650; text-wrap:balance; }
+h2 { font-size:clamp(2.2rem,5vw,4.1rem); line-height:1.02; letter-spacing:-.038em; font-weight:650; text-wrap:balance; }
+h3 { font-size:1.0625rem; line-height:1.35; letter-spacing:-.011em; font-weight:620; }
+p { text-wrap:pretty; } a { color:inherit; text-underline-offset:.2em; text-decoration-thickness:.07em; }
+code { font-family:var(--mono); font-size:.92em; }
+img { display:block; max-width:100%; height:auto; }
+:focus-visible { outline:2px solid var(--ink); outline-offset:4px; border-radius:6px; }
+.wrap { width:min(1200px,100%); margin-inline:auto; padding-inline:max(24px,env(safe-area-inset-left)); }
+.soft { color:var(--soft); } .lead { font-size:clamp(1.1rem,1.5vw,1.3rem); line-height:1.45; color:var(--soft); letter-spacing:-.008em; }
+section { padding:clamp(96px,13vw,184px) 0; } [id] { scroll-margin-top:56px; }
+
+/* ---- bar */
+.bar { position:sticky; top:0; z-index:10; height:56px; margin-bottom:-56px; color:#0c0c0e; background:rgba(255,255,255,.78); -webkit-backdrop-filter:blur(18px) saturate(160%); backdrop-filter:blur(18px) saturate(160%); transition:background-color 200ms ease,color 200ms ease; }
+@media (prefers-color-scheme:dark) { .bar { color:#f5f5f6; background:rgba(17,17,19,.78); } }
+.bar.over { color:#fff; background:rgba(0,0,0,.7); }
+.bar .wrap { display:flex; align-items:center; height:100%; gap:2px; font-size:.94rem; }
+.bar a { text-decoration:none; padding:10px 12px; } .bar :focus-visible { outline-color:currentColor; outline-offset:-2px; }
+.brand { display:flex; align-items:center; gap:9px; font-weight:620; margin-right:auto; padding-left:0!important; } .brand img { border-radius:6px; }
+
+/* ---- buttons */
+.acts { display:flex; flex-wrap:wrap; gap:10px; }
+.btn { display:inline-flex; align-items:center; min-height:48px; padding:0 22px; border-radius:999px; background:var(--ink); color:var(--paper); font-weight:600; letter-spacing:-.01em; text-decoration:none; transition:transform 160ms var(--out); }
+.btn.quiet { background:none; color:var(--ink); box-shadow:inset 0 0 0 1px #8f8f96; }
+.btn:active,.key:active { transform:scale(.97); }
+@media (hover:hover) and (pointer:fine) { .bar a:hover { text-decoration:underline; } .btn { transition:transform 160ms var(--out),background-color 160ms ease; } .btn.quiet:hover { background:var(--raised); } }
+
+/* ---- hero: the whole Mac goes into the phone */
+.hero { padding:0; } .stage { padding:136px 0 96px; }
+.intro { text-align:center; } .intro h1 { max-width:11ch; margin-inline:auto; } .intro .lead { max-width:35em; margin:26px auto 30px; } .intro .acts { justify-content:center; }
+.fine { font-size:.9rem; color:var(--soft); margin-top:16px; }
+.mac { width:min(1120px,calc(100% - 48px)); margin:64px auto; border-radius:14px; }
+.pocket { width:min(1200px,100%); margin:0 auto; padding:0 24px; display:grid; gap:40px; justify-items:center; }
+.pocket .lead { margin-top:18px; max-width:24em; }
+/* iPhone 18 Pro, in points: body 434 x 906 (71.9 x 150 mm), screen 402 x 874 with 62 corners, island 94.67 x 36.67.
+   Set --w and everything else follows. */
+.phone { --w:280px; --u:calc(var(--w) / 434); position:relative; flex:none; width:var(--w); height:calc(906 * var(--u)); }
+.phone>i,.hole { position:absolute; }
+.rim { inset:0; border-radius:calc(78 * var(--u)); background:#000; box-shadow:inset 0 0 0 calc(1.2 * var(--u)) #77797d,inset 0 0 0 calc(6.5 * var(--u)) #d9dadd,inset 0 0 0 calc(7.6 * var(--u)) #8d8f94; }
+.rim::before,.rim::after { content:""; position:absolute; z-index:-1; top:0; bottom:0; width:calc(5 * var(--u)); background-repeat:no-repeat; --b:linear-gradient(#b4b6ba 0 0); }
+.rim::before { left:calc(-3 * var(--u)); background-image:var(--b),var(--b),var(--b); background-size:100% calc(32 * var(--u)),100% calc(62 * var(--u)),100% calc(62 * var(--u)); background-position:0 calc(161 * var(--u)),0 calc(222 * var(--u)),0 calc(301 * var(--u)); }
+.rim::after { right:calc(-3 * var(--u)); background-image:var(--b); background-size:100% calc(99 * var(--u)); background-position:0 calc(263 * var(--u)); }
+.glass { position:absolute; inset:calc(16 * var(--u)); border-radius:calc(62 * var(--u)); overflow:hidden; background:#101115; color:#fff; isolation:isolate; }
+.glass>img { width:100%; height:100%; }
+.isle { left:50%; top:calc(30 * var(--u)); width:calc(94.67 * var(--u)); height:calc(36.67 * var(--u)); margin-left:calc(-47.33 * var(--u)); border-radius:99px; background:#000; z-index:3; }
+.sb { position:absolute; inset:0; z-index:2; pointer-events:none; } .sb b { position:absolute; left:0; width:calc(153 * var(--u)); top:calc(21 * var(--u)); text-align:center; font:600 calc(17 * var(--u))/1.3 system-ui,-apple-system,sans-serif; letter-spacing:-.02em; } .sb svg { position:absolute; width:calc(77 * var(--u)); right:calc(37 * var(--u)); top:calc(25.5 * var(--u)); fill:currentColor; }
+.sb::after { content:""; position:absolute; left:50%; bottom:calc(8 * var(--u)); width:calc(139 * var(--u)); height:calc(5 * var(--u)); margin-left:calc(-69.5 * var(--u)); border-radius:9px; background:currentColor; }
+.hole { display:none; } .fx .hero.pin .hole { display:block; left:0; right:0; top:14.05%; aspect-ratio:16/9; background:#0b0c0f; } /* empty until the Mac lands in it */
+.fx .hero.pin { height:340vh; } .fx .hero.pin .stage { position:sticky; top:0; height:100vh; height:100lvh; overflow:hidden; padding:0; }
+.fx .hero.pin .intro { position:absolute; inset:clamp(92px,13vh,148px) 24px auto; }
+.fx .hero.pin .mac { position:absolute; left:0; top:0; width:var(--mac,1120px); max-width:none; margin:0; transform-origin:0 0; z-index:2; will-change:transform; }
+.fx .hero.pin .pocket { position:absolute; inset:0; margin:auto; grid-template-columns:minmax(0,1fr) auto; align-items:center; justify-items:start; gap:clamp(32px,8vw,120px); }
+.fx .hero.pin .pocket .phone { --w:calc(min(82vh,740px) * .479); margin-right:clamp(0px,7vw,100px); }
+.fx .hero.pin .pocket { visibility:hidden; }
+
+/* ---- big sentence that fills in */
+.claim p { font-size:clamp(2rem,5.2vw,4.4rem); line-height:1.08; letter-spacing:-.042em; font-weight:650; max-width:17em; }
+.claim span { transition:opacity 260ms var(--out); } .claim .off { opacity:.16; }
+
+/* ---- signal */
+.signal .wrap { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,480px); gap:clamp(40px,8vw,120px); align-items:center; }
+.signal .lead { margin-top:22px; max-width:27em; }
+.gauge { display:flex; align-items:flex-end; gap:clamp(24px,3vw,44px); margin-top:48px; } figure { margin:0; flex:1; min-width:0; max-width:310px; } .frame { aspect-ratio:16/9; border-radius:10px; overflow:hidden; background:#161618; box-shadow:0 0 0 1px #2b2b30; } figcaption { font-size:.9rem; line-height:1.4; color:var(--soft); margin-top:12px; min-height:2.8em; } figcaption b { color:#fff; font-weight:600; font-variant-numeric:tabular-nums; }
+.tower { display:flex; align-items:flex-end; gap:10px; height:clamp(150px,27vh,240px); flex:none; }
+.tower i { width:44px; border-radius:9px; background:#fff; opacity:.13; transition:opacity 240ms var(--out),background-color 240ms ease; } .tower i:nth-child(1){height:25%} .tower i:nth-child(2){height:50%} .tower i:nth-child(3){height:75%} .tower i:nth-child(4){height:100%}
+.tower i.on { opacity:1; }
+.now { display:flex; align-items:baseline; justify-content:space-between; gap:16px; } .now output { font-size:1.6rem; letter-spacing:-.03em; font-weight:620; } .rate { font-family:var(--mono); color:var(--soft); font-variant-numeric:tabular-nums; }
+input[type=range] { -webkit-appearance:none; appearance:none; width:100%; height:44px; margin:8px 0 0; background:none; cursor:grab; touch-action:pan-y; } input[type=range]:active { cursor:grabbing; }
+input[type=range]::-webkit-slider-runnable-track { height:4px; border-radius:2px; background:#3b3b41; } input[type=range]::-moz-range-track { height:4px; border-radius:2px; background:#3b3b41; }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:28px; height:28px; margin-top:-12px; border-radius:50%; background:#fff; border:0; transition:transform 160ms var(--out); } input[type=range]::-moz-range-thumb { width:28px; height:28px; border-radius:50%; background:#fff; border:0; }
+input[type=range]:active::-webkit-slider-thumb { transform:scale(1.12); }
+.ends { display:flex; justify-content:space-between; font-size:.88rem; color:var(--soft); }
+.times { margin-top:22px; } .times li { display:grid; grid-template-columns:1fr auto; padding:13px 0; border-top:1px solid var(--line); align-items:center; } .times small { grid-column:1; color:var(--soft); font-size:.88rem; } .times strong { grid-area:1/2/span 2/3; font-weight:600; font-variant-numeric:tabular-nums; }
+.quick { color:var(--live); } .stuck { color:#8c8c93; }
+.tip { border-top:1px solid var(--line); padding-top:16px; min-height:4.6em; }
+.fx .signal.pin { height:380vh; padding:0; } .fx .pin .hold { position:sticky; top:0; height:100vh; height:100svh; display:flex; align-items:center; padding-top:56px; }
+
+/* ---- situations, with the demo staying beside them */
+.days .wrap { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:0 clamp(40px,9vw,140px); } .days h2 { grid-column:1/-1; max-width:12em; margin-bottom:clamp(40px,6vw,88px); }
+.show { position:sticky; top:76px; align-self:start; } .days .phone { --w:min(340px,calc((100vh - 176px) * .479)); } .show .try { text-align:center; color:var(--soft); margin-top:20px; min-height:1.5em; }
+.when div { padding:clamp(34px,8vh,84px) 0; border-top:1px solid var(--line); } .when dt { font-size:clamp(1.35rem,2.3vw,1.9rem); line-height:1.16; letter-spacing:-.03em; font-weight:620; margin-bottom:10px; text-wrap:balance; } .when dd { color:var(--soft); max-width:33em; }
+.when dt { color:var(--soft); transition:color 220ms ease; } .when .here dt { color:var(--ink); }
+.live { position:absolute; inset:0; display:flex; flex-direction:column; padding:calc(62 * var(--u)) calc(12 * var(--u)) calc(30 * var(--u)); }
+.live .top { display:flex; justify-content:space-between; align-items:center; padding:calc(8 * var(--u)) 8px calc(12 * var(--u)); } .live b { font-size:1.2rem; letter-spacing:-.02em; } .live .top span { color:#fff; font-size:.88rem; font-weight:600; } .live .top span::before { content:""; display:inline-block; width:8px; height:8px; border-radius:50%; background:currentColor; margin-right:7px; }
+.live .top span { transition:color 200ms ease; } .live .top .lost { color:#a2a2a9; }
+.views { position:relative; flex:1; min-height:0; border-radius:16px; overflow:hidden; background:#000; }
+.view { position:absolute; inset:0; opacity:0; visibility:hidden; transform:translateY(14px) scale(.985); transition:opacity 160ms ease,transform 320ms var(--out),visibility 0s 160ms; } .view.on { opacity:1; visibility:visible; transform:none; transition:opacity 260ms var(--out),transform 420ms var(--out); }
+.view[data-view=term] { display:flex; flex-direction:column; padding:8px; } .view[data-view=term] pre { flex:1; min-height:0; padding:6px 8px; } .keys { flex:none; } .keys[hidden] { display:none; }
+.pic img { width:100%; margin-top:-28%; } .site { background:#fff; color:#111113; padding:14px 18px; } .site .url { background:#efeff1; border-radius:8px; text-align:center; font-size:.78rem; padding:7px; margin:0 -6px 24px; } .site b { display:block; font-size:1.7rem; letter-spacing:-.04em; line-height:1.1; } .site p { font-size:.9rem; color:#626268; margin:6px 0 18px; } .site i { display:block; height:58px; border-radius:12px; background:#e2e2e5; margin-bottom:9px; } .site i:nth-of-type(2) { background:#111113; } .site i:nth-of-type(3) { background:#c9c9cd; }
+.talk { background:#17171a; padding:16px 12px; font-size:.94rem; } .talk p { width:fit-content; max-width:88%; padding:10px 14px; border-radius:18px; background:#2a2a2f; margin-bottom:8px; opacity:0; transform:translateY(12px) scale(.97); transform-origin:0 100%; } .talk .me { margin-left:auto; background:#fff; color:#000; transform-origin:100% 100%; } .talk .file { display:flex; align-items:center; gap:10px; } .talk .file span { background:#fff; color:#000; width:32px; height:38px; border-radius:5px; font-size:.62rem; font-weight:700; display:grid; place-items:center; } .talk .image { padding:4px; max-width:100%; } .talk .image img { border-radius:14px; }
+.on.talk p { opacity:1; transform:none; transition:opacity 320ms var(--out),transform 420ms var(--out); } .on.talk p:nth-child(1) { transition-delay:80ms; } .on.talk p:nth-child(2) { transition-delay:520ms; } .on.talk p:nth-child(3) { transition-delay:1100ms; }
+pre { margin:0; transition:opacity 240ms ease; } pre.lost { opacity:.35; } pre u { color:#fff; text-decoration:none; }
+pre { font:.82rem/1.5 var(--mono); overflow:hidden; display:flex; align-items:flex-end; white-space:pre-wrap; } pre i { color:#fff; font-style:normal; }
+.keys { display:flex; gap:8px; margin-top:10px; } .key { flex:1; min-height:52px; border:0; border-radius:14px; background:#26262a; color:#fff; font:600 1.05rem var(--mono); cursor:pointer; transition:transform 120ms var(--out); } .key.go { background:#fff; color:#000; } .key[hidden] { display:none; } .live :focus-visible { outline-color:#fff; outline-offset:2px; border-radius:14px; }
+
+
+/* ---- features: sideways on a computer, a swipe on a phone */
+.run { background:var(--raised); } .run .say { padding:0 24px; width:min(1200px,100%); margin:0 auto 44px; } .run .say .lead { margin-top:22px; max-width:29em; }
+.strip { display:flex; gap:20px; overflow-x:auto; scroll-snap-type:x mandatory; scroll-padding:24px; padding:2px max(24px,calc(50vw - 576px)) 16px; scrollbar-width:none; } .strip::-webkit-scrollbar { display:none; }
+.strip li { flex:none; width:280px; scroll-snap-align:start; } .strip h3 { margin:22px 0 4px; font-size:1.35rem; letter-spacing:-.025em; } .strip p { color:var(--soft); }
+.fx .run.pin { padding:0; } .fx .run.pin .hold { overflow:hidden; } .fx .run.pin .slide { display:flex; align-items:center; flex:none; will-change:transform; padding-left:max(24px,calc(50vw - 576px)); padding-right:max(24px,10vw); }
+.fx .run.pin .say { width:min(620px,52vw); margin:0 8vw 0 0; padding:0; flex:none; } .fx .run.pin .strip { overflow:visible; gap:clamp(64px,8vw,120px); padding:0; }
+.fx .run.pin li { width:auto; display:flex; align-items:flex-end; gap:32px; } .fx .run.pin .phone { --w:calc(min(76vh,700px) * .479); } .fx .run.pin .words { width:230px; padding-bottom:26px; } .fx .run.pin h3 { font-size:2.1rem; letter-spacing:-.04em; line-height:1.05; margin:0 0 10px; }
+
+.jump { display:none; } .fx .run.pin .jump { display:flex; position:absolute; left:50%; bottom:max(18px,2.6vh); transform:translateX(-50%); gap:4px; } .jump button { min-height:40px; padding:0 14px; border:0; background:none; color:var(--soft); font:550 .94rem system-ui,-apple-system,sans-serif; cursor:pointer; position:relative; transition:color 180ms ease; } .jump button::after { content:""; position:absolute; left:14px; right:14px; bottom:4px; height:2px; background:var(--ink); transform:scaleX(0); transition:transform 260ms var(--out); } .jump .now-on { color:var(--ink); } .jump .now-on::after { transform:none; }
+.fx .run.pin .hold { padding-bottom:40px; } .fx .run.pin .strip .phone { will-change:transform; }
+@media (max-width:860px) { .fx .strip { display:block; overflow:visible; padding:0 16px; } .fx .strip li { position:sticky; top:68px; width:auto; height:min(620px,calc(100svh - 96px)); margin-bottom:18px; overflow:hidden; border-radius:28px; background:var(--paper); box-shadow:0 0 0 1px var(--line); display:flex; flex-direction:column; align-items:center; transform-origin:50% 0; } .fx .strip .words { order:-1; align-self:stretch; padding:24px 24px 22px; } .fx .strip h3 { margin-top:0; font-size:1.7rem; } .fx .strip .phone { --w:min(74vw,300px); } }
+
+/* ---- chat */
+.two { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(48px,9vw,140px); align-items:center; } .two h2 { margin-bottom:26px; } .two .soft+.soft { margin-top:16px; }
+.chat { display:grid; gap:9px; justify-items:start; } .chat p { max-width:86%; padding:12px 17px; border-radius:20px; background:var(--raised); line-height:1.4; } .chat .me { justify-self:end; background:var(--ink); color:var(--paper); }
+.chat .file { display:flex; align-items:center; gap:12px; } .chat .file span { width:38px; height:44px; border-radius:6px; background:var(--ink); color:var(--paper); font-size:.7rem; font-weight:700; display:grid; place-items:center; } .chat .file b { font-weight:600; }
+.pick:focus { outline:none; } .pick button { min-height:44px; font:600 1rem system-ui,-apple-system,sans-serif; color:var(--ink); background:var(--paper); border:0; border-radius:999px; padding:0 20px; margin:10px 8px 2px 0; cursor:pointer; transition:transform 140ms var(--out); } .pick button:active { transform:scale(.97); }
+.fx .chat p { transition:opacity 420ms var(--out),transform 520ms var(--out); transition-delay:var(--d); } .fx .chat.wait p { opacity:0; transform:translateY(14px) scale(.97); transform-origin:0 100%; } .fx .chat.wait .me { transform-origin:100% 100%; }
+
+/* ---- plain facts */
+.facts { padding-top:0; } .all { columns:3; column-gap:56px; margin-top:clamp(40px,6vw,80px); } .all>div { break-inside:avoid; margin-bottom:48px; } .all h3 { margin-bottom:10px; } .all li { padding:9px 0; border-top:1px solid var(--line); color:var(--soft); font-size:.98rem; }
+.asks,.steps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:40px clamp(32px,5vw,72px); margin-top:clamp(40px,6vw,80px); } .asks p,.steps li { color:var(--soft); } .asks h3,.steps h3 { color:var(--ink); margin-bottom:6px; }
+.tint { background:var(--raised); } .steps { counter-reset:n; margin-bottom:44px; } .steps li { counter-increment:n; border-top:1px solid var(--line); padding-top:16px; position:relative; } .steps li::after { content:""; position:absolute; left:0; right:0; top:-1px; height:2px; background:var(--ink); transform-origin:0 50%; } .fx .steps.wait li::after { transform:scaleX(0); } .fx .steps li::after { transition:transform 620ms cubic-bezier(.77,0,.175,1); } .fx .steps li:nth-child(2)::after { transition-delay:480ms; } .fx .steps li:nth-child(3)::after { transition-delay:940ms; } .steps li::before { content:counter(n); display:block; font-size:2.6rem; line-height:1; letter-spacing:-.04em; font-weight:620; color:var(--ink); margin-bottom:34px; } .steps~.soft { margin-top:14px; max-width:42em; }
+.safe li { padding:13px 0; border-top:1px solid var(--line); color:var(--soft); } .note { border:1px solid var(--ink); border-radius:20px; padding:28px 30px; } .note p { margin-top:10px; }
+
+/* ---- last scene */
+.end { padding:clamp(120px,19vw,260px) 0; text-align:center; } .end h2 { font-size:clamp(3rem,10.5vw,9.4rem); line-height:.94; letter-spacing:-.058em; } .end .lead { max-width:31em; margin:32px auto; } .end .acts { justify-content:center; }
+.fname { display:flex; align-items:center; gap:12px; margin-bottom:18px; } .fname img { border-radius:8px; } footer .fname p { margin:0; line-height:1.4; } .fname b { color:var(--ink); font-size:1.15rem; letter-spacing:-.01em; }
+footer { padding:36px 0 56px; font-size:.92rem; color:var(--soft); } footer a { display:inline-block; padding:8px 0; margin-right:24px; text-decoration:none; } footer a:hover { text-decoration:underline; } footer p { margin-top:12px; }
+
+@media (max-width:860px) {
+  .opt { display:none; } .days .wrap { display:flex; flex-direction:column; } .show { order:0; align-self:stretch; top:56px; z-index:2; background:var(--paper); margin:0 -24px; padding-top:10px; border-bottom:1px solid var(--line); } .crop { height:316px; overflow:hidden; } .days .show .phone { --w:min(330px,calc(100vw - 48px)); margin:0 auto; } .show .try { margin:0; padding:9px 0 10px; border-top:1px solid var(--line); font-size:.94rem; } .views { flex:none; height:194px; } .site .url { margin-bottom:10px; } .site b { font-size:1.4rem; } .site p { margin-bottom:10px; } .site i { height:30px; } pre { font-size:.76rem; } .key { min-height:46px; } .when div { padding:clamp(44px,9vh,72px) 0; } .days h2 { margin-bottom:28px; } .signal .wrap,.days .wrap,.two { grid-template-columns:minmax(0,1fr); } .all { columns:1; } .asks,.steps { grid-template-columns:minmax(0,1fr); } .steps li::before { margin-bottom:12px; }
+  .days .when { order:1; border-bottom:0; } .when div:first-child { border-top:0; } .two .chat { order:1; }
+  .fx .hero.pin .pocket { grid-template-columns:minmax(0,1fr); align-content:start; justify-items:center; text-align:center; gap:28px; padding-top:88px; } .fx .hero.pin .pocket .phone { --w:min(76vw,330px); margin:0; } .pocket .lead { margin-top:10px; font-size:1.05rem; }
+  .signal .wrap { gap:20px; } .signal .lead { font-size:1rem; margin-top:12px; } .gauge { margin-top:20px; gap:18px; align-items:center; } .tower { height:76px; gap:6px; } .tower i { width:17px; border-radius:5px; } figure { display:flex; align-items:center; gap:14px; max-width:none; } .frame { width:112px; flex:none; border-radius:7px; } figcaption { margin:0; font-size:.84rem; min-height:4.2em; } .times { margin-top:8px; } .times li { padding:8px 0; } .tip { font-size:.95rem; min-height:5em; padding-top:12px; }
+}
+@media (min-width:861px) { .days h2 { grid-column:1; } .show { grid-column:2; grid-row:1 / span 2; } .days .when { grid-column:1; } }
+@media (min-width:861px) and (max-width:1100px) { .signal .wrap { grid-template-columns:repeat(2,minmax(0,1fr)); gap:48px; } .signal .tower i { width:30px; } .days .wrap { column-gap:48px; } .fx .run.pin .say { width:60vw; } .all { columns:2; } .two { gap:56px; } }
+@media (min-width:600px) and (max-width:860px) { .asks,.steps { grid-template-columns:repeat(2,minmax(0,1fr)); } .all { columns:2; } .fx .strip li { max-width:560px; margin-inline:auto; } }
+@media (max-width:359px) { .bar a { padding-inline:8px; } h1 { font-size:2.5rem; } .chat p { max-width:94%; } }
+/* a phone held sideways: no room to pin whole scenes, so the phone shows its top half */
+@media (max-height:560px) and (min-width:600px) { .days .wrap { display:grid; grid-template-columns:minmax(0,1fr) auto; } .show { order:0; align-self:start; margin:0; padding:0; border:0; top:68px; background:none; } .days .when { order:0; } .crop { height:calc(100vh - 118px); overflow:hidden; padding:0 5px; } .days .show .phone { --w:290px; margin:0; } .views { flex:none; height:calc(100vh - 220px); } .show .try { border:0; } .intro h1 { font-size:3.2rem; } .stage { padding-top:92px; } }
+@media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } .btn,.key,.view,.view.on,.talk p,.on.talk p { transition:opacity 200ms ease; } .view,.talk p { transform:none; } .btn:active,.key:active { transform:none; opacity:.7; } }
+@media (prefers-reduced-transparency:reduce) { .bar { background:var(--paper); -webkit-backdrop-filter:none; backdrop-filter:none; } .bar.over { background:#000; } }
+@media (prefers-contrast:more) { :root,.dark { --soft:var(--ink); --line:currentColor; } }
 </style>
+<script>if (!matchMedia('(prefers-reduced-motion:reduce)').matches) document.documentElement.classList.add('fx');</script>
 </head>
 <body>
-<header><div class="wrap">
-  <img src="images/icon.png" alt="" width="34" height="34"><b>Mac Control</b>
-  <a href="setup.html">Setup</a><a href="#security">Security</a><a href="https://github.com/ani4aniket/mac-control">GitHub</a>
+<header class="bar" id="bar"><div class="wrap">
+  <a class="brand" href="#top"><img src="images/logo.png" alt="" width="26" height="26">Mac Ctrl</a>
+  <a class="opt" href="#features">Features</a><a href="setup.html">Setup</a><a class="opt" href="#security">Security</a><a href="https://github.com/ani4aniket/mac-control">GitHub</a>
 </div></header>
 
-<main>
-<div class="hero"><div class="wrap">
-  <div>
-    <h1>Your Mac, from your phone.</h1>
-    <p class="lead">See the screen, use the terminal and open the web apps you're building, wherever you are. It runs over your own private network.</p>
-    <a class="btn" href="https://github.com/ani4aniket/mac-control/releases/latest">Download for Mac</a>
-    <a class="more" href="setup.html">See every setup step</a>
-    <p class="small">Free and open source. Needs macOS 14 or later.</p>
+<main id="top">
+<section class="hero" id="hero"><div class="stage">
+  <div class="intro" id="intro">
+    <h1>Your Mac stays home. Your work comes with you.</h1>
+    <p class="lead">For developers who travel with a phone and bad internet. Use your home Mac's terminal, screen and web apps from anywhere, even when the signal drops to one bar.</p>
+    <div class="acts"><a class="btn" href="https://github.com/ani4aniket/mac-control/releases/latest">Download for Mac</a><a class="btn quiet" href="https://github.com/ani4aniket/mac-control">View on GitHub</a></div>
+    <p class="fine">Free and open source. Needs macOS 14 or later.</p>
   </div>
-  <img class="shot" src="images/panel.png" width="620" height="732" alt="Mac Control's menu bar panel. It says Ready for your iPhone and has switches for the dashboard, Telegram bot and Keep awake.">
-</div></div>
-
-<section><div class="wrap two">
-  <div>
-    <h2>What you can do from your phone</h2>
-    <dl>
-      <dt>Screen</dt><dd>Watch it live in your phone's browser. Tap to click, and type.</dd>
-      <dt>Terminal</dt><dd>One session that keeps running when your phone disconnects.</dd>
-      <dt>Web apps</dt><dd>Open the sites running on your Mac, visible only to your own devices.</dd>
-      <dt>Always ready</dt><dd>Keeps the Mac awake and restarts anything that crashes. If your phone can't connect, the menu bar says why.</dd>
-    </dl>
-  </div>
-  <img class="shot" loading="lazy" src="images/web-apps.png" width="620" height="1046" alt="The panel listing three web apps shared with your own devices, with Open and Stop sharing buttons.">
-</div></section>
-
-<section><div class="wrap two">
-  <div class="chat" role="img" aria-label="Example chat. You ask for the newest PDF in Documents and the bot sends it. You ask it to delete the old one, and it waits for you to choose Run or Cancel.">
-    <p class="me">send me the newest PDF in Documents</p>
-    <p>report.pdf</p>
-    <p class="me">thanks, delete the old one</p>
-    <p>Move report-old.pdf to the Trash?<br><span>Run</span><span>Cancel</span></p>
-  </div>
-  <div>
-    <h2>Or just ask, in Telegram</h2>
-    <p class="soft">Connect your own private bot to take screenshots, run commands and get files from a chat. Add Claude Code and you can ask in plain words.</p>
-    <p class="soft">Risky steps, such as sending or deleting, wait for your approval. The bot is optional, and Claude Code needs a paid Claude plan.</p>
+  <img class="mac" id="mac" src="images/landing/desktop.webp" width="1600" height="900" alt="A Mac's screen with a code editor and a web app open">
+  <div class="pocket" id="pocket">
+    <div id="caption"><h2>The same Mac, in your hand</h2><p class="lead">See its screen, tap to click, type and send shortcuts. It's your own Mac, not a copy in the cloud.</p></div>
+    <div class="phone" id="case"><i class="rim" aria-hidden="true"></i><div class="glass"><img src="images/landing/screen.webp" width="660" height="1435" alt="The same Mac screen, now at the top of a phone, with a switch to control the Mac"><i class="hole"></i><div class="sb" aria-hidden="true"><b>9:41</b><svg viewBox="0 0 77 13"><path d="M0 8.6h3.2V13H0zM4.9 6.600h3.200V13H4.900zM9.800 3.800H13V13H9.800zM14.700.8h3.200V13h-3.200z"/><path d="M24.500 5.200a11.500 11.500 0 0 1 16 0M27.300 8.300a7.500 7.500 0 0 1 10.400 0" fill="none" stroke="currentColor" stroke-width="2"/><path d="M32.500 13l-2.700-2.900a3.900 3.900 0 0 1 5.400 0z"/><rect x="48.500" y=".5" width="24" height="12" rx="3.800" fill="none" stroke="currentColor" opacity=".4"/><rect x="50" y="2" width="21" height="9" rx="2.500"/><path d="M74 4.600v4c1-.3 1.600-1.100 1.600-2s-.6-1.700-1.600-2z" opacity=".45"/></svg></div></div><i class="isle" aria-hidden="true"></i></div>
   </div>
 </div></section>
 
-<section><div class="wrap two">
-  <div>
-    <h2>Set up without typing commands</h2>
-    <ol>
-      <li><h3>Drag it to Applications</h3>Download the disk image and open the app. The first time, macOS asks you to choose Open Anyway in Privacy &amp; Security.</li>
-      <li><h3>Follow the Setup guide</h3>It installs what's needed, one step at a time, and ticks off each one. Allow about 45 minutes.</li>
-      <li><h3>Scan the code with your phone</h3>Type the sign-in code and you're in. Add it to your Home Screen to keep it like an app.</li>
-    </ol>
-    <a href="setup.html"><b>Read every step, with pictures and fixes</b></a>
-  </div>
-  <img class="guide" loading="lazy" src="images/setup-guide.png" width="840" height="1390" alt="The Setup guide with three of ten steps done and an Install Homebrew button.">
-</div></section>
+<section class="claim"><div class="wrap"><p id="claim">Trains go into tunnels. Hotel Wi-Fi crawls. Planes land late. Your build keeps running at home, and it's waiting when you're back.</p></div></section>
 
-<section id="security" class="safe"><div class="wrap two">
+<section class="signal dark" id="signal"><div class="hold"><div class="wrap">
   <div>
-    <h2>Who can reach your Mac</h2>
-    <ul>
-      <li>The dashboard is never on the public internet. Only devices on your own Tailscale network can open it.</li>
-      <li>Sign-in codes work once, for 5 minutes.</li>
-      <li>The bot obeys one Telegram account: yours.</li>
-      <li>On macOS 27.3 and later, you choose which apps and folders it may use.</li>
-      <li>If you use Claude, your messages and what it looks at are sent to Claude.</li>
+    <h2>Built for one bar of signal</h2>
+    <p class="lead">Most remote desktops keep sending video. Here you choose how much to send: plain text, one small picture, or a sharp live view.</p>
+    <div class="gauge"><div class="tower" id="tower" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <figure><div class="frame"><img id="part" loading="lazy" src="images/landing/desktop.webp" width="1600" height="900" alt=""></div><figcaption>In one second: all of the terminal, and <b id="share"></b> of a normal picture.</figcaption></figure></div>
+  </div>
+  <div class="meter">
+    <div class="now"><output id="name" for="speed" aria-live="off">5G</output><span class="rate" id="rate">20 Mbps</span></div>
+    <input type="range" id="speed" min="0" max="1000" value="1000" aria-label="Signal strength">
+    <div class="ends" aria-hidden="true"><span>One bar</span><span>Full signal</span></div>
+    <ul class="times" id="times">
+      <li data-kb="2"><span>Terminal update</span><strong></strong><small>Text, about 2 KB</small></li>
+      <li data-kb="50"><span>Low data picture</span><strong></strong><small>Whole screen, about 50 KB</small></li>
+      <li data-kb="130"><span>Normal picture</span><strong></strong><small>About 130 KB</small></li>
+      <li data-kb="260"><span>Sharp picture</span><strong></strong><small>About 260 KB</small></li>
     </ul>
+    <p class="tip" id="tip"></p>
   </div>
-  <div class="note">
-    <h3>Know this first</h3>
-    <p>This is an early version. It has only been used on one Mac so far and hasn't had an outside security review.</p>
-    <p>Anyone who gets into your dashboard or your Telegram account can control your Mac. Use two-step verification on both Tailscale and Telegram.</p>
+</div></div></section>
+
+<section class="days"><div class="wrap">
+  <h2>For the days you're nowhere near your desk</h2>
+  <dl class="when">
+    <div><dt>The train enters a tunnel in the middle of a build</dt><dd>The build carries on at home. Open the terminal on the other side and the output is waiting.</dd></div>
+    <div><dt>Your coding agent stops to ask a question over dinner</dt><dd>Open the terminal, read what it wants, tap <code>y</code>, <code>n</code> or a number, and put the phone away.</dd></div>
+    <div><dt>You left the laptop behind on purpose</dt><dd>All you need is a phone. The code, tools and keys stay on your Mac at home.</dd></div>
+    <div><dt>You want to see the site on a real phone</dt><dd>Open the app running on <code>localhost</code> with a private link that only your own devices can use.</dd></div>
+    <div><dt>The file you need is on the desktop at home</dt><dd>Ask the bot for it in Telegram. It sends the file to your chat.</dd></div>
+    <div><dt>The private connection won't start on this Wi-Fi</dt><dd>The Telegram bot doesn't need it. Wherever Telegram works, you can still take a screenshot, run a command or restart something.</dd></div>
+  </dl>
+
+  <div class="show"><div class="crop"><div class="phone"><i class="rim" aria-hidden="true"></i><div class="glass"><div class="live" role="group" aria-label="A phone acting out each situation">
+    <div class="top"><b id="title">Terminal</b><span id="state">Awake</span></div>
+    <div class="views">
+      <div class="view on" data-view="term"><pre id="out"></pre><div class="keys" id="keys" hidden><button class="key go" id="yes" type="button" aria-label="Answer yes">y</button><button class="key" id="no" type="button" aria-label="Answer no">n</button><button class="key" id="again" type="button" hidden>Ask me again</button></div></div>
+      <div class="view pic" data-view="home"><img loading="lazy" src="images/landing/home.webp" width="660" height="1435" alt="The dashboard saying everything is running"></div>
+      <div class="view site" data-view="site"><p class="url">my-mac.example.ts.net</p><b>Where to next?</b><p>Plan the route once. Keep it when the signal goes.</p><i></i><i></i><i></i></div>
+      <div class="view talk" data-view="file"><p class="me">send me pitch.pdf from the Desktop</p><p class="file"><span>PDF</span><b>pitch.pdf</b></p><p class="me">thanks</p></div>
+      <div class="view talk" data-view="shot"><p class="me">/shot</p><p class="image"><img loading="lazy" src="images/landing/desktop.webp" width="1600" height="900" alt="The Mac's screen, sent as a picture in the chat"></p></div>
+    </div>
+    
+  </div><div class="sb" aria-hidden="true"><b>9:41</b><svg viewBox="0 0 77 13"><path d="M0 8.6h3.2V13H0zM4.9 6.600h3.200V13H4.900zM9.800 3.800H13V13H9.800zM14.700.8h3.200V13h-3.200z"/><path d="M24.500 5.200a11.500 11.500 0 0 1 16 0M27.300 8.300a7.500 7.500 0 0 1 10.400 0" fill="none" stroke="currentColor" stroke-width="2"/><path d="M32.500 13l-2.700-2.900a3.900 3.900 0 0 1 5.400 0z"/><rect x="48.500" y=".5" width="24" height="12" rx="3.800" fill="none" stroke="currentColor" opacity=".4"/><rect x="50" y="2" width="21" height="9" rx="2.500"/><path d="M74 4.600v4c1-.3 1.600-1.100 1.600-2s-.6-1.700-1.600-2z" opacity=".45"/></svg></div></div><i class="isle" aria-hidden="true"></i></div></div><p class="try" id="try"></p></div>
+</div></section>
+
+<section class="run" id="features"><div class="hold"><div class="slide" id="slide">
+  <div class="say"><h2>The whole Mac, not just a shell</h2><p class="lead">It opens in your phone's browser, on iPhone or Android. There's no phone app to install apart from Tailscale, which makes the private connection.</p></div>
+  <ul class="strip" tabindex="0" aria-label="Four screens of the dashboard">
+    <li><div class="phone"><i class="rim" aria-hidden="true"></i><div class="glass"><img loading="lazy" src="images/landing/terminal.webp" width="660" height="1435" alt="Terminal screen with test results and a deploy waiting for an answer, above a row of keys and a command box"><div class="sb" aria-hidden="true"><b>9:41</b><svg viewBox="0 0 77 13"><path d="M0 8.6h3.2V13H0zM4.9 6.600h3.200V13H4.900zM9.800 3.800H13V13H9.800zM14.700.8h3.200V13h-3.200z"/><path d="M24.500 5.200a11.500 11.500 0 0 1 16 0M27.300 8.300a7.500 7.500 0 0 1 10.400 0" fill="none" stroke="currentColor" stroke-width="2"/><path d="M32.500 13l-2.700-2.900a3.900 3.900 0 0 1 5.400 0z"/><rect x="48.500" y=".5" width="24" height="12" rx="3.800" fill="none" stroke="currentColor" opacity=".4"/><rect x="50" y="2" width="21" height="9" rx="2.500"/><path d="M74 4.600v4c1-.3 1.600-1.100 1.600-2s-.6-1.700-1.600-2z" opacity=".45"/></svg></div></div><i class="isle" aria-hidden="true"></i></div><div class="words"><h3>Terminal</h3><p>A real session, with the keys your phone's keyboard doesn't have.</p></div></li>
+    <li><div class="phone"><i class="rim" aria-hidden="true"></i><div class="glass"><img loading="lazy" src="images/landing/screen.webp" width="660" height="1435" alt="The Mac's screen showing a code editor and a browser, with a switch to control the Mac"><div class="sb" aria-hidden="true"><b>9:41</b><svg viewBox="0 0 77 13"><path d="M0 8.6h3.2V13H0zM4.9 6.600h3.200V13H4.900zM9.800 3.800H13V13H9.800zM14.700.8h3.200V13h-3.200z"/><path d="M24.500 5.200a11.500 11.500 0 0 1 16 0M27.300 8.300a7.500 7.500 0 0 1 10.400 0" fill="none" stroke="currentColor" stroke-width="2"/><path d="M32.500 13l-2.700-2.900a3.900 3.900 0 0 1 5.400 0z"/><rect x="48.500" y=".5" width="24" height="12" rx="3.800" fill="none" stroke="currentColor" opacity=".4"/><rect x="50" y="2" width="21" height="9" rx="2.500"/><path d="M74 4.600v4c1-.3 1.600-1.100 1.600-2s-.6-1.700-1.600-2z" opacity=".45"/></svg></div></div><i class="isle" aria-hidden="true"></i></div><div class="words"><h3>Screen</h3><p>See it live. Tap to click, type text and send shortcuts.</p></div></li>
+    <li><div class="phone"><i class="rim" aria-hidden="true"></i><div class="glass"><img loading="lazy" src="images/landing/web-apps.webp" width="660" height="1435" alt="Three web apps running on the Mac, each with an Open button"><div class="sb" aria-hidden="true"><b>9:41</b><svg viewBox="0 0 77 13"><path d="M0 8.6h3.2V13H0zM4.9 6.600h3.200V13H4.900zM9.800 3.800H13V13H9.800zM14.700.8h3.200V13h-3.200z"/><path d="M24.500 5.200a11.500 11.500 0 0 1 16 0M27.300 8.300a7.500 7.500 0 0 1 10.400 0" fill="none" stroke="currentColor" stroke-width="2"/><path d="M32.500 13l-2.700-2.900a3.900 3.900 0 0 1 5.400 0z"/><rect x="48.500" y=".5" width="24" height="12" rx="3.800" fill="none" stroke="currentColor" opacity=".4"/><rect x="50" y="2" width="21" height="9" rx="2.500"/><path d="M74 4.600v4c1-.3 1.600-1.100 1.600-2s-.6-1.700-1.600-2z" opacity=".45"/></svg></div></div><i class="isle" aria-hidden="true"></i></div><div class="words"><h3>Web apps</h3><p>Finds what's running on your Mac and opens it on your phone.</p></div></li>
+    <li><div class="phone"><i class="rim" aria-hidden="true"></i><div class="glass"><img loading="lazy" src="images/landing/home.webp" width="660" height="1435" alt="Home screen that says everything is running, with web apps, memory and disk"><div class="sb" aria-hidden="true"><b>9:41</b><svg viewBox="0 0 77 13"><path d="M0 8.6h3.2V13H0zM4.9 6.600h3.200V13H4.900zM9.800 3.800H13V13H9.800zM14.700.8h3.200V13h-3.200z"/><path d="M24.500 5.200a11.500 11.500 0 0 1 16 0M27.300 8.300a7.500 7.500 0 0 1 10.400 0" fill="none" stroke="currentColor" stroke-width="2"/><path d="M32.500 13l-2.700-2.900a3.900 3.900 0 0 1 5.400 0z"/><rect x="48.500" y=".5" width="24" height="12" rx="3.800" fill="none" stroke="currentColor" opacity=".4"/><rect x="50" y="2" width="21" height="9" rx="2.500"/><path d="M74 4.600v4c1-.3 1.600-1.100 1.600-2s-.6-1.700-1.600-2z" opacity=".45"/></svg></div></div><i class="isle" aria-hidden="true"></i></div><div class="words"><h3>Home</h3><p>One look tells you what's running and what needs attention.</p></div></li>
+  </ul>
+
+</div><div class="jump" id="jump" role="group" aria-label="Go to a screen"><button type="button">Terminal</button><button type="button">Screen</button><button type="button">Web apps</button><button type="button">Home</button></div></div></section>
+
+<section><div class="wrap two">
+  <div class="chat" role="group" aria-label="Example chat with the bot">
+    <p class="me">send me the newest PDF in Documents</p>
+    <p class="file"><span>PDF</span><b>invoice-march.pdf</b></p>
+    <p class="me">is the build done?</p>
+    <p>Yes. 28 tests passed and it's waiting for you to confirm the deploy.</p>
+    <p class="me">delete the old invoice</p>
+    <p class="pick" aria-live="polite">Move invoice-feb.pdf to the Trash?<br><button type="button" data-yes="1">Run</button><button type="button">Cancel</button></p>
   </div>
+
+  <div>
+    <h2>Or just ask for it</h2>
+    <p class="soft">Connect your own private Telegram bot for screenshots, commands and files in a chat. Add Claude Code and you can ask in plain words.</p>
+    <p class="soft">Risky steps such as sending, deleting or buying wait for your approval. The bot decides that, not the AI. No such check is perfect, so read before you tap Run.</p>
+    <p class="soft">Both are optional. Claude Code needs a paid Claude plan.</p>
+  </div>
+</div></section>
+
+<section class="facts"><div class="wrap">
+  <h2>Everything it does</h2>
+  <div class="all">
+    <div><h3>Terminal</h3><ul><li>Keeps running when your phone disconnects</li><li>Keys for Esc, Tab, arrows and Ctrl+C</li><li>One tap to answer <code>y</code>, <code>n</code>, 1 or 2</li><li>Resizes to fit your phone</li><li>The same session in the browser and in Telegram</li></ul></div>
+    <div><h3>Screen</h3><ul><li>Live, every 5 or 15 seconds, or paused</li><li>Low data, normal or sharp pictures</li><li>Tap to click or double-click</li><li>Type text and press shortcuts such as ⌘C</li><li>Open any app or website</li><li>Wake the display or turn it off</li></ul></div>
+    <div><h3>Web apps</h3><ul><li>Lists the local servers running on your Mac</li><li>Opens them over HTTPS on your own devices</li><li>Sharing starts and stops with one tap</li><li>Handles Vite's blocked address for new terminals</li></ul></div>
+    <div><h3>Telegram bot</h3><ul><li>Screenshots, clicks and typing</li><li>Run one command, or use the terminal</li><li>Get files from the Mac and send files to it</li><li>Open links and take pictures in the iOS Simulator</li><li>Ask in plain words, with Claude Code</li><li>Sends your dashboard sign-in code</li></ul></div>
+    <div><h3>Staying reachable</h3><ul><li>Keeps the Mac awake while it's plugged in</li><li>Restarts the dashboard and bot if they crash</li><li>Starts again when you log in</li><li>Shows memory, disk and each service's log</li></ul></div>
+    <div><h3>On the Mac</h3><ul><li>A menu bar app that says whether your phone can connect, and what to fix</li><li>A setup guide that ticks off each step</li><li>You choose which apps and folders it may use, on macOS 27.3 and later</li><li>Uninstalls from its own menu</li></ul></div>
+  </div>
+
+</div></section>
+
+<section class="tint"><div class="wrap">
+  <h2>Already have a way in?</h2>
+  <div class="asks">
+    <div><h3>SSH and tmux</h3><p>Great tools, and Mac Ctrl uses tmux itself. It adds the screen, your web apps, files in a chat, and keys that suit a phone.</p></div>
+    <div><h3>Screen sharing</h3><p>Better when you have fast internet and a big display. On a weak signal or a small phone, text and single pictures are easier to live with.</p></div>
+    <div><h3>A cloud machine</h3><p>Good if your work already lives there. This is for the Mac you own, with your files, your simulators and your half-finished branch.</p></div>
+  </div>
+
 </div></section>
 
 <section><div class="wrap">
-  <h2>Try it on your Mac</h2>
-  <p class="soft">If a step gets stuck, open an issue on GitHub. Reports from other Macs help a lot.</p>
-  <a class="btn" href="https://github.com/ani4aniket/mac-control/releases/latest">Download for Mac</a>
+  <h2>Set it up before you leave</h2>
+  <ol class="steps">
+      <li><h3>Open it on your Mac</h3>Drag it to Applications. The first time, macOS asks you to choose Open Anyway in Privacy &amp; Security.</li>
+      <li><h3>Follow the setup guide</h3>It installs what's needed, one step at a time. Allow about 45 minutes, much of it waiting for downloads.</li>
+      <li><h3>Scan the code with your phone</h3>Type the sign-in code and you're in. Add it to your Home Screen to keep it like an app.</li>
+    </ol>
+    <p><a href="setup.html"><b>Read every step, with pictures and fixes</b></a></p>
+    
+  <p class="soft">Before a trip, restart the Mac once and check that your phone still connects. After any restart or power cut, someone has to log in at the Mac first.</p>
+</div></section>
+
+<section class="facts" id="security"><div class="wrap two">
+  <div>
+    <h2>Private to your own devices</h2>
+    <ul class="safe">
+      <li>The dashboard isn't on the public internet. Only devices on your own Tailscale network can open it.</li>
+      <li>Sign-in codes work once, for 5 minutes.</li>
+      <li>The bot obeys one Telegram account: yours.</li>
+      <li>There's no Mac Ctrl account or server. Your settings stay on your Mac.</li>
+      <li>If you use Telegram or Claude, your messages and what they look at on your Mac go to those services.</li>
+    </ul>
+
+  </div>
+  <div class="note">
+    <h3>Know this first</h3>
+    <p>This is an early version. It has been used on only one Mac so far and hasn't had an outside security review.</p>
+    <p>Anyone who gets into your dashboard or your Telegram account can control your Mac. Turn on two-step verification for both Tailscale and Telegram.</p>
+  </div>
+
+</div></section>
+
+<section class="end dark" id="end"><div class="wrap">
+  <h2>Travel light. Keep your Mac.</h2>
+  <p class="lead">It's free, and the code is open. If it helps you on a trip, a star on GitHub helps other developers find it.</p>
+  <div class="acts"><a class="btn" href="https://github.com/ani4aniket/mac-control/releases/latest">Download for Mac</a><a class="btn quiet" href="https://github.com/ani4aniket/mac-control">Star it on GitHub</a></div>
 </div></section>
 </main>
 
-<footer><div class="wrap">
-  <a href="https://github.com/ani4aniket/mac-control">Source code</a><a href="https://github.com/ani4aniket/mac-control/issues">Get help</a><a href="https://github.com/ani4aniket/mac-control/blob/main/LICENSE">MIT license</a>
-  <p>Not affiliated with Apple, Tailscale, Telegram or Anthropic.</p>
+<footer><div class="wrap"><div class="fname"><img src="images/logo.png" alt="" width="36" height="36" loading="lazy"><p><b>Mac Ctrl</b><br>Control your Mac from your phone, wherever you are.</p></div>
+  <a href="setup.html">Setup</a><a href="https://github.com/ani4aniket/mac-control">Source code</a><a href="https://github.com/ani4aniket/mac-control/issues">Get help</a><a href="https://github.com/ani4aniket/mac-control/blob/main/LICENSE">MIT license</a>
+  <p>Not affiliated with Apple, Tailscale, Telegram or Anthropic. Pictures use example projects.</p>
 </div></footer>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+/* The phone beside the situations plays the one you're reading. A new scene always stops the old one. */
+let later = [], text = '', scene = -1;
+const after = (ms, go) => later.push(setTimeout(go, ms)), note = (t) => { $('try').textContent = t; };
+const put = (t) => { text = t; $('out').firstChild.innerHTML = text; }, add = (t) => put(text + t);
+const state = (t, off) => { $('state').textContent = t; $('state').classList.toggle('lost', !!off); $('out').classList.toggle('lost', !!off); };
+const stop = () => { later.forEach(clearTimeout); later = []; };
+$('out').innerHTML = '<span></span>';
+function ask() {
+  stop(); put('$ npm test\n <i>✓</i> 26 passed\n <u>✗</u> 2 failed after the rename\n\n Update the 2 old tests?\n (y/n) ');
+  $('yes').hidden = $('no').hidden = false; $('again').hidden = true; note('Your turn. Tap y or n.');
+}
+function answer(key, steps, end) {
+  $('try').setAttribute('aria-live', 'polite'); stop(); const had = document.activeElement; add(key + '\n'); $('yes').hidden = $('no').hidden = true; $('again').hidden = false;
+  if (had === $('yes') || had === $('no')) $('again').focus({ preventScroll: true });
+  steps.forEach(([ms, line]) => after(ms, () => add(line))); note(end);
+}
+$('yes').onclick = () => answer('y', [[350, ' Updating…\n'], [1100, ' <i>✓</i> 28 passed\n\n$ ']], 'Done. Put the phone away.');
+$('no').onclick = () => answer('n', [[250, ' Nothing was changed.\n\n$ ']], 'Left alone until you get home.');
+$('again').onclick = () => { ask(); $('yes').focus({ preventScroll: true }); };
+const scenes = [
+  ['term', 'Terminal', () => {
+    put('$ npm run build\n Compiling…\n'); note('Going into the tunnel.');
+    after(800, () => { state('No signal', true); note('No signal. The Mac keeps building.'); });
+    after(2500, () => { state('Awake'); add(' <i>✓</i> 214 modules\n <i>✓</i> Built in 41s\n\n$ '); note('Out again, and the build is done.'); });
+  }],
+  ['term', 'Terminal', ask], ['home', 'Home', () => note('Your Mac, from the beach.')], ['site', 'Browser', () => note('Your localhost, on a real phone.')],
+  ['file', 'Telegram', () => note('Straight from the Mac at home.')], ['shot', 'Telegram', () => note('Telegram still gets through.')]];
+function act(n) {
+  if (n === scene) return; scene = n; stop(); $('try').setAttribute('aria-live', 'off'); const [view, title, go] = scenes[n];
+  $('title').textContent = title; state('Awake'); $('state').style.visibility = title === 'Telegram' || title === 'Browser' ? 'hidden' : ''; $('keys').hidden = n !== 1;
+  document.querySelectorAll('.view').forEach((v) => v.classList.toggle('on', v.dataset.view === view)); go();
+}
+const rows = [...document.querySelectorAll('.when div')], small = matchMedia('(max-width:860px)');
+let waiting = false;
+function follow() { /* the last row to pass the reading line is the one you're on, so there is always exactly one */
+  waiting = false; const at = innerHeight * (small.matches ? .8 : .52), box = rows[0].parentElement.getBoundingClientRect();
+  if (box.top > innerHeight || box.bottom < 0) return;
+  const n = Math.max(0, rows.findLastIndex((x) => x.getBoundingClientRect().top <= at));
+  if (n !== scene) { rows.forEach((x, i) => x.classList.toggle('here', i === n)); act(n); }
+}
+const queue = () => { if (!waiting) { waiting = true; requestAnimationFrame(follow); } };
+addEventListener('scroll', queue, { passive: true }); addEventListener('resize', queue); put('$ npm run build\n Compiling…\n'); follow();
+
+/* The chat's last question is real: choose, and it answers. */
+document.querySelectorAll('.pick button').forEach((b) => b.onclick = () => { const p = b.closest('.pick'), yes = b.dataset.yes; p.innerHTML = yes ? 'Moved invoice-feb.pdf to the Trash.' : 'Cancelled. The file is still there.'; p.tabIndex = -1; p.focus({ preventScroll: true }); });
+
+/* Signal: 20 kbps to 20 Mbps. Time is the size divided by the speed, so real connections add some delay. */
+const levels = [[110, '2G', 1, 'Stay in the terminal. It’s only text, so it still keeps up. In Telegram, a short message gets through too.'],
+  [600, 'Slow hotel Wi-Fi', 2, 'Work in the terminal, and take a low data picture when you need to look.'],
+  [3000, '3G', 3, 'Single pictures are comfortable. Set the screen to update every 5 seconds.'],
+  [12000, '4G', 4, 'Watch the screen live and open your web apps as usual.'], [1e9, '5G or good Wi-Fi', 4, 'Everything works, with the sharpest pictures.']];
+function signal() {
+  const kbps = 20 * Math.pow(1000, $('speed').value / 1000), [, name, bars, tip] = levels.find((l) => kbps < l[0]);
+  const rate = kbps < 1000 ? Math.round(kbps / 10) * 10 + ' kbps' : (kbps / 1000).toFixed(kbps < 1e4 ? 1 : 0) + ' Mbps';
+  const got = Math.min(1, kbps / 8 / 130); $('part').style.clipPath = `inset(0 0 ${(100 - got * 100).toFixed(1)}% 0)`; $('share').textContent = got === 1 ? 'all' : Math.max(1, Math.round(got * 100)) + '%';
+  $('name').textContent = name; $('rate').textContent = rate; $('tip').textContent = tip;
+  $('speed').setAttribute('aria-valuetext', name + ', ' + rate);
+  [...$('tower').children].forEach((b, i) => b.classList.toggle('on', i < bars)); $('tower').classList.toggle('last', bars === 1);
+  document.querySelectorAll('#times li').forEach((li) => {
+    const s = li.dataset.kb * 8 / kbps, v = li.querySelector('strong');
+    v.textContent = s < 1 ? 'Under a second' : Math.round(s) + (Math.round(s) === 1 ? ' second' : ' seconds');
+    v.className = s < 2 ? 'quick' : s < 8 ? '' : 'stuck';
+  });
+}
+let held = false; /* once you move the slider yourself, scrolling leaves it alone */
+$('speed').addEventListener('input', () => { held = true; signal(); });
+if (!document.documentElement.classList.contains('fx')) $('speed').value = 135;
+signal();
+
+/* Scroll scenes. Sizes are measured once per layout; scrolling only moves, fades and clips. */
+if (document.documentElement.classList.contains('fx')) {
+  const clamp = (v) => Math.min(1, Math.max(0, v)), part = (p, a, b) => clamp((p - a) / (b - a)), soft = (t) => t * t * (3 - 2 * t), mix = (a, b, t) => a + (b - a) * t;
+  const SLOT = 123.500 / 874; /* where the Mac's picture starts on the phone's screen */
+  const hero = $('hero'), mac = $('mac'), sig = $('signal'), run = $('features'), end = $('end'), claim = $('claim'), bar = $('bar');
+  claim.innerHTML = claim.textContent.split(' ').map((w) => '<span class="off">' + w + '</span>').join(' ');
+  const words = [...claim.children];
+  let m = {}, ticking = false, lastLit = -1, lastSpeed = -1, sy = scrollY, then = 0, onTab = -1;
+  const wheel = matchMedia('(hover:hover) and (pointer:fine)').matches, cards = [...document.querySelectorAll('.strip li')], tabs = [...$('jump').children];
+  const top = (el) => el.getBoundingClientRect().top + scrollY;
+  function measure() {
+    const stage = hero.firstElementChild, vw = document.documentElement.clientWidth, vh = innerHeight;
+    hero.classList.add('pin'); hero.classList.toggle('pin', vh >= Math.max(520, $('intro').offsetTop + $('intro').offsetHeight + 60));
+    const still = !hero.classList.contains('pin'); if (still) [mac, $('intro'), $('pocket'), $('case'), $('caption')].forEach((e) => e.removeAttribute('style'));
+    sig.classList.toggle('pin', vh >= sig.querySelector('.wrap').offsetHeight + 68);
+    run.classList.toggle('pin', vw > 860 && vh >= 560);
+    $('slide').style.transform = '';
+    const travel = run.classList.contains('pin') ? Math.max(0, $('slide').scrollWidth - vw) : 0;
+    run.style.height = travel ? travel + vh + 'px' : '';
+    const W = Math.max(620, Math.min(1120, vw - 48)); mac.style.setProperty('--mac', W + 'px');
+    const kept = $('case').style.transform; $('case').style.transform = 'none';
+    const mid = Math.min(W, (vh - 130) * 16 / 9, vw > 620 ? W : vw * 1.5), shell = $('case'), pic = shell.querySelector('img'), s = stage.getBoundingClientRect(), r = pic.getBoundingClientRect();
+    shell.style.transform = kept;
+    const slotY = r.top - s.top + SLOT * r.height;
+    m = { still, vh, travel, gap: vw > 860 ? vw * .07 : 14, W, from: [(vw - W) / 2, Math.max($('intro').offsetTop + $('intro').offsetHeight + 44, vh * .62), 1], mid: [(vw - mid) / 2, (vh + 56 - mid * 9 / 16) / 2, mid / W], to: [r.left - s.left, slotY, r.width / W],
+      hero: [top(hero), hero.offsetHeight - stage.clientHeight], sig: [top(sig), sig.offsetHeight - vh], run: top(run), end: top(end), endH: end.offsetHeight, sigH: sig.offsetHeight, claim: top(claim), claimH: claim.offsetHeight };
+    cards.forEach((c) => { c.style.transform = ''; c.firstElementChild.style.transform = ''; });
+    const pinned = m.travel > 0, list = cards[0].parentElement;
+    m.cards = pinned ? cards.map((c) => { const r = c.firstElementChild.getBoundingClientRect(); return r.left + r.width / 2; }) : null; m.vw = vw;
+    m.stack = !pinned && vw <= 860 ? { top: top(list), step: cards[0].offsetHeight + 18 } : null;
+    sy = scrollY; draw(sy);
+  }
+  /* A mouse wheel jumps in steps, so the scenes glide to catch up. A finger is already smooth and gets no delay. */
+  function frame(now) {
+    const gap = scrollY - sy, dt = Math.min(50, now - (then || now - 16)); then = now;
+    sy = !wheel || Math.abs(gap) > m.vh * 1.5 || Math.abs(gap) < .5 ? scrollY : sy + gap * (1 - Math.exp(-dt / 65));
+    draw(sy); if (sy !== scrollY) requestAnimationFrame(frame); else { ticking = false; then = 0; }
+  }
+  function draw(y) {
+    const vh = m.vh;
+    let p = clamp((y - m.hero[0]) / m.hero[1]);
+    if (!m.still && y < m.hero[0] + m.hero[1] + vh) {
+      const a = soft(part(p, 0, .3)), b = soft(part(p, .4, .8)), at = (i) => mix(mix(m.from[i], m.mid[i], a), m.to[i], b), gone = part(p, 0, .16);
+      mac.style.transform = `translate3d(${at(0)}px,${at(1)}px,0) scale(${at(2)})`;
+      $('intro').style.opacity = 1 - gone; $('intro').style.transform = `translate3d(0,${-70 * gone}px,0)`; $('intro').style.visibility = gone === 1 ? 'hidden' : '';
+      const ph = part(p, .36, .8), c = part(p, .7, .86);
+      $('pocket').style.visibility = ph > 0 ? 'visible' : ''; $('case').style.transform = `translate3d(0,${(1 - soft(ph)) * vh}px,0)`; $('caption').style.opacity = c; $('caption').style.transform = `translate3d(0,${18 * (1 - soft(c))}px,0)`;
+    }
+    const lit = Math.round(clamp((y + vh * .82 - m.claim) / (m.claimH + vh * .3)) * words.length);
+    if (lit !== lastLit) { words.forEach((w, i) => w.classList.toggle('off', i >= lit)); lastLit = lit; }
+    if (!held) { /* where the scene can't be pinned, the signal drops as it passes */
+      const t = sig.classList.contains('pin') ? part((y - m.sig[0]) / m.sig[1], .06, .86) : part((y + vh - m.sig[0]) / vh, .75, 1.45), v = Math.round(mix(1000, 60, t));
+      if (v !== lastSpeed) { $('speed').value = lastSpeed = v; signal(); }
+    }
+    if (m.travel) {
+      const x = Math.min(m.travel, Math.max(0, y - m.run)); $('slide').style.transform = `translate3d(${-x}px,0,0)`;
+      let best = 0, near = 1e9; m.cards.forEach((c, i) => { const d = Math.abs(c - x - m.vw * .42); if (d < near) { near = d; best = i; } cards[i].firstElementChild.style.transform = `scale(${1 - .12 * soft(clamp(d / (m.vw * .5)))})`; });
+      if (best !== onTab) { onTab = best; tabs.forEach((t, i) => { t.classList.toggle('now-on', i === best); t.setAttribute('aria-pressed', i === best); }); }
+    }
+    if (m.stack) cards.forEach((c, i) => { if (i < cards.length - 1) { const t = clamp((y + 68 - m.stack.top - i * m.stack.step) / m.stack.step); c.style.transform = t ? `scale(${1 - .07 * t})` : ''; } });
+    open(sig, m.sig[0], y, vh); open(end, m.end, y, vh);
+    const under = y + 28; bar.classList.toggle('over', (under > m.sig[0] && under < m.sig[0] + m.sigH) || (under > m.end && under < m.end + m.endH));
+  }
+  /* A black scene arrives as a card and opens to the full width. */
+  function open(el, at, y, vh) {
+    const o = soft(part(y + vh - at, vh * .1, vh * .85));
+    el.style.clipPath = o < 1 ? `inset(0 ${(1 - o) * m.gap}px 0 ${(1 - o) * m.gap}px round ${(1 - o) * 40}px)` : '';
+  }
+  addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(frame); } }, { passive: true });
+  tabs.forEach((t, i) => t.onclick = () => scrollTo({ top: m.run + Math.min(m.travel, Math.max(0, m.cards[i] - m.vw * .42)), behavior: 'smooth' }));
+  let width = 0, height = 0;
+  addEventListener('resize', () => { const h = innerHeight; /* Safari's bar sliding away isn't a new layout */ if (innerWidth !== width || Math.abs(h - height) > 130) { width = innerWidth; height = h; measure(); } });
+  addEventListener('load', measure); new ResizeObserver(() => measure()).observe($('intro')); measure();
+
+  /* A conversation has an order, so the messages arrive in it, once. */
+  const chat = document.querySelector('.chat'); chat.classList.add('wait');
+  [0, 260, 620, 840, 1260, 1480].forEach((d, i) => chat.children[i].style.setProperty('--d', d + 'ms'));
+  new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { chat.classList.remove('wait'); o.disconnect(); } }, { threshold: .35 }).observe(chat);
+  const steps = document.querySelector('.steps'); steps.classList.add('wait');
+  new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { steps.classList.remove('wait'); o.disconnect(); } }, { threshold: .6 }).observe(steps);
+}
+</script>
 </body>
 </html>

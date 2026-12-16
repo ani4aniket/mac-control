@@ -3,28 +3,29 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Set up Mac Control, step by step</title>
-<meta name="description" content="Every step to set up Mac Control on your Mac and phone, with pictures and fixes. No commands to type.">
-<meta name="theme-color" content="#1a1330">
-<link rel="icon" href="images/icon.png">
+<title>Set up Mac Ctrl, step by step</title>
+<meta name="description" content="Every step to set up Mac Ctrl on your Mac and phone, with pictures and fixes. No commands to type.">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="images/logo.png">
 <style>
-:root { --bg:#171127; --card:#211938; --line:#3a2f58; --ink:#f4f1fb; --soft:#bdb3d4; --go:linear-gradient(100deg,#6c4df2,#b53ac4); }
+:root { --bg:#fff; --card:#f5f5f6; --line:#e3e3e6; --ink:#0c0c0e; --soft:#626268; --good:#0c0c0e; }
+@media (prefers-color-scheme:dark) { :root { --bg:#111113; --card:#1a1a1d; --line:#2d2d32; --ink:#f5f5f6; --soft:#a2a2a9; --good:#f5f5f6; } }
 * { box-sizing:border-box; }
 html { scroll-behavior:smooth; scroll-padding-top:24px; }
-body { margin:0; background:var(--bg); color:var(--ink); font:17px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; -webkit-text-size-adjust:100%; }
-a { color:#c3b2ff; }
-:focus-visible { outline:3px solid #c3b2ff; outline-offset:3px; border-radius:6px; }
+body { margin:0; background:var(--bg); color:var(--ink); font:17px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif; -webkit-text-size-adjust:100%; }
+a { color:var(--ink); text-underline-offset:.2em; }
+:focus-visible { outline:3px solid var(--ink); outline-offset:3px; border-radius:6px; }
 img { display:block; max-width:100%; height:auto; }
-code { font:.92em "SF Mono",ui-monospace,Menlo,monospace; background:#33284f; padding:2px 6px; border-radius:6px; }
+code { font:.92em "SF Mono",ui-monospace,Menlo,monospace; background:var(--card); padding:2px 6px; border-radius:6px; }
 .wrap { max-width:1180px; margin:0 auto; padding:0 24px; }
 header .wrap { display:flex; align-items:center; gap:12px; padding-top:20px; padding-bottom:20px; }
 header img { width:34px; border-radius:8px; }
-header .home { flex:1; display:flex; align-items:center; gap:12px; color:var(--ink); font-weight:700; padding:0; }
-header a { color:var(--soft); text-decoration:none; padding:8px 0 8px 14px; }
-header a:hover { color:var(--ink); }
-.top { background:radial-gradient(900px 420px at 80% 0,#43308a 0,transparent 70%); padding:48px 0 52px; border-bottom:1px solid var(--line); }
-h1 { font-size:clamp(34px,5vw,54px); line-height:1.06; letter-spacing:-.03em; margin:0 0 16px; text-wrap:balance; }
-h2 { font-size:clamp(24px,3vw,30px); line-height:1.2; letter-spacing:-.02em; margin:0; display:flex; align-items:center; gap:14px; }
+header .home { flex:1; display:flex; align-items:center; gap:12px; color:var(--ink); font-weight:620; padding:0; }
+header a { color:var(--ink); text-decoration:none; padding:8px 0 8px 14px; }
+header a:hover { text-decoration:underline; }
+.top { padding:clamp(56px,9vw,112px) 0 clamp(48px,7vw,88px); border-bottom:1px solid var(--line); }
+h1 { font-size:clamp(42px,7vw,88px); line-height:1; letter-spacing:-.045em; font-weight:650; max-width:11em; margin:0 0 16px; text-wrap:balance; }
+h2 { font-size:clamp(26px,3.2vw,36px); line-height:1.12; letter-spacing:-.032em; font-weight:640; margin:0; display:flex; align-items:center; gap:14px; }
 h3 { font-size:17px; margin:0 0 6px; }
 p { margin:0 0 14px; }
 .lead { font-size:20px; color:var(--soft); max-width:36em; margin:0; }
@@ -33,40 +34,41 @@ nav { position:sticky; top:0; max-height:100vh; overflow:auto; padding:40px 0; f
 nav ul { list-style:none; margin:0; padding:0; }
 nav li a { display:flex; gap:10px; padding:6px 0; color:var(--soft); text-decoration:none; line-height:1.35; }
 nav li a:hover { color:var(--ink); }
-nav span { flex:none; width:22px; text-align:center; color:#a58cff; font-weight:650; }
+nav span { flex:none; width:22px; text-align:center; color:var(--ink); font-weight:650; }
 nav summary { font-weight:650; cursor:pointer; }
 main { padding:40px 0 80px; min-width:0; }
-.need { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:24px 26px; }
+.need { background:var(--card); border-radius:10px; padding:24px 26px; }
 .need h2,.after h2 { font-size:22px; margin-bottom:10px; }
 .need ul,.after ul { margin:0; padding-left:20px; } .need li,.after li { margin-bottom:8px; }
 article { padding:48px 0; border-bottom:1px solid var(--line); }
-.n { flex:none; width:38px; height:38px; border-radius:50%; background:var(--go); color:#fff; font-size:18px; letter-spacing:0; display:grid; place-items:center; }
+.n { flex:none; width:38px; height:38px; border-radius:50%; background:var(--ink); color:var(--bg); font-size:18px; letter-spacing:0; display:grid; place-items:center; }
 .time { color:var(--soft); font-size:15px; margin:6px 0 18px 52px; }
 .row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,390px); gap:36px; align-items:start; }
 .row.one { grid-template-columns:minmax(0,44em); }
-ol { margin:0 0 18px; padding-left:24px; } ol li { margin-bottom:10px; padding-left:4px; } ol li::marker { color:#a58cff; font-weight:650; }
-.ok { margin-bottom:18px; } .ok b { color:#7fdcb0; }
-.pics { display:grid; gap:16px; } .pics img { border-radius:12px; box-shadow:0 16px 40px rgba(0,0,0,.4); }
+ol { margin:0 0 18px; padding-left:24px; } ol li { margin-bottom:10px; padding-left:4px; } ol li::marker { color:var(--ink); font-weight:650; }
+.ok { margin-bottom:18px; } .ok b { color:var(--good); }
+.pics { display:grid; gap:16px; } .pics img { border-radius:16px; box-shadow:0 0 0 1px var(--line); }
 .stuck { border-top:1px solid var(--line); padding-top:14px; }
-details { margin:0; } .stuck summary { cursor:pointer; padding:7px 0; color:#d9ceff; } .stuck details p { color:var(--soft); margin:0 0 10px 18px; }
+details { margin:0; } .stuck summary { cursor:pointer; padding:7px 0; color:var(--ink); } .stuck details p { color:var(--soft); margin:0 0 10px 18px; }
 dl { display:grid; grid-template-columns:minmax(0,210px) minmax(0,1fr); gap:10px 20px; margin:0; max-width:46em; } dt { font-weight:650; } dd { margin:0; color:var(--soft); }
 .asked { margin-top:20px; }
 .part { margin:52px 0 0; font-size:16px; font-weight:650; color:var(--soft); }
 .after { padding-top:48px; }
+.fname { display:flex; align-items:center; gap:12px; margin-bottom:18px; } .fname img { border-radius:8px; } footer .fname p { margin:0; line-height:1.4; } .fname b { color:var(--ink); font-size:1.15rem; letter-spacing:-.01em; }
 footer { border-top:1px solid var(--line); padding:32px 0 48px; color:var(--soft); font-size:15px; } footer a { margin-right:20px; }
 @media (max-width:1080px) { .row { grid-template-columns:minmax(0,1fr); } .pics { max-width:420px; } }
 @media (max-width:820px) {
   .layout { display:block; }
   dl { grid-template-columns:minmax(0,1fr); gap:2px; } dd { margin-bottom:12px; }
-  nav { position:static; max-height:none; padding:24px 0 0; } nav details { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 18px; } nav ul { margin-top:8px; } nav li a { padding:9px 0; }
+  nav { position:static; max-height:none; padding:24px 0 0; } nav details { background:var(--card); border-radius:10px; padding:14px 18px; } nav ul { margin-top:8px; } nav li a { padding:9px 0; }
   main { padding-top:24px; } article { padding:40px 0; } .time { margin-left:0; }
 }
 @media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
 </style>
 </head>
 <body>
-<header><div class="wrap"><a class="home" href="./"><img src="images/icon.png" alt="" width="34" height="34">Mac Control</a><a href="https://github.com/ani4aniket/mac-control">GitHub</a></div></header>
-<div class="top"><div class="wrap"><h1>Set up Mac Control, step by step</h1>
+<header><div class="wrap"><a class="home" href="./"><img src="images/logo.png" alt="" width="34" height="34">Mac Ctrl</a><a href="https://github.com/ani4aniket/mac-control">GitHub</a></div></header>
+<div class="top"><div class="wrap"><h1>Set up Mac Ctrl, step by step</h1>
 <p class="lead">About 45 minutes, much of it waiting for downloads. The app does the work, and you don't type any commands. You can stop and carry on later.</p></div></div>
 <div class="wrap layout">
 <nav aria-label="Steps"><details open><summary>All steps</summary><ul><li><a href="#asked"><span></span>What you'll be asked for</a></li><li><a href="#download"><span>A</span>Download and open the app</a></li><li><a href="#open-anyway"><span>B</span>Let macOS open it</a></li><li><a href="#move"><span>1</span>Move the app to Applications</a></li><li><a href="#tools"><span>2</span>Install Apple's command line tools</a></li><li><a href="#dashboard"><span>3</span>Set up the dashboard</a></li><li><a href="#extras"><span>4</span>Add the screen and terminal tools</a></li><li><a href="#tailscale"><span>5</span>Connect this Mac to Tailscale</a></li><li><a href="#share"><span>6</span>Share the dashboard with your phone</a></li><li><a href="#phone"><span>7</span>Connect your phone to Tailscale</a></li><li><a href="#permissions"><span>8</span>Allow the permissions</a></li><li><a href="#awake"><span>9</span>Keep this Mac awake</a></li><li><a href="#connect"><span>10</span>Open it on your phone</a></li><li><a href="#telegram"><span>+</span>Connect a Telegram bot</a></li><li><a href="#claude"><span>+</span>Ask in plain words with Claude</a></li><li><a href="#claude-token"><span>+</span>Keep Claude signed in for a year</a></li><li><a href="#settings"><span></span>Telegram bot settings</a></li><li><a href="#after"><span></span>Before you travel</a></li><li><a href="#remove"><span></span>Update or remove it</a></li></ul></details></nav>
@@ -78,7 +80,7 @@ footer { border-top:1px solid var(--line); padding:32px 0 48px; color:var(--soft
 <li>Optional: the Telegram app, and a paid Claude plan to ask in plain words.</li></ul>
 <p style="margin:14px 0 0">This is an early version that has been used on only one Mac so far, so a screen may look a little different on yours. Whoever can sign in to your dashboard or Telegram account can control the Mac. Please read <a href="./#security">who can reach your Mac</a> first.</p></section>
 <section class="need asked" id="asked"><h2>Everything you'll be asked for</h2>
-<p>These are the only things Mac Control needs from you. Each one links to the step that explains it.</p><dl>
+<p>These are the only things Mac Ctrl needs from you. Each one links to the step that explains it.</p><dl>
 <dt>Your Mac's password</dt><dd>For Apple's installers and System Settings. Type it only in windows from Apple or macOS.</dd>
 <dt>A Tailscale account</dt><dd>Free. You make it in <a href="#tailscale">step 5</a> and use the same one on your phone in <a href="#phone">step 7</a>.</dd>
 <dt>A sign-in code</dt><dd>6 characters, to open the dashboard. The app makes one in <a href="#connect">step 10</a>.</dd>
@@ -90,27 +92,27 @@ footer { border-top:1px solid var(--line); padding:32px 0 48px; color:var(--soft
 <article id="download"><h2><span class="n" aria-hidden="true">A</span>Download and open the app</h2>
 <p class="time">About 3 minutes</p>
 <div class="row one"><div>
-<p>Mac Control comes as a disk image, like most Mac apps.</p>
-<ol><li>Open the <a href="https://github.com/ani4aniket/mac-control/releases/latest">latest release</a> on the Mac you want to control, and download the file that ends in <b>.dmg</b> under <b>Assets</b>.</li><li>Open the file from your Downloads folder.</li><li>Drag <b>Mac Control</b> onto the <b>Applications</b> folder next to it.</li><li>Open <b>Applications</b> and double-click <b>Mac Control</b>. macOS will stop it the first time. That's expected, and the next step fixes it.</li></ol>
-<p class="ok"><b>Done when:</b> You see a message that macOS couldn't check Mac Control.</p>
+<p>Mac Ctrl comes as a disk image, like most Mac apps.</p>
+<ol><li>Open the <a href="https://github.com/ani4aniket/mac-control/releases/latest">latest release</a> on the Mac you want to control, and download the file that ends in <b>.dmg</b> under <b>Assets</b>.</li><li>Open the file from your Downloads folder.</li><li>Drag <b>Mac Ctrl</b> onto the <b>Applications</b> folder next to it.</li><li>Open <b>Applications</b> and double-click <b>Mac Ctrl</b>. macOS will stop it the first time. That's expected, and the next step fixes it.</li></ol>
+<p class="ok"><b>Done when:</b> You see a message that macOS couldn't check Mac Ctrl.</p>
 </div></div></article>
 <article id="open-anyway"><h2><span class="n" aria-hidden="true">B</span>Let macOS open it</h2>
 <p class="time">About 2 minutes</p>
 <div class="row one"><div>
 <p>The app isn't registered with Apple yet, so macOS asks you to confirm once. Only do this if you downloaded it from the link above.</p>
-<ol><li>In the message, choose <b>Done</b>. Don't move the app to the Trash.</li><li>Open <b>System Settings</b> and choose <b>Privacy &amp; Security</b>.</li><li>Scroll down to <b>Security</b>. Next to the line about Mac Control, choose <b>Open Anyway</b>.</li><li>Confirm, and enter your Mac's password if asked.</li></ol>
+<ol><li>In the message, choose <b>Done</b>. Don't move the app to the Trash.</li><li>Open <b>System Settings</b> and choose <b>Privacy &amp; Security</b>.</li><li>Scroll down to <b>Security</b>. Next to the line about Mac Ctrl, choose <b>Open Anyway</b>.</li><li>Confirm, and enter your Mac's password if asked.</li></ol>
 <p class="ok"><b>Done when:</b> The Setup guide opens in its own window.</p>
-<div class="stuck"><h3>If it gets stuck</h3><details><summary>There's no Open Anyway button</summary><p>It only shows for about an hour after you try to open the app. Open Mac Control again, then go back to Privacy &amp; Security.</p></details><details><summary>I closed the Setup guide</summary><p>Click the small Mac icon in the menu bar at the top of the screen, then the gear, then <b>Setup guide</b>.</p></details></div>
+<div class="stuck"><h3>If it gets stuck</h3><details><summary>There's no Open Anyway button</summary><p>It only shows for about an hour after you try to open the app. Open Mac Ctrl again, then go back to Privacy &amp; Security.</p></details><details><summary>I closed the Setup guide</summary><p>Click the small Mac icon in the menu bar at the top of the screen, then the gear, then <b>Setup guide</b>.</p></details></div>
 </div></div></article>
 <p class="part">In the Setup guide</p>
 <article id="move"><h2><span class="n" aria-hidden="true">1</span>Move the app to Applications</h2>
 <p class="time">A few seconds</p>
 <div class="row"><div>
-<p>Mac Control has to run from the Applications folder. If you dragged it there, this step is already ticked.</p>
+<p>Mac Ctrl has to run from the Applications folder. If you dragged it there, this step is already ticked.</p>
 <ol><li>Choose <b>Move it</b>. The app copies itself to Applications and opens again from there.</li></ol>
 <p class="ok"><b>Done when:</b> Step 1 has a tick.</p>
-<div class="stuck"><h3>If it gets stuck</h3><details><summary>macOS didn't allow it</summary><p>Drag Mac Control to Applications in Finder instead, then open that copy.</p></details></div>
-</div><div class="pics"><img loading="lazy" src="images/steps/move.png" width="840" height="344" alt="Step 1 in the Setup guide, with the Move it button"></div></div></article>
+<div class="stuck"><h3>If it gets stuck</h3><details><summary>macOS didn't allow it</summary><p>Drag Mac Ctrl to Applications in Finder instead, then open that copy.</p></details></div>
+</div><div class="pics"><picture><source media="(prefers-color-scheme:dark)" srcset="images/steps/dark/move.png"><img loading="lazy" src="images/steps/move.png" width="840" height="348" alt="Step 1 in the Setup guide, with the Move it button"></picture></div></div></article>
 <article id="tools"><h2><span class="n" aria-hidden="true">2</span>Install Apple's command line tools</h2>
 <p class="time">5 to 15 minutes</p>
 <div class="row"><div>
@@ -118,7 +120,7 @@ footer { border-top:1px solid var(--line); padding:32px 0 48px; color:var(--soft
 <ol><li>Choose <b>Install tools</b>.</li><li>A window from Apple appears. Choose <b>Install</b> and accept the licence.</li><li>Wait until it says the software was installed.</li></ol>
 <p class="ok"><b>Done when:</b> Step 2 ticks itself, usually within a minute of finishing.</p>
 <div class="stuck"><h3>If it gets stuck</h3><details><summary>No window appears</summary><p>Look behind your other windows. If it isn't there, choose <b>Install tools</b> again.</p></details><details><summary>It says the software isn't available right now</summary><p>Check your internet connection and try again a little later.</p></details></div>
-</div><div class="pics"><img loading="lazy" src="images/steps/tools.png" width="840" height="344" alt="Step 2 in the Setup guide, with the Install tools button"></div></div></article>
+</div><div class="pics"><picture><source media="(prefers-color-scheme:dark)" srcset="images/steps/dark/tools.png"><img loading="lazy" src="images/steps/tools.png" width="840" height="348" alt="Step 2 in the Setup guide, with the Install tools button"></picture></div></div></article>
 <article id="dashboard"><h2><span class="n" aria-hidden="true">3</span>Set up the dashboard</h2>
 <p class="time">About a minute</p>
 <div class="row"><div>
@@ -126,7 +128,7 @@ footer { border-top:1px solid var(--line); padding:32px 0 48px; color:var(--soft
 <ol><li>Choose <b>Set up</b> and wait. It needs the internet.</li></ol>
 <p class="ok"><b>Done when:</b> Step 3 has a tick.</p>
 <div class="stuck"><h3>If it gets stuck</h3><details><summary>It says something went wrong</summary><p>Choose <b>Show log</b> to see why, check the internet connection, then choose <b>Set up</b> again.</p></details></div>
-</div><div class="pics"><img loading="lazy" src="images/steps/dashboard.png" width="840" height="268" alt="Step 3 in the Setup guide, with the Set up button"></div></div></article>
+</div><div class="pics"><picture><source media="(prefers-color-scheme:dark)" srcset="images/steps/dark/dashboard.png"><img loading="lazy" src="images/steps/dashboard.png" width="840" height="272" alt="Step 3 in the Setup guide, with the Set up button"></picture></div></div></article>
 <article id="extras"><h2><span class="n" aria-hidden="true">4</span>Add the screen and terminal tools</h2>
 <p class="time">5 to 15 minutes</p>
 <div class="row"><div>
@@ -134,7 +136,7 @@ footer { border-top:1px solid var(--line); padding:32px 0 48px; color:var(--soft
 <ol><li>Choose <b>Install Homebrew</b>. It's a large download (about 160 MB), so give it a few minutes.</li><li>Apple's Installer opens. Click <b>Continue</b> through it, choose <b>Install</b>, and type your Mac's password. It has to be an administrator account.</li><li>Go back to the Setup guide. The button now says <b>Install the tools</b>. Choose it and wait a few minutes.</li></ol>
 <p class="ok"><b>Done when:</b> Step 4 has a tick.</p>
 <div class="stuck"><h3>If it gets stuck</h3><details><summary>The button still says Install Homebrew</summary><p>Finish Apple's Installer first, then wait up to a minute.</p></details><details><summary>The tools couldn't be installed</summary><p>Choose <b>Show log</b> and open <code>tools.log</code>. Most often it's the internet connection.</p></details></div>
-</div><div class="pics"><img loading="lazy" src="images/steps/homebrew.png" width="840" height="450" alt="Step 4 before Homebrew is installed, with the Install Homebrew button"><img loading="lazy" src="images/steps/extras.png" width="840" height="314" alt="Step 4 after Homebrew is installed, with the Install the tools button"></div></div></article>
+</div><div class="pics"><picture><source media="(prefers-color-scheme:dark)" srcset="images/steps/dark/homebrew.png"><img loading="lazy" src="images/steps/homebrew.png" width="840" height="454" alt="Step 4 before Homebrew is installed, with the Install Homebrew button"></picture><picture><source media="(prefers-color-scheme:dark)" srcset="images/steps/dark/extras.png"><img loading="lazy" src="images/steps/extras.png" width="840" height="318" alt="Step 4 after Homebrew is installed, with the Install the tools button"></picture></div></div></article>
 <article id="tailscale"><h2><span class="n" aria-hidden="true">5</span>Connect this Mac to Tailscale</h2>
 <p class="time">About 5 minutes</p>
 <div class="row"><div>
@@ -142,7 +144,7 @@ footer { border-top:1px solid var(--line); padding:32px 0 48px; color:var(--soft
 <ol><li>Choose <b>Install Tailscale</b>. When Apple's Installer opens, click through it and type your Mac's password.</li><li>Open <b>Tailscale</b> from Applications.</li><li>Say yes when macOS asks to allow its extension and its VPN configuration.</li><li>Sign in or create a free account, for example with Google or Apple. <b>Remember which account you use.</b> Your phone needs the same one.</li></ol>
 <p class="ok"><b>Done when:</b> Tailscale's menu bar icon says it's connected, and step 5 has a tick.</p>
 <div class="stuck"><h3>If it gets stuck</h3><details><summary>macOS blocked the extension</summary><p>Open <b>System Settings</b>, search for <b>extensions</b>, and allow Tailscale there.</p></details></div>
-</div><div class="pics"><img loading="lazy" src="images/steps/tailscale.png" width="840" height="632" alt="Step 5 in the Setup guide, with the Install Tailscale button"></div></div></article>
+</div><div class="pics"><picture><source media="(prefers-color-scheme:dark)" srcset="images/steps/dark/tailscale.png"><img loading="lazy" src="images/steps/tailscale.png" width="840" height="636" alt="Step 5 in the Setup guide, with the Install Tailscale button"></picture></div></div></article>
 <article id="share"><h2><span class="n" aria-hidden="true">6</span>Share the dashboard with your phone</h2>
 <p class="time">About 2 minutes</p>
 <div class="row"><div>
@@ -150,7 +152,7 @@ footer { border-top:1px solid var(--line); padding:32px 0 48px; color:var(--soft
 <ol><li>Choose <b>Share with my devices</b>.</li><li>The first time, a Tailscale page may open in your browser and ask to turn on HTTPS. Accept it.</li><li>Come back to the Setup guide and choose <b>Share with my devices</b> again.</li></ol>
 <p class="ok"><b>Done when:</b> Step 6 has a tick.</p>
 <div class="stuck"><h3>If it gets stuck</h3><details><summary>No Tailscale page opened</summary><p>Choose <b>Tailscale DNS page</b>, scroll to the bottom and choose <b>Enable HTTPS</b>. Then share again.</p></details><details><summary>Is anything made public?</summary><p>Only your Mac's network name, which appears in a public list of HTTPS certificates. The dashboard itself stays private. If your Mac's name includes your own name, you can rename it in Tailscale first.</p></details></div>
-</div><div class="pics"><img loading="lazy" src="images/steps/share.png" width="840" height="584" alt="Step 6 in the Setup guide, with the Share with my devices button"></div></div></article>
+</div><div class="pics"><picture><source media="(prefers-color-scheme:dark)" srcset="images/steps/dark/share.png"><img loading="lazy" src="images/steps/share.png" width="840" height="592" alt="Step 6 in the Setup guide, with the Share with my devices button"></picture></div></div></article>
 <article id="phone"><h2><span class="n" aria-hidden="true">7</span>Connect your phone to Tailscale</h2>
 <p class="time">About 3 minutes</p>
 <div class="row"><div>
@@ -158,22 +160,22 @@ footer { border-top:1px solid var(--line); padding:32px 0 48px; color:var(--soft
 <ol><li>Scan the code in the Setup guide with your phone's camera, or search for <b>Tailscale</b> in the App Store or Google Play.</li><li>Open Tailscale and allow it to add a VPN configuration.</li><li>Sign in with the <b>same account</b> you used on the Mac.</li></ol>
 <p class="ok"><b>Done when:</b> Your Mac shows up in the Tailscale app on your phone, and step 7 has a tick.</p>
 <div class="stuck"><h3>If it gets stuck</h3><details><summary>The Mac isn't listed on the phone</summary><p>The two are signed in to different accounts. Sign out on the phone and use the Mac's account.</p></details></div>
-</div><div class="pics"><img loading="lazy" src="images/steps/phone.png" width="840" height="542" alt="Step 7 in the Setup guide, with a code that opens Tailscale&#x27;s download page"></div></div></article>
+</div><div class="pics"><picture><source media="(prefers-color-scheme:dark)" srcset="images/steps/dark/phone.png"><img loading="lazy" src="images/steps/phone.png" width="840" height="542" alt="Step 7 in the Setup guide, with a code that opens Tailscale&#x27;s download page"></picture></div></div></article>
 <article id="permissions"><h2><span class="n" aria-hidden="true">8</span>Allow the permissions</h2>
 <p class="time">About 5 minutes</p>
 <div class="row"><div>
 <p>macOS protects your screen, apps and files. Choose what your phone may use.</p>
-<ol><li><b>Screen Recording</b> lets you see the screen. Choose <b>Allow…</b>, then switch on <b>Mac Control</b>.</li><li><b>Accessibility</b> lets you click and type. Choose <b>Allow…</b>. On macOS 27.3 and later it's called <b>System &amp; App Protection Override</b>: choose <b>Choose Apps</b> and pick only the apps you'll use from your phone. On older versions, switch on <b>Mac Control</b>.</li><li><b>Full Disk Access</b> lets you open your files. Choose <b>Allow…</b>. On macOS 27.3 and later, choose <b>Choose Folders</b>, pick your folders, come back and choose <b>I chose folders</b>. On older versions, switch on <b>Mac Control</b>.</li><li>Choose <b>Restart services</b> if that button appears.</li></ol>
+<ol><li><b>Screen Recording</b> lets you see the screen. Choose <b>Allow…</b>, then switch on <b>Mac Ctrl</b>.</li><li><b>Accessibility</b> lets you click and type. Choose <b>Allow…</b>. On macOS 27.3 and later it's called <b>System &amp; App Protection Override</b>: choose <b>Choose Apps</b> and pick only the apps you'll use from your phone. On older versions, switch on <b>Mac Ctrl</b>.</li><li><b>Full Disk Access</b> lets you open your files. Choose <b>Allow…</b>. On macOS 27.3 and later, choose <b>Choose Folders</b>, pick your folders, come back and choose <b>I chose folders</b>. On older versions, switch on <b>Mac Ctrl</b>.</li><li>Choose <b>Restart services</b> if that button appears.</li></ol>
 <p class="ok"><b>Done when:</b> All three have a tick.</p>
-<div class="stuck"><h3>If it gets stuck</h3><details><summary>Mac Control isn't in the list</summary><p>Choose <b>+</b> and pick Mac Control from Applications.</p></details><details><summary>It's switched on but still listed as missing</summary><p>Remove it with <b>–</b>, then add it again with <b>+</b>. This is common after an update.</p></details><details><summary>Clicking doesn't work in one app</summary><p>That app isn't among the ones you chose. Choose <b>Change…</b> in this step, then the <b>info button (i)</b> next to Mac Control, and add it.</p></details><details><summary>Should I give full access instead?</summary><p>Chosen apps and folders are safer. Leave out System Settings and password apps unless you really need them.</p></details></div>
-</div><div class="pics"><img loading="lazy" src="images/steps/permissions.png" width="840" height="1000" alt="Step 8 in the Setup guide, listing the three permissions with their Allow buttons"></div></div></article>
+<div class="stuck"><h3>If it gets stuck</h3><details><summary>Mac Ctrl isn't in the list</summary><p>Choose <b>+</b> and pick Mac Ctrl from Applications.</p></details><details><summary>It's switched on but still listed as missing</summary><p>Remove it with <b>–</b>, then add it again with <b>+</b>. This is common after an update.</p></details><details><summary>Clicking doesn't work in one app</summary><p>That app isn't among the ones you chose. Choose <b>Change…</b> in this step, then the <b>info button (i)</b> next to Mac Ctrl, and add it.</p></details><details><summary>Should I give full access instead?</summary><p>Chosen apps and folders are safer. Leave out System Settings and password apps unless you really need them.</p></details></div>
+</div><div class="pics"><picture><source media="(prefers-color-scheme:dark)" srcset="images/steps/dark/permissions.png"><img loading="lazy" src="images/steps/permissions.png" width="840" height="1008" alt="Step 8 in the Setup guide, listing the three permissions with their Allow buttons"></picture></div></div></article>
 <article id="awake"><h2><span class="n" aria-hidden="true">9</span>Keep this Mac awake</h2>
 <p class="time">A few seconds</p>
 <div class="row"><div>
 <p>A sleeping Mac can't be reached.</p>
 <ol><li>Choose <b>Keep it awake</b>.</li><li>Leave the Mac plugged in. This works only on power.</li><li>On a MacBook, also leave the lid open.</li></ol>
 <p class="ok"><b>Done when:</b> Step 9 has a tick.</p>
-</div><div class="pics"><img loading="lazy" src="images/steps/awake.png" width="840" height="314" alt="Step 9 in the Setup guide, with the Keep it awake button"></div></div></article>
+</div><div class="pics"><picture><source media="(prefers-color-scheme:dark)" srcset="images/steps/dark/awake.png"><img loading="lazy" src="images/steps/awake.png" width="840" height="318" alt="Step 9 in the Setup guide, with the Keep it awake button"></picture></div></div></article>
 <article id="connect"><h2><span class="n" aria-hidden="true">10</span>Open it on your phone</h2>
 <p class="time">About 2 minutes</p>
 <div class="row"><div>
@@ -181,7 +183,7 @@ footer { border-top:1px solid var(--line); padding:32px 0 48px; color:var(--soft
 <ol><li>Make sure Tailscale is on, on your phone.</li><li>Point the phone's camera at the code in the Setup guide and open the link.</li><li>On the Mac, choose <b>Get a sign-in code</b>. Type the 6 characters on your phone.</li><li>To keep it like an app on iPhone, use Safari: choose <b>Share</b>, then <b>Add to Home Screen</b>. You sign in once more inside it, with a new code.</li><li>On the Mac, choose <b>It works on my phone</b>.</li></ol>
 <p class="ok"><b>Done when:</b> You see your dashboard on your phone, and the Setup guide says <b>All set</b>.</p>
 <div class="stuck"><h3>If it gets stuck</h3><details><summary>The page doesn't load</summary><p>Check that Tailscale is on, on both the phone and the Mac, with the same account.</p></details><details><summary>The code doesn't work</summary><p>Each code works once, for 5 minutes. Choose <b>New code</b> and try again.</p></details><details><summary>How do I get a code later, away from the Mac?</summary><p>Send <code>/mac</code> to your Telegram bot, or choose <b>Send me a code</b> on the sign-in page, which sends it to the bot. Without the bot, use the login token below.</p></details><details><summary>What is the login token?</summary><p>A spare way in when you can't get a code. On the Mac, click the menu bar icon, then the gear, then <b>Copy login token</b>, and save it in your password manager. On the sign-in page, choose <b>Use the login token instead</b> and paste it. <b>Do this before you travel if you don't use the bot.</b></p></details></div>
-</div><div class="pics"><img loading="lazy" src="images/steps/connect.png" width="840" height="792" alt="Step 10 in the Setup guide, with an example code to scan and an example sign-in code"></div></div></article>
+</div><div class="pics"><picture><source media="(prefers-color-scheme:dark)" srcset="images/steps/dark/connect.png"><img loading="lazy" src="images/steps/connect.png" width="840" height="796" alt="Step 10 in the Setup guide, with an example code to scan and an example sign-in code"></picture></div></div></article>
 <p class="part">Optional</p>
 <article id="telegram"><h2><span class="n" aria-hidden="true">+</span>Connect a Telegram bot</h2>
 <p class="time">About 10 minutes</p>
@@ -190,7 +192,7 @@ footer { border-top:1px solid var(--line); padding:32px 0 48px; color:var(--soft
 <ol><li><b>Get Telegram.</b> If you don't have it, install the free app on your phone and sign up with your phone number. Then install it on the Mac too, from <a href="https://telegram.org/apps">telegram.org</a>, and sign in with the same number. That way you can copy and paste.</li><li><b>Open BotFather.</b> In the Setup guide, choose <b>Open BotFather</b>. It's Telegram's own tool for making bots, with a blue tick next to its name. Press <b>Start</b>.</li><li><b>Make the bot.</b> Send <code>/newbot</code>. It asks for a name: type anything, such as <b>My Mac</b>. Then it asks for a user name: it must end in <b>bot</b> and nobody may have it yet, such as <b>sams_mac_42_bot</b>.</li><li><b>Copy the bot token.</b> BotFather answers with a token: numbers, a colon, then many letters, like <code>123456789:AAH...</code>. Copy all of it.</li><li><b>Paste it</b> into the Setup guide and choose <b>Next</b>. <b>Keep the token secret.</b> Anyone who has it can read what you send your bot.</li><li><b>Press Start in your bot.</b> Choose <b>Open my bot</b>, or scan the code, then press <b>Start</b> in Telegram.</li><li><b>Confirm it's you.</b> The Setup guide shows your name and asks <b>Is this you?</b> Choose <b>Yes, connect it</b>. Your Telegram ID is filled in for you, and the bot obeys only you.</li></ol>
 <p class="ok"><b>Done when:</b> The bot sends you a message. Send it <code>/help</code> to see what it can do.</p>
 <div class="stuck"><h3>If it gets stuck</h3><details><summary>BotFather says the user name is taken</summary><p>Try another one with numbers in it. It still has to end in <b>bot</b>.</p></details><details><summary>I lost the bot token</summary><p>Send BotFather <code>/mybots</code>, choose your bot, then <b>API Token</b>.</p></details><details><summary>Someone else saw the bot token</summary><p>Send BotFather <code>/revoke</code> and choose your bot. The old token stops working. Put the new one in the dashboard under <b>Services</b>, the Telegram agent's <b>Settings</b>, <b>Bot token</b>, then save and choose <b>Restart</b>.</p></details><details><summary>It says Telegram doesn't know the token</summary><p>Copy it again from BotFather, the whole line with the numbers and the colon.</p></details><details><summary>It keeps waiting for my message</summary><p>Open your own bot, not BotFather, and press <b>Start</b>. If you did that before, send it any message.</p></details><details><summary>It shows someone else's name</summary><p>Choose <b>Not me</b>, then press <b>Start</b> in the bot from your own account.</p></details></div>
-</div><div class="pics"><img loading="lazy" src="images/steps/telegram-token.png" width="840" height="904" alt="The Telegram step, with a box to paste the token"><img loading="lazy" src="images/steps/telegram-start.png" width="840" height="1020" alt="The Telegram step waiting for your first message, with an example code"><img loading="lazy" src="images/steps/telegram-you.png" width="840" height="924" alt="The Telegram step asking Is this you, with an example name"></div></div></article>
+</div><div class="pics"><picture><source media="(prefers-color-scheme:dark)" srcset="images/steps/dark/telegram-token.png"><img loading="lazy" src="images/steps/telegram-token.png" width="840" height="912" alt="The Telegram step, with a box to paste the token"></picture><picture><source media="(prefers-color-scheme:dark)" srcset="images/steps/dark/telegram-start.png"><img loading="lazy" src="images/steps/telegram-start.png" width="840" height="1024" alt="The Telegram step waiting for your first message, with an example code"></picture><picture><source media="(prefers-color-scheme:dark)" srcset="images/steps/dark/telegram-you.png"><img loading="lazy" src="images/steps/telegram-you.png" width="840" height="928" alt="The Telegram step asking Is this you, with an example name"></picture></div></div></article>
 <article id="claude"><h2><span class="n" aria-hidden="true">+</span>Ask in plain words with Claude</h2>
 <p class="time">About 5 minutes</p>
 <div class="row"><div>
@@ -198,7 +200,7 @@ footer { border-top:1px solid var(--line); padding:32px 0 48px; color:var(--soft
 <ol><li>Choose <b>Install Claude Code</b> and wait a minute or two.</li><li>Choose <b>Sign in to Claude</b>. A Terminal window opens, then your browser. You don't need to type anything in the Terminal window.</li><li>Sign in in the browser with the account that has your paid Claude plan, and approve. Then close the Terminal window.</li></ol>
 <p class="ok"><b>Done when:</b> The step has a tick. Try telling your bot: "send me the newest PDF in Documents".</p>
 <div class="stuck"><h3>If it gets stuck</h3><details><summary>The bot says Claude is signed out</summary><p>A normal sign-in ends after a while. On the Mac, open Terminal, run <code>claude auth login</code> and sign in again. To need this only about once a year, use the next step.</p></details></div>
-</div><div class="pics"><img loading="lazy" src="images/steps/claude-install.png" width="840" height="374" alt="The Claude step with the Install Claude Code button"><img loading="lazy" src="images/steps/claude-sign-in.png" width="840" height="404" alt="The Claude step with the Sign in to Claude button"></div></div></article>
+</div><div class="pics"><picture><source media="(prefers-color-scheme:dark)" srcset="images/steps/dark/claude-install.png"><img loading="lazy" src="images/steps/claude-install.png" width="840" height="378" alt="The Claude step with the Install Claude Code button"></picture><picture><source media="(prefers-color-scheme:dark)" srcset="images/steps/dark/claude-sign-in.png"><img loading="lazy" src="images/steps/claude-sign-in.png" width="840" height="408" alt="The Claude step with the Sign in to Claude button"></picture></div></div></article>
 <article id="claude-token"><h2><span class="n" aria-hidden="true">+</span>Keep Claude signed in for a year</h2>
 <p class="time">About 5 minutes</p>
 <div class="row"><div>
@@ -206,7 +208,7 @@ footer { border-top:1px solid var(--line); padding:32px 0 48px; color:var(--soft
 <ol><li>Choose <b>Get a token</b>. A Terminal window opens, then your browser.</li><li>In the browser, sign in with the account that has your paid Claude plan, and approve.</li><li>Go back to the Terminal window. The token is the long line that starts with <code>sk-ant-oat</code>. Copy all of it. <b>It's shown only once and isn't saved for you.</b></li><li>Paste it into the Setup guide and choose <b>Save</b>. The bot restarts by itself.</li><li>Close the Terminal window, and set a reminder to make a new token in 11 months.</li></ol>
 <p class="ok"><b>Done when:</b> The step has a tick, and your bot answers a message in plain words.</p>
 <div class="stuck"><h3>If it gets stuck</h3><details><summary>My Setup guide doesn't have this step</summary><p>It was added in version 2.9. Update the app, or do it by hand: open <b>Terminal</b>, run <code>claude setup-token</code> (or <code>~/.local/bin/claude setup-token</code> if that isn't found) and copy the token. In the dashboard, open <b>Services</b>, then the Telegram agent's <b>Settings</b>. Paste it into <b>Claude Code sign-in token</b>, save, and choose <b>Restart</b>.</p></details><details><summary>It says that doesn't look like a Claude token</summary><p>Copy again from <code>sk-ant-oat</code> to the very end. Line breaks don't matter in the Setup guide.</p></details><details><summary>The bot says the saved token no longer works</summary><p>The year is over, or part of the token was missed. Make a new one and paste it over the old one.</p></details><details><summary>Is the token safe to share?</summary><p>No. Treat it like a password: anyone who has it can use your Claude plan. Don't send it in a chat or an email, and hide it in screenshots. It's saved only on your Mac, in a file that only your account can read.</p></details></div>
-</div><div class="pics"><img loading="lazy" src="images/steps/claude-token.png" width="840" height="752" alt="The Claude token step, with a Get a token button and a box to paste it"></div></div></article>
+</div><div class="pics"><picture><source media="(prefers-color-scheme:dark)" srcset="images/steps/dark/claude-token.png"><img loading="lazy" src="images/steps/claude-token.png" width="840" height="760" alt="The Claude token step, with a Get a token button and a box to paste it"></picture></div></div></article>
 <section class="after" id="settings"><h2>Telegram bot settings</h2>
 <p>You don't need to change any of these. The app fills in what's needed. To see them, open the dashboard, then <b>Services</b>, then the Telegram agent's <b>Settings</b>. Choose <b>Save</b>, then <b>Restart</b>.</p><dl>
 <dt>Claude model for direct chat</dt><dd>Haiku is fastest and uses least of your plan. Sonnet is the usual choice. Opus is strongest and uses most.</dd>
@@ -233,7 +235,7 @@ footer { border-top:1px solid var(--line); padding:32px 0 48px; color:var(--soft
 <p><b>Remove:</b> click the menu bar icon, then the gear, then <b>Uninstall…</b>. Your setup is kept unless you tick the box to delete it too. Don't do this while you're away, because your phone loses access at once.</p></section>
 <section class="after"><h2>Still stuck?</h2><p>Open an <a href="https://github.com/ani4aniket/mac-control/issues">issue on GitHub</a> with the step number, your macOS version and what you saw. Hide any tokens, codes and addresses in pictures first.</p></section>
 </main></div>
-<footer><div class="wrap"><a href="./">Home</a><a href="https://github.com/ani4aniket/mac-control/releases/latest">Download</a><a href="https://github.com/ani4aniket/mac-control">Source code</a></div></footer>
+<footer><div class="wrap"><div class="fname"><img src="images/logo.png" alt="" width="36" height="36" loading="lazy"><p><b>Mac Ctrl</b><br>Control your Mac from your phone, wherever you are.</p></div><a href="./">Home</a><a href="https://github.com/ani4aniket/mac-control/releases/latest">Download</a><a href="https://github.com/ani4aniket/mac-control">Source code</a></div></footer>
 <script>if (innerWidth <= 820) document.querySelector('nav details').open = false;</script>
 </body>
 </html>
