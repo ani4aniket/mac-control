@@ -115,6 +115,17 @@ extension Model {
         }
     }
 
+    func installVoice() {
+        perform("voice", logs: logsFolder, keep: true) {
+            if tool("whisper-cli") == nil {
+                guard let brew = tool("brew") else { return "Install Homebrew first." }
+                let out = sh(brew, ["install", "whisper-cpp"], env: ["NONINTERACTIVE": "1", "HOMEBREW_NO_ENV_HINTS": "1"], timeout: 1800).1
+                guard tool("whisper-cli") != nil else { writeLog(out, "voice.log"); return "Whisper couldn't be installed. voice.log says why." }
+            }
+            return Voice.download()
+        }
+    }
+
     /// Signing in needs a terminal window, so open one that already runs it.
     func signInToClaude() {
         runClaude("auth login", window: "Sign in to Claude", first: "Your browser opens so you can sign in to Claude.", last: "You can close this window.")

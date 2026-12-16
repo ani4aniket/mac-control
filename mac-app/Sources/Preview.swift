@@ -120,7 +120,7 @@ import SwiftUI
     }
     func fresh(_ f: (inout Snapshot) -> Void) -> Snapshot {
         with { $0.dashboardInstalled = false; $0.dashboard = .off; $0.telegramInstalled = false; $0.telegram = .off; $0.keepAwake = .off; $0.net = Tailnet()
-               $0.missing = Permission.allCases; $0.hasBrew = false; $0.hasTmux = false; $0.hasCliclick = false; $0.hasClaude = false; f(&$0) }
+               $0.missing = Permission.allCases; $0.hasBrew = false; $0.hasTmux = false; $0.hasCliclick = false; $0.hasClaude = false; $0.hasVoice = false; f(&$0) }
     }
     func on(_ s: inout Snapshot) { s.dashboardInstalled = true; s.dashboard = .on }
     let guides: [(String, Model)] = [
@@ -160,6 +160,10 @@ import SwiftUI
         ("claude-install", .claude, open { $0.hasClaude = false; $0.claudeSignedIn = false }),
         ("claude-sign-in", .claude, open { $0.claudeSignedIn = false }),
         ("claude-token", .claudeToken, open { _ in }),
+        ("voice", .voice, open { $0.hasVoice = false }),
+        ("voice-working", .voice, open({ $0.hasVoice = false }) { $0.busy = ["voice"] }),
+        ("voice-homebrew", .voice, open { $0.hasVoice = false; $0.hasBrew = false }),
+        ("voice-no-bot", .voice, open { $0.telegramInstalled = false; $0.telegram = .off }),
         ("claude-token-saved", .claudeToken, open { $0.claudeToken = true }),
     ]
     for (name, step, m) in steps {

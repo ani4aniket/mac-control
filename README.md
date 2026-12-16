@@ -35,6 +35,7 @@ You need a Mac with macOS 14 or later, its administrator password, a phone, and 
 | Clicking, typing and the terminal | [Homebrew](https://brew.sh), `cliclick`, `tmux` |
 | The private connection to your phone | [Tailscale](https://tailscale.com) |
 | Asking in plain words (optional) | [Claude Code](https://claude.com/claude-code), which needs a paid Claude plan |
+| Voice control (optional) | [Whisper](https://github.com/ggml-org/whisper.cpp) and its speech model (574 MB) |
 
 ### What you'll be asked for
 

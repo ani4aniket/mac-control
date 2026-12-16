@@ -3,10 +3,10 @@ import SwiftUI
 
 enum Step: String, CaseIterable, Identifiable {
     case move, tools, setUp, extras, tailscale, share, phone, permissions, awake, connect   // needed
-    case telegram, claude, claudeToken                                                      // optional
+    case telegram, claude, claudeToken, voice                                               // optional
     var id: String { rawValue }
     static let needed: [Step] = [.move, .tools, .setUp, .extras, .tailscale, .share, .phone, .permissions, .awake, .connect]
-    static let optional: [Step] = [.telegram, .claude, .claudeToken]
+    static let optional: [Step] = [.telegram, .claude, .claudeToken, .voice]
 
     var title: String {
         switch self {
@@ -23,6 +23,7 @@ enum Step: String, CaseIterable, Identifiable {
         case .telegram: return "Telegram bot"
         case .claude: return "Ask in plain words with Claude"
         case .claudeToken: return "Keep Claude signed in for a year"
+        case .voice: return "Voice control"
         }
     }
 
@@ -41,6 +42,7 @@ enum Step: String, CaseIterable, Identifiable {
         case .telegram: return s.telegramInstalled
         case .claude: return s.hasClaude && (s.claudeSignedIn || s.claudeToken)
         case .claudeToken: return s.claudeToken
+        case .voice: return s.hasVoice
         }
     }
 
@@ -90,6 +92,10 @@ enum Step: String, CaseIterable, Identifiable {
                                    "Go back to the window. The token is the long line that starts with **sk-ant-oat**. Copy all of it. It's shown only once.",
                                    "Paste it here and choose **Save**. The bot restarts by itself. Then close the window, and send your bot a message to try it.",
                                    "Keep it secret: anyone who has it can use your Claude plan."]
+        case .voice: return ["Say what you want instead of typing. Send your bot a voice message, or open **Screen** in the dashboard and turn on **Talk to the agent**. This needs the Telegram bot and Claude above.",
+                             "macOS 26 or newer can already listen. This adds **Whisper**, a free second listener that helps with names and accents. An older macOS needs it.",
+                             s.hasBrew ? "Choose **Install Whisper**. It comes from Homebrew, then its speech model is downloaded (574 MB)." : "It comes from **Homebrew**, so choose **Install Homebrew** first. Apple's Installer opens: click through it and type this Mac's password.",
+                             "Both listen on this Mac. What you said goes to Claude as text. Voice messages also pass through Telegram."]
         }
     }
 }
@@ -250,6 +256,11 @@ struct StepRow: View {
         case .claudeToken:
             if snap.telegramInstalled && snap.hasClaude { ClaudeTokenForm(model: model, saved: snap.claudeToken) }
             else { Text("Set up the Telegram bot and Claude above first.").foregroundStyle(Color.fault) }
+        case .voice:
+            if !done {
+                GuideButton(title: snap.hasBrew ? "Install Whisper" : "Install Homebrew", working: !model.busy.isEmpty) { if snap.hasBrew { model.installVoice() } else { model.install(.homebrew) } }
+                if model.busy.contains("voice") { TimelineView(.periodic(from: .now, by: 1)) { _ in Text(Voice.progress).font(.system(size: 11)).foregroundStyle(Color.soft).monospacedDigit() } }
+            } else if !snap.telegramInstalled || !snap.hasClaude { Text("Whisper is ready. Set up the Telegram bot and Claude above to use it.").foregroundStyle(Color.soft).fixedSize(horizontal: false, vertical: true) }
         }
     }
     @ViewBuilder private func main(_ title: String, _ fix: Fix, ready: Bool = true, wait: String = "") -> some View {
