@@ -92,7 +92,7 @@ enum Step: String, CaseIterable, Identifiable {
                                    "Go back to the window. The token is the long line that starts with **sk-ant-oat**. Copy all of it. It's shown only once.",
                                    "Paste it here and choose **Save**. The bot restarts by itself. Then close the window, and send your bot a message to try it.",
                                    "Keep it secret: anyone who has it can use your Claude plan."]
-        case .voice: return ["Say what you want instead of typing. Send your bot a voice message, or open **Screen** in the dashboard and turn on **Talk to the agent**. This needs the Telegram bot and Claude above.",
+        case .voice: return ["Say what you want instead of typing. Send your bot a voice message, or open **Screen** in the dashboard and tap the microphone next to **Talk to the agent**. This needs the Telegram bot and Claude above.",
                              "This adds **Whisper**, a free program that turns speech into text. Without it, macOS 26 or newer listens itself, and an older macOS can't listen at all.",
                              s.hasBrew ? "Choose **Install Whisper**. It comes from Homebrew, then its speech model is downloaded (574 MB)." : "It comes from **Homebrew**, so choose **Install Homebrew** first. Apple's Installer opens: click through it and type this Mac's password.",
                              "The listening happens on this Mac. The bot shows you what it heard. What you said goes to Claude as text. Voice messages also pass through Telegram."]

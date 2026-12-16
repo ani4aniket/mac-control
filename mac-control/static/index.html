@@ -14,7 +14,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="/static/icons/icon-192.png?v=6">
 <meta name="apple-mobile-web-app-title" content="Mac Ctrl">
 <title>Mac Ctrl</title>
-<link rel="stylesheet" href="/static/style.css?v=6">
+<link rel="stylesheet" href="/static/style.css?v=7">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -27,6 +27,7 @@
   <symbol id="i-logs" viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></symbol>
   <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
   <symbol id="i-more" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.5"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/><path class="slash" d="M4 4l16 16"/></symbol>
   <symbol id="i-go" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
   <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4l9 16H3zM12 10v4M12 17h.01"/></symbol>
@@ -169,8 +170,8 @@
         <svg class="ptr" id="ptr" viewBox="0 0 20 28" aria-hidden="true" hidden><path d="M2 2v20.5l5-4.6 3.5 8 4-1.8-3.5-7.8h6.8z"/></svg></div></div>
       <div id="shotErr"></div>
       <div class="list">
-        <div class="item"><span class="t"><b id="tkL">Talk to the agent</b><small id="talkHint">Say what you want done, and it does it.</small></span>
-          <span class="switch"><input type="checkbox" id="talkToggle" autocomplete="off" aria-labelledby="tkL"><span></span></span></div>
+        <div class="item"><span class="t"><b>Talk to the agent</b><small id="talkHint">Microphone off. Tap it and say what you want done.</small></span>
+          <button class="mic" id="mic" aria-label="Microphone" aria-pressed="false" aria-describedby="talkHint"><svg class="i"><use href="#i-mic"/></svg></button></div>
         <div class="talk" id="talk" hidden>
           <div class="talk-now"><i id="talkDot" aria-hidden="true"></i><span id="talkNow" role="status"></span></div>
           <div id="talkLog" aria-live="polite"></div>
@@ -1058,8 +1059,12 @@ const EAR = `registerProcessor('ear', class extends AudioWorkletProcessor {
 })`;
 const talk = {
   ws: null, on: false, before: [], speaking: false, loud: 0, quiet: 0, length: 0, noise: 0.004, busy: 0,
+  button() {
+    $('#mic').setAttribute('aria-pressed', this.on);
+    $('#talkHint').textContent = this.on ? 'Microphone on. Tap it to turn it off.' : 'Microphone off. Tap it and say what you want done.';
+  },
   async start() {
-    this.on = true; this.before = []; this.speaking = false; this.loud = this.quiet = this.busy = 0; this.noise = 0.004;
+    this.on = true; this.button(); this.before = []; this.speaking = false; this.loud = this.quiet = this.busy = 0; this.noise = 0.004;
     $('#talk').hidden = false; $('#talkLog').innerHTML = ''; this.say('Starting…');
     try {
       if (!navigator.mediaDevices) throw new Error('The microphone only works on the https address of this dashboard.');
@@ -1075,7 +1080,11 @@ const talk = {
       this.open();
       if (navigator.wakeLock) navigator.wakeLock.request('screen').then((l) => { if (this.on) this.awake = l; else l.release(); }, () => {});
     } catch (err) {
-      this.stop(err.name === 'NotAllowedError' ? 'This page may not use the microphone. Allow it in the browser’s settings for this website, then try again.' : err.message);
+      this.stop({
+        NotAllowedError: 'This page may not use the microphone. Allow it in the browser’s settings for this website, then try again.',
+        NotFoundError: 'This device has no microphone. Connect one, or open the dashboard on your phone.',
+        NotReadableError: 'The microphone didn’t start. Another app may be using it. Close that app, then try again.',
+      }[err.name] || err.message);
     }
   },
   open() {
@@ -1126,7 +1135,7 @@ const talk = {
   },
   stop(why) {
     if (!this.on && !why) return;
-    this.on = this.ready = this.speaking = false; $('#talkToggle').checked = false;
+    this.on = this.ready = this.speaking = false; this.button();
     const ws = this.ws; this.ws = null; if (ws) ws.close();
     if (this.mic) this.mic.getTracks().forEach((t) => { t.onended = null; t.stop(); }); this.mic = null;
     if (this.ctx) this.ctx.close(); this.ctx = null;
@@ -1135,7 +1144,7 @@ const talk = {
     $('#talk').classList.toggle('off', !!why);
   },
 };
-$('#talkToggle').addEventListener('change', (e) => { if (e.target.checked) { $('#talk').classList.remove('off'); talk.start(); } else talk.stop(); });
+$('#mic').addEventListener('click', () => { if (talk.on) talk.stop(); else { $('#talk').classList.remove('off'); talk.start(); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden) talk.stop(); });
 setInterval(() => talk.send({ t: 1 }), 5000);  // keeps the line open
 

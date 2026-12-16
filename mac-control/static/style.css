@@ -274,6 +274,12 @@ dialog.ask p { margin: 0 0 14px; }
 }
 
 /* talk */
+.mic { width: 48px; height: 48px; flex: none; display: grid; place-items: center; border: 1px solid var(--edge); border-radius: 50%; background: transparent;
+  color: var(--muted); cursor: pointer; transition: transform 160ms var(--out), background-color 160ms ease, color 160ms ease; }
+.mic svg { width: 23px; height: 23px; }
+.mic:active { transform: scale(.95); }
+.mic[aria-pressed=true] { background: var(--live); border-color: var(--live); color: #fff; --slash: 0; }
+.slash { opacity: var(--slash, 1); }
 .talk { padding: 4px 18px 16px; }
 .talk-now { display: flex; align-items: center; gap: 14px; min-height: 40px; font-size: 15px; color: var(--muted); }
 .talk-now i { width: 14px; height: 14px; margin: 0 5px; border-radius: 50%; background: var(--live); flex: none; transition: transform 80ms linear; }
