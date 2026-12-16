@@ -33,7 +33,8 @@ NODE_BIN="${NODE_BIN:+$(dirname "$NODE_BIN")}"
 if [[ -z "$NODE_BIN" ]]; then NODE_BIN="$(print -l $HOME/.nvm/versions/node/v*/bin(N) | sort -V | tail -1)"; fi
 
 # Run through "Mac Ctrl.app" when installed, so the service gets the app's macOS permissions
-MC_APP="/Applications/Mac Ctrl.app/Contents/MacOS/Mac Ctrl"
+MC_APP="${MC_APP:-}/Contents/MacOS/Mac Ctrl"   # the app that started this installer, or else the usual one
+[[ -x "$MC_APP" ]] || MC_APP="/Applications/Mac Ctrl.app/Contents/MacOS/Mac Ctrl"
 RUNNER=""
 [[ -x "$MC_APP" ]] && RUNNER="<string>$MC_APP</string><string>--run</string>"
 

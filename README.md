@@ -13,7 +13,7 @@
 - **Terminal:** a real terminal session that keeps running when your phone disconnects.
 - **Web apps:** open the sites you're developing on the Mac, privately, on your phone.
 - **Telegram bot (optional):** screenshots, commands, files and clicks from a chat. With Claude Code, you can ask in plain words.
-- **Menu bar app:** tells you whether your phone can reach the Mac and, if not, which button fixes it. Keeps the Mac awake and restarts anything that crashes.
+- **Menu bar app:** tells you whether your phone can reach the Mac and, if not, which button fixes it. Keeps the Mac awake and restarts anything that crashes. An orange dot on its icon means something needs a look, and a red one means nothing can reach this Mac.
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-dark.png"><img src="docs/images/dashboard.png" width="760" alt="The dashboard in a browser: everything is running, with web apps, services, memory and disk"></picture></p>
 
@@ -75,29 +75,120 @@ Found a security problem? See [SECURITY.md](SECURITY.md).
 | [`mac-control/`](mac-control) | The dashboard (Python, Flask) |
 | [`telegram-agent/`](telegram-agent) | The Telegram bot (Python). [All commands](telegram-agent/README.md) |
 | `mac-remote.sh` | Start, stop and check the services from a terminal |
-| [`docs/`](docs) | The landing page |
+| [`docs/`](docs) | The website and setup page |
+| [`pictures/`](pictures) | Makes the pictures for the website and this page |
 
 Settings stay on your Mac, in `~/.mac-control` and `~/.tg-agent`.
 
-## Build it yourself
+## For developers
 
-Needs Xcode 27.3 or later.
+### 1. What you need
+
+- A Mac with macOS 14 or later
+- [Xcode](https://developer.apple.com/xcode/) 27.3 or later. Open it once, so it can finish installing
+- Git and Python 3, which come with Xcode
+
+For the features that use them: [Homebrew](https://brew.sh) with `tmux` and `cliclick`, [Tailscale](https://tailscale.com), a Telegram bot, and [Claude Code](https://claude.com/claude-code). The app's Setup guide installs or sets up each one, so you don't need them to build.
+
+### 2. Get the code
 
 ```bash
 git clone https://github.com/ani4aniket/mac-control.git
 cd mac-control
+```
+
+### 3. Make a certificate, once
+
+```bash
+./mac-app/dev.sh --cert
+```
+
+This puts a certificate called "Mac Ctrl Dev" in your keychain. Without it everything still works, but macOS forgets the app's permissions after every build.
+
+### 4. Build and open it
+
+```bash
+./mac-app/dev.sh
+```
+
+This installs **Mac Ctrl (dev)** in Applications and opens it. The first time, macOS may ask whether `codesign` may use the certificate: enter your Mac's password and choose **Always Allow**.
+
+Mac Ctrl (dev) is a separate app with its own permissions, so you can keep the released **Mac Ctrl** installed. They share one setup (`~/.mac-control` and `~/.tg-agent`), so opening one closes the other, and changes you make in one show up in both.
+
+### 5. Set it up
+
+Follow the **Setup guide** that opens, or choose it in the gear menu. It's the same one everybody gets, so [every step with pictures](https://ani4aniket.github.io/mac-control/setup.html) applies to you too. Allow the permissions for **Mac Ctrl (dev)**. For the bot, make one of your own with [@BotFather](https://t.me/BotFather): two copies can't share a bot token.
+
+### 6. Change something
+
+```bash
+./mac-app/dev.sh --watch
+```
+
+Each time you save a file, this builds the app again, updates the installed dashboard and bot, restarts them if they're on, and opens the app. Press Ctrl+C to stop. If a build fails, the last one that worked stays open.
+
+| To change | Edit |
+|---|---|
+| The menu bar app and Setup guide | `mac-app/Sources/`. [What each file holds](mac-app/README.md#code) |
+| The dashboard's pages | `mac-control/static/`. Reload the page to see it |
+| What the dashboard can do | `mac-control/app.py` |
+| Bot commands and terminal | `telegram-agent/bot.py` |
+| How Claude is asked, and which steps need approval | `telegram-agent/chat.py` |
+| The website and setup page | `docs/`. Open the HTML file in a browser |
+
+To see the dashboard with made-up data, without installing anything, run this and open <http://127.0.0.1:8970/?tab=home>:
+
+```bash
+P=8970 STATIC=mac-control/static python3 pictures/demo.py
+```
+
+### 7. Check it
+
+There are no automated tests yet. Before you send a change:
+
+```bash
+python3 -m py_compile mac-control/app.py telegram-agent/bot.py telegram-agent/chat.py
+./mac-app/build.sh --preview /tmp/mac-ctrl-pictures
+```
+
+The first finds mistakes in the Python code. The second draws every state of the app as a picture, so you can look them over. Then try what you changed in Mac Ctrl (dev), from your phone too if it matters there.
+
+### 8. Make the disk image
+
+```bash
 ./mac-app/build.sh
 ```
 
-This makes the app and disk image in `mac-app/build/` and changes nothing else. See [mac-app/README.md](mac-app/README.md) for installing your build and signing it.
+This makes `mac-app/build/Mac Ctrl <version>.dmg`, for Apple silicon and Intel, and installs nothing. Stop `dev.sh --watch` first, because both use the `build` folder. The build stops if your user name or one of your sign-in values ended up in the app.
 
-## Remove it
+For a new release, raise both numbers in `mac-app/Info.plist` first: `CFBundleShortVersionString` is the version people see, and `CFBundleVersion` has to go up for installed copies to update their dashboard and bot. [Signing with an Apple Developer account](mac-app/README.md#build-it).
 
-Gear menu > **Uninstall…**. Your setup is kept unless you tick the box to delete it too. Tailscale, Homebrew and Claude Code stay.
+### When something doesn't work
+
+| Problem | Try |
+|---|---|
+| Is everything running? | `./mac-remote.sh status` |
+| Restart the dashboard and bot | `./mac-remote.sh restart` |
+| What the dashboard says | `tail -f ~/.mac-control/logs/err.log` |
+| What the bot says | `tail -f ~/.tg-agent/logs/out.log ~/.tg-agent/logs/err.log` |
+| A permission is on, but still listed as missing | Switch it off and on again in System Settings > Privacy & Security, then choose **Restart** in the app |
+| macOS asks for the permissions after every build | Run `./mac-app/dev.sh --cert`, build again, and allow them once more |
+
+### Send your change
+
+Fork the repository, make a branch and open a pull request that says what changed and how you tried it. Never commit `.env` files, tokens, sign-in codes or your own addresses.
+
+## Quit or remove it
+
+Gear menu > **Quit…** stops everything, so your phone can't reach the Mac until you open Mac Ctrl on it again. That turns back on what was on.
+
+Gear menu > **About Mac Ctrl** > **Uninstall…**. Your setup is kept unless you tick the box to delete it too. Tailscale, Homebrew and Claude Code stay.
 
 ## Help and contributing
 
 Open an [issue](https://github.com/ani4aniket/mac-control/issues) with your macOS version and what you saw. Reports from other Macs, especially Intel ones and older macOS versions, are very welcome. Remove tokens, codes and addresses from screenshots and logs first.
+
+To change the code, start with [For developers](#for-developers).
 
 ## License
 

@@ -15,6 +15,7 @@ func sh(_ path: String, _ args: [String], env extra: [String: String] = [:], tim
     p.arguments = args
     var env = ProcessInfo.processInfo.environment
     env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+    if runsFromApplications { env["MC_APP"] = Bundle.main.bundlePath }  // the installers make the services run through it
     env.merge(extra) { $1 }
     p.environment = env
     p.standardInput = FileHandle.nullDevice

@@ -57,6 +57,8 @@ struct Reach: Equatable {
     var detail = ""
     var button = "Open dashboard"
     var fix: Fix?    // what the button repairs. Without one, it opens the dashboard.
+    var unreachable = false   // it was set up, but neither the dashboard nor the bot can be used from away now
+    var color: Color { ok ? .live : unreachable ? .alarm : .amber }
 
     init(_ s: Snapshot) {
         func stop(_ symbol: String, _ title: String, _ detail: String, _ button: String, _ fix: Fix) {
@@ -103,6 +105,9 @@ struct Reach: Equatable {
                 detail = "Turn on Tailscale on your \(phone) to connect."
             }
         }
+        // Only for a Mac that was set up. One that starts again by itself, or isn't set up yet, just needs a look.
+        let noDashboard = s.net.state == .off || s.net.state == .on && (s.dashboard == .off || s.dashboard == .on && !s.dashboardAnswering)
+        unreachable = s.inApplications && s.dashboardInstalled && !s.telegramOn && noDashboard
     }
 }
 
@@ -136,6 +141,7 @@ enum Switch: String, CaseIterable, Identifiable {
     @Published var claudeToken = ""                 // being pasted in the guide
     var botWait: Task<Void, Never>?
     var showGuide: ((Step?) -> Void)?
+    var showAbout: (() -> Void)?
     var onChange: ((Snapshot) -> Void)?
     private var reading = false
 

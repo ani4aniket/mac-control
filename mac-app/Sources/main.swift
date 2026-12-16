@@ -15,13 +15,14 @@ import SwiftUI
 let home = FileManager.default.homeDirectoryForCurrentUser.path
 let uid = getuid()
 let appBinary = Bundle.main.executablePath ?? CommandLine.arguments[0]
+let appName = Bundle.main.infoDictionary?["CFBundleName"] as? String ?? "Mac Ctrl"  // "Mac Ctrl (dev)" when built with dev.sh
 
 // ------------------------------------------------------------------ service runner mode
 if CommandLine.arguments.count >= 3, CommandLine.arguments[1] == "--run" {
     let child = Process()
     child.executableURL = URL(fileURLWithPath: CommandLine.arguments[2])
     child.arguments = Array(CommandLine.arguments.dropFirst(3))
-    child.environment = ProcessInfo.processInfo.environment
+    child.environment = ProcessInfo.processInfo.environment.merging(["MC_APP": Bundle.main.bundlePath]) { $1 }  // whose permissions it has
     child.currentDirectoryURL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
     // stdout/stderr are inherited, so launchd's log files keep working
     var sources: [DispatchSourceSignal] = []

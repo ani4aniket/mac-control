@@ -20,7 +20,7 @@ START HERE
 
    Every step with pictures: https://ani4aniket.github.io/mac-control/setup.html
 
-   Closed it? Click the small Mac mini icon in the menu bar, then the gear, then Setup guide.
+   Closed it? Click the small ctrl key icon in the menu bar, then the gear, then Setup guide.
 
 
 GOOD TO KNOW
@@ -32,8 +32,12 @@ GOOD TO KNOW
 - A newer version of the app needs its permissions allowed again.
 
 
-REMOVE IT
+QUIT OR REMOVE IT
 
-Click the Mac mini icon in the menu bar, then the gear, then Uninstall.
+Quit is in the same gear menu. It stops everything, so your phone can't reach
+this Mac until you open Mac Ctrl here again.
+
+Click the ctrl key icon in the menu bar, then the gear, then About
+Mac Ctrl, then Uninstall at the bottom.
 Your setup is kept in case you come back, unless you tick the box to delete it too.
 Tailscale, Homebrew and Claude Code stay, because other things may use them.

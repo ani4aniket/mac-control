@@ -21,6 +21,19 @@ import SwiftUI
         print(uninstall(app: URL(fileURLWithPath: CommandLine.arguments[2]), everything: CommandLine.arguments.contains("--everything")) ?? "ok")
         exit(0)
     }
+    if folder == "--quit-all" || folder == "--reopen" {  // only ever on test services in a pretend home
+        let env = ProcessInfo.processInfo.environment
+        guard env["MC_LABEL"] != nil, env["MC_TMUX"] != nil, home.contains("scratchpad") else { print("refused"); exit(1) }
+        if folder == "--reopen" { startWhatQuitStopped(); print("reopened") } else { print("terminals", SharedTerminal.count, "|", stopEverything() ?? "ok") }
+        exit(0)
+    }
+    if folder == "--ask-quit" {  // shows the question; whatever is clicked only touches test services
+        guard ProcessInfo.processInfo.environment["MC_LABEL"] != nil, ProcessInfo.processInfo.environment["MC_TMUX"] != nil, home.contains("scratchpad") else { exit(1) }
+        _ = NSApplication.shared; NSApp.setActivationPolicy(.accessory)
+        DispatchQueue.global().asyncAfter(deadline: .now() + 5) { exit(0) }
+        Model(preview: Snapshot()).askToQuit()
+        exit(0)
+    }
     if folder == "--choose" {  // "I chose folders", start to finish, in a pretend home
         guard home.contains("scratchpad") else { print("refused"); exit(1) }
         let m = Model(preview: Snapshot())
@@ -168,9 +181,39 @@ import SwiftUI
         try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "\(folder)/\(name).png"))
         w.orderOut(nil)
     }
-    for a in [false, true] {
-        try! statusIcon(attention: a).tiffRepresentation!.write(to: URL(fileURLWithPath: "\(folder)/icon-\(a).tiff"))
+    let abouts: [(String, Model)] = [("about", model(good)), ("about-failed", model(good) { $0.problem = "com.local.tg-agent didn't stop, so nothing was removed. Try again." }), ("about-disk-image", model(with { $0.inApplications = false }))]
+    for (name, m) in abouts {
+        let v = NSHostingView(rootView: About(model: m))
+        v.frame.size = v.fittingSize
+        let w = NSWindow(contentRect: NSRect(origin: NSPoint(x: -5000, y: -5000), size: v.fittingSize), styleMask: .borderless, backing: .buffered, defer: false)
+        w.appearance = NSAppearance(named: look); w.contentView = v; w.orderFrontRegardless()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.35))
+        let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds)!
+        v.cacheDisplay(in: v.bounds, to: rep)
+        try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "\(folder)/\(name).png"))
+        w.orderOut(nil)
     }
+    // The menu bar icon the way macOS shows it, eight times as large: ready, needs a look, unreachable
+    let bar = NSImage(size: NSSize(width: 3 * 24 * 8, height: 24 * 8), flipped: false) { r in
+        let dark = look == .darkAqua
+        (dark ? NSColor(white: 0.16, alpha: 1) : NSColor(white: 0.93, alpha: 1)).setFill(); r.fill()
+        for (n, reach) in [with { _ in }.reach, with { $0.missing = [.disk] }.reach, with { $0.dashboard = .off; $0.telegram = .off }.reach].enumerated() {
+            let box = NSRect(x: CGFloat(n * 24 + 3) * 8, y: 3 * 8, width: 18 * 8, height: 18 * 8)
+            let tinted = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { q in
+                statusIcon(dot: !reach.ok).draw(in: q); (dark ? NSColor.white : .black).setFill(); q.fill(using: .sourceIn); return true
+            }
+            tinted.draw(in: box)
+            let d = StatusDot.size * 8, c = (9 + StatusDot.offset) * 8
+            if !reach.ok { NSAppearance(named: look)!.performAsCurrentDrawingAppearance { NSColor(reach.color).setFill() }; NSBezierPath(ovalIn: NSRect(x: box.minX + c - d / 2, y: box.minY + c - d / 2, width: d, height: d)).fill() }
+        }
+        return true
+    }
+    try! NSBitmapImageRep(data: bar.tiffRepresentation!)!.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "\(folder)/menu-bar.png"))
+    let dots: [(String, Snapshot)] = [("ready", good), ("new Mac", with { $0.dashboardInstalled = false; $0.dashboard = .off; $0.telegram = .off }), ("not in Applications", with { $0.inApplications = false }),
+        ("both off", with { $0.dashboard = .off; $0.telegram = .off }), ("dashboard off, bot on", with { $0.dashboard = .off }), ("restarting itself, no bot", with { $0.dashboard = .waiting; $0.telegram = .off }),
+        ("no answer, no bot", with { $0.dashboardAnswering = false; $0.telegram = .off }), ("Tailscale off, no bot", with { $0.net = Tailnet(state: .off); $0.telegram = .off }), ("Tailscale off, bot on", with { $0.net = Tailnet(state: .off) }),
+        ("may sleep", with { $0.keepAwake = .off; $0.neverSleeps = false }), ("permission missing", with { $0.missing = [.screen] })]
+    for (n, s) in dots { print(n.padding(toLength: 28, withPad: " ", startingAt: 0), s.reach.ok ? "no dot" : s.reach.unreachable ? "RED" : "orange") }
     exit(0)
 }
 #endif

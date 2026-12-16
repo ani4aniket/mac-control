@@ -95,7 +95,7 @@ def _python_app():
 
 
 PYTHON_APP = _python_app()
-MAC_APP = "/Applications/Mac Ctrl.app"
+MAC_APP = os.environ.get("MC_APP") or "/Applications/Mac Ctrl.app"  # the app this runs through
 
 
 def grant_steps(pane):
@@ -914,7 +914,7 @@ def _has_full_disk_access():
 
 def _parent_is_app():
     rc, out = run(["ps", "-o", "comm=", "-p", str(os.getppid())], timeout=5)
-    return "Mac Ctrl.app" in out
+    return MAC_APP + "/" in out
 
 
 @app.get("/api/screenshot")

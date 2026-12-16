@@ -34,6 +34,7 @@ SHELL_TIMEOUT = int(os.environ.get("SHELL_TIMEOUT_SEC", "300"))
 SHOT_MAX_PX = int(os.environ.get("SCREENSHOT_MAX_PX", "1280"))
 SHOT_QUALITY = int(os.environ.get("SCREENSHOT_JPEG_QUALITY", "55"))
 AUTO_SHOT = os.environ.get("AUTO_SHOT_AFTER_ACTION", "true").lower() == "true"
+MAC_APP = os.environ.get("MC_APP") or "/Applications/Mac Ctrl.app"  # the app this runs through
 TMUX = os.environ.get("TMUX_BIN", "tmux")
 TMUX_SESSION = os.environ.get("TMUX_SESSION", "main")
 TERM_WAIT = float(os.environ.get("TERM_WAIT_SEC", "3"))
@@ -978,7 +979,7 @@ async def control_blocked(*where):
     """Why macOS would ignore a click at x, y or typing in the front app, or None. With macOS 27.3 people can choose
     which apps Mac Ctrl may control. If the app can't tell, carry on: macOS decides."""
     try:
-        rc, out = await run(["/Applications/Mac Ctrl.app/Contents/MacOS/Mac Ctrl", "--can-control"]
+        rc, out = await run([MAC_APP + "/Contents/MacOS/Mac Ctrl", "--can-control"]
                             + [str(w) for w in where or ("front",)], timeout=10)
         answer = json.loads(out.strip().splitlines()[-1])
         if rc == 0 and answer["allowed"] is False:

@@ -3,7 +3,7 @@
 import CoreImage.CIFilterBuiltins
 import SwiftUI
 
-/// The same paper, ink and grey as the website, in light and dark. Colour is only for status: blue is on or done, amber needs a look.
+/// The same paper, ink and grey as the website, in light and dark. Colour is only for status: blue is on or done, amber needs a look, red means unreachable.
 extension Color {
     init(hex v: UInt32) { self.init(.sRGB, red: Double(v >> 16 & 255) / 255, green: Double(v >> 8 & 255) / 255, blue: Double(v & 255) / 255) }
     init(light: UInt32, dark: UInt32) {
@@ -18,6 +18,7 @@ extension Color {
     static let live = Color(light: 0x0A72FF, dark: 0x3D94FF)
     static let fault = Color(light: 0x8A5200, dark: 0xE8AD52)   // readable as text
     static let amber = Color(light: 0xE08A00, dark: 0xF0B04A)   // for dots and symbols
+    static let alarm = Color(light: 0xE5342B, dark: 0xFF5A50)   // for the dot when nothing can reach this Mac
 }
 
 struct Card<Content: View>: View {
@@ -76,20 +77,21 @@ struct SectionTitle: View {
 }
 
 // ------------------------------------------------------------------ top
+var appLogo: NSImage {
+    #if PREVIEW
+    NSImage(contentsOfFile: ProcessInfo.processInfo.environment["MC_ICON"] ?? "") ?? NSImage()
+    #else
+    NSWorkspace.shared.icon(forFile: Bundle.main.bundlePath)
+    #endif
+}
+
 struct TopBar: View {
     @ObservedObject var model: Model
     let snap: Snapshot
-    private var logo: NSImage {
-        #if PREVIEW
-        NSImage(contentsOfFile: ProcessInfo.processInfo.environment["MC_ICON"] ?? "") ?? NSImage()
-        #else
-        NSWorkspace.shared.icon(forFile: Bundle.main.bundlePath)
-        #endif
-    }
     var body: some View {
         HStack(spacing: 8) {
-            Image(nsImage: logo).resizable().frame(width: 24, height: 24).accessibilityHidden(true)
-            Text("Mac Ctrl").font(.system(size: 14, weight: .semibold)).tracking(-0.2)
+            Image(nsImage: appLogo).resizable().frame(width: 24, height: 24).accessibilityHidden(true)
+            Text(appName).font(.system(size: 14, weight: .semibold)).tracking(-0.2)
             Spacer()
             Menu {
                 Button("Setup guide") { model.showGuide?(nil) }
@@ -104,10 +106,9 @@ struct TopBar: View {
                     Divider()
                 }
                 Toggle("Open at login", isOn: Binding(get: { model.atLogin }, set: { model.setAtLogin($0) }))
-                Button("About Mac Ctrl") { NSApp.activate(ignoringOtherApps: true); NSApp.orderFrontStandardAboutPanel(nil) }
+                Button("About \(appName)") { model.showAbout?() }
                 Divider()
-                if snap.inApplications { Button("Uninstall…") { model.askToUninstall() } }
-                Button("Quit (services keep running)") { NSApp.terminate(nil) }
+                Button("Quit…") { model.askToQuit() }
             } label: {
                 Image(systemName: model.copied == "token" ? "checkmark" : "gearshape").font(.system(size: 13))
                     .frame(width: 26, height: 26).contentShape(Rectangle())
@@ -127,7 +128,7 @@ struct StatusCard: View {
         let working = !model.busy.isEmpty && reach.fix != nil
         VStack(alignment: .leading, spacing: 13) {
             HStack(alignment: .firstTextBaseline, spacing: 9) {
-                Circle().fill(reach.ok ? Color.live : Color.amber).frame(width: 9, height: 9).offset(y: -2).accessibilityHidden(true)
+                Circle().fill(reach.color).frame(width: 9, height: 9).offset(y: -2).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(reach.title).font(.system(size: 19, weight: .semibold)).tracking(-0.6)
                     Text(reach.detail).foregroundStyle(Color.soft)

@@ -2,26 +2,42 @@
 import AppKit
 import SwiftUI
 
-/// The logo in one colour: the ctrl key. When something needs attention, the sign on it becomes an exclamation mark.
-func statusIcon(attention: Bool) -> NSImage {
+/// The logo in one colour: the ctrl key. With room for a dot, its top right corner is cut out around it.
+func statusIcon(dot: Bool) -> NSImage {
     let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
         NSColor.black.set()
         NSBezierPath(roundedRect: NSRect(x: 1.5, y: 1.5, width: 15, height: 15), xRadius: 4, yRadius: 4).fill()
         NSGraphicsContext.current?.compositingOperation = .destinationOut  // the sign is cut out of the key
-        if attention {
-            NSBezierPath(roundedRect: NSRect(x: 8.05, y: 7.9, width: 1.9, height: 5.6), xRadius: 0.95, yRadius: 0.95).fill()
-            NSBezierPath(ovalIn: NSRect(x: 7.9, y: 4.5, width: 2.2, height: 2.2)).fill()
-        } else {
-            let p = NSBezierPath()
-            p.move(to: NSPoint(x: 5.5, y: 7.4)); p.line(to: NSPoint(x: 9, y: 10.9)); p.line(to: NSPoint(x: 12.5, y: 7.4))
-            p.lineWidth = 1.7; p.lineCapStyle = .round; p.lineJoinStyle = .round
-            p.stroke()
+        let p = NSBezierPath()
+        p.move(to: NSPoint(x: 5.5, y: 7.4)); p.line(to: NSPoint(x: 9, y: 10.9)); p.line(to: NSPoint(x: 12.5, y: 7.4))
+        p.lineWidth = 1.7; p.lineCapStyle = .round; p.lineJoinStyle = .round
+        p.stroke()
+        if dot {
+            let c = 9 + StatusDot.offset, r = StatusDot.size / 2 + 1.3
+            NSBezierPath(ovalIn: NSRect(x: c - r, y: c - r, width: 2 * r, height: 2 * r)).fill()
         }
         return true
     }
     image.isTemplate = true
-    image.accessibilityDescription = attention ? "Mac Ctrl, needs attention" : "Mac Ctrl"
     return image
+}
+
+/// The dot on the menu bar icon. A view of its own, because macOS draws the icon itself in one colour.
+final class StatusDot: NSView {
+    static let size: CGFloat = 6.4, offset: CGFloat = 5.8   // from the middle of the icon, to the right and up
+    var color: NSColor? { didSet { isHidden = color == nil; needsDisplay = true } }
+    override func draw(_ r: NSRect) { color?.setFill(); NSBezierPath(ovalIn: bounds).fill() }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }  // clicks belong to the icon
+
+    func add(to button: NSView) {
+        translatesAutoresizingMaskIntoConstraints = false
+        isHidden = true
+        button.addSubview(self)
+        NSLayoutConstraint.activate([
+            widthAnchor.constraint(equalToConstant: Self.size), heightAnchor.constraint(equalToConstant: Self.size),
+            centerXAnchor.constraint(equalTo: button.centerXAnchor, constant: Self.offset),
+            centerYAnchor.constraint(equalTo: button.centerYAnchor, constant: -Self.offset)])
+    }
 }
 
 /// A window without a title bar or arrow. Its background is drawn by Panel, so nothing behind it shows through.
@@ -32,9 +48,11 @@ final class PanelWindow: NSPanel {
 
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var item: NSStatusItem!
+    private let dot = StatusDot()
     private var window: PanelWindow?
     private var closedAt = Date.distantPast
     private var guide: NSWindow?
+    private var about: NSWindow?
     private let model = Model()
     private var timer: Timer?
     private var greeted = false
@@ -58,16 +76,28 @@ final class PanelWindow: NSPanel {
     func applicationDidFinishLaunching(_ n: Notification) {
         addShortcuts()
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        item.button?.image = statusIcon(attention: false)
+        item.button?.image = statusIcon(dot: false)
+        if let b = item.button { dot.add(to: b) }
         item.button?.action = #selector(toggle)
         item.button?.target = self
         model.showGuide = { [weak self] in self?.openGuide($0) }
+        model.showAbout = { [weak self] in self?.openAbout() }
         model.onChange = { [weak self] s in self?.show(s) }
-        // Point existing services at this app (takes effect the next time each one starts).
-        Service.dashboard.routeThroughApp()
-        Service.telegram.routeThroughApp()
+        #if !PREVIEW
+        // The released app and a developer's own build share the services, so only the one opened last stays open.
+        for id in ["com.local.maccontrol", "com.local.maccontrol.dev"] where id != Bundle.main.bundleIdentifier {
+            for other in NSRunningApplication.runningApplications(withBundleIdentifier: id) where other.executableURL?.path != appBinary { other.terminate() }
+        }
+        #endif
+        // Point existing services at this app. One that is running through another copy is started again below.
+        let moved = [Service.dashboard, .telegram].filter { $0.routeThroughApp() }
         for s in [Service.dashboard, .telegram, .keepAwake] { s.comeBackByItself() }
-        moveFromOldName()
+        model.perform("start", keep: true) {  // as a change in progress, so Quit can't cross it
+            moveFromOldName()
+            for s in moved where s.loaded { s.stop(); _ = s.start() }
+            startWhatQuitStopped()
+            return nil
+        }
         model.refresh()
         schedule(every: 60)
     }
@@ -80,9 +110,11 @@ final class PanelWindow: NSPanel {
     }
 
     private func show(_ s: Snapshot) {
-        let attention = !s.reach.ok
-        item.button?.image = statusIcon(attention: attention)
-        item.button?.toolTip = "Mac Ctrl: " + s.reach.title
+        let reach = s.reach
+        item.button?.image = statusIcon(dot: !reach.ok)
+        dot.color = reach.ok ? nil : NSColor(reach.color)
+        item.button?.toolTip = appName + ": " + reach.title
+        item.button?.setAccessibilityLabel(appName + (reach.ok ? "" : reach.unreachable ? ", can't be reached" : ", needs attention"))
         #if PREVIEW
         if !greeted {
             greeted = true; open()
@@ -107,6 +139,17 @@ final class PanelWindow: NSPanel {
                     try? await Task.sleep(nanoseconds: 300_000_000)
                     print("box", field != nil, "Cmd+V handled", handled, "pasted", model.botSetup.token == "pasted", "panel closed", window == nil)
                     if CommandLine.arguments.contains("--quit") { exit(0) }
+                }
+            }
+            if CommandLine.arguments.contains("--about") {  // opens About the way the gear menu does, and closes it with Cmd+W
+                Task { @MainActor in
+                    model.showAbout?()
+                    try? await Task.sleep(nanoseconds: 3_000_000_000)
+                    let seen = about?.isVisible == true && about?.isKeyWindow == true, size = about?.frame.size ?? .zero
+                    about?.performClose(nil)
+                    let gone = about?.isVisible == false
+                    model.showAbout?()
+                    print("opens", seen, size, "| panel closed", window == nil, "| closes", gone, "| opens again", about?.isVisible == true); exit(0)
                 }
             }
             if CommandLine.arguments.contains("--clicks") {  // presses the icon like a person would, and reports
@@ -184,6 +227,27 @@ final class PanelWindow: NSPanel {
         guide?.makeKeyAndOrderFront(nil)
         model.refresh()
         schedule(every: 4)
+    }
+
+    private func openAbout() {
+        window?.close()
+        if about?.isVisible != true { model.problem = nil }
+        if about == nil {
+            let host = NSHostingController(rootView: About(model: model))
+            host.sizingOptions = .preferredContentSize  // grows if it has to say why something failed
+            let w = NSWindow(contentViewController: host)
+            w.styleMask = [.titled, .closable, .fullSizeContentView]
+            w.title = "About " + appName
+            w.titleVisibility = .hidden
+            w.titlebarAppearsTransparent = true
+            w.backgroundColor = NSColor(Color.paper)
+            w.isReleasedWhenClosed = false
+            about = w
+        }
+        if about?.isVisible != true { about?.center() }
+        NSApp.activate(ignoringOtherApps: true)
+        about?.makeKeyAndOrderFront(nil)
+        model.refresh()
     }
 
     /// Just below the menu bar icon, and always fully on its screen.

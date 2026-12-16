@@ -10,23 +10,21 @@ private let servicesBuild = "servicesBuild"  // the newest app whose dashboard a
 private let oldApp = URL(fileURLWithPath: "/Applications/Mac Control.app")
 
 /// Call after the services point at this app. The old app goes to the Trash only when nothing needs it any more;
-/// if a step fails it stays, everything keeps working, and the next launch tries again.
+/// if a step fails it stays, everything keeps working, and the next launch tries again. Slow: not for the main thread.
 func moveFromOldName() {
     #if !PREVIEW
     guard Bundle.main.bundlePath == "/Applications/Mac Ctrl.app", let id = Bundle.main.bundleIdentifier else { return }
     // Two menu bar icons would be confusing. The services run as separate processes and carry on.
     for a in NSRunningApplication.runningApplications(withBundleIdentifier: id) where a.bundleURL?.path == oldApp.path { a.terminate() }
-    DispatchQueue.global(qos: .utility).async {
-        guard refresh(.dashboard, installedCopy: "\(home)/.mac-control/app/mac-control/app.py", script: "mac-control/install.sh",
-                      copy: ["mac-control", "telegram-agent"], to: "\(home)/.mac-control/app"),
-              refresh(.telegram, installedCopy: "\(home)/.tg-agent/bot.py", script: "telegram-agent/install.sh",
-                      copy: ["telegram-agent/bot.py", "telegram-agent/chat.py"], to: "\(home)/.tg-agent") else { return }
-        if build > UserDefaults.standard.integer(forKey: servicesBuild) { UserDefaults.standard.set(build, forKey: servicesBuild) }
-        guard Bundle(url: oldApp)?.bundleIdentifier == id else { return }
-        let atLogin = SMAppService.mainApp.status == .enabled
-        guard (try? FileManager.default.trashItem(at: oldApp, resultingItemURL: nil)) != nil else { return }
-        if atLogin { try? SMAppService.mainApp.unregister(); try? SMAppService.mainApp.register() }  // it pointed at the old app
-    }
+    guard refresh(.dashboard, installedCopy: "\(home)/.mac-control/app/mac-control/app.py", script: "mac-control/install.sh",
+                  copy: ["mac-control", "telegram-agent"], to: "\(home)/.mac-control/app"),
+          refresh(.telegram, installedCopy: "\(home)/.tg-agent/bot.py", script: "telegram-agent/install.sh",
+                  copy: ["telegram-agent/bot.py", "telegram-agent/chat.py"], to: "\(home)/.tg-agent") else { return }
+    if build > UserDefaults.standard.integer(forKey: servicesBuild) { UserDefaults.standard.set(build, forKey: servicesBuild) }
+    guard Bundle(url: oldApp)?.bundleIdentifier == id else { return }
+    let atLogin = SMAppService.mainApp.status == .enabled
+    guard (try? FileManager.default.trashItem(at: oldApp, resultingItemURL: nil)) != nil else { return }
+    if atLogin { try? SMAppService.mainApp.unregister(); try? SMAppService.mainApp.register() }  // it pointed at the old app
     #endif
 }
 
@@ -40,7 +38,7 @@ private func refresh(_ s: Service, installedCopy: String, script: String, copy: 
                              "\(servicesFolder)/\($0)", folder + "/" + ($0 as NSString).lastPathComponent]).0 != 0
     }
     guard updated || code.contains(oldApp.path) else { return true }
-    if s.loaded {
+    if s.loaded || stoppedByQuit(s) {
         let (rc, out) = sh("/bin/zsh", ["\(servicesFolder)/\(script)"], timeout: 600)
         writeLog(out, "update.log")
         return rc == 0
