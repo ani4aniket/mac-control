@@ -58,17 +58,23 @@ section { padding:clamp(96px,13vw,184px) 0; } [id] { scroll-margin-top:56px; }
 .btn:active,.key:active { transform:scale(.97); }
 @media (hover:hover) and (pointer:fine) { .bar a:hover { text-decoration:underline; } .btn { transition:transform 160ms var(--out),background-color 160ms ease; } .btn.quiet:hover { background:var(--raised); } }
 
-/* ---- hero: the whole Mac goes into the phone */
+/* ---- hero: the Mac at home and the phone in your hand show the same screen. Tap the phone and the Mac follows. Scrolling puts the Mac away behind the phone. */
 .hero { padding:0; } .stage { padding:136px 0 96px; }
-.intro { text-align:center; } .intro h1 { max-width:11ch; margin-inline:auto; } .intro .lead { max-width:35em; margin:26px auto 30px; } .intro .acts { justify-content:center; }
-.fine { font-size:.9rem; color:var(--soft); margin-top:16px; }
-.mac { width:min(1120px,calc(100% - 48px)); margin:64px auto; border-radius:14px; }
+.intro { width:min(1200px,100%); margin-inline:auto; padding-inline:24px; } .intro h1 { font-size:clamp(2.75rem,min(6.2vw,11.2vh),5.7rem); line-height:1; } .intro h1 span { display:block; text-wrap:balance; }
+.under { display:flex; justify-content:space-between; align-items:flex-start; gap:24px 64px; margin-top:clamp(20px,3vh,30px); } .under .lead { max-width:29em; } .under>div { flex:none; }
+.fine { font-size:.9rem; color:var(--soft); margin-top:12px; }
+.mac { width:min(1120px,calc(100% - 48px)); margin:64px auto; border-radius:14px; box-shadow:0 0 0 1px rgba(0,0,0,.1); }
+.screen { position:relative; overflow:hidden; aspect-ratio:16/9; container-type:inline-size; } .screen img { width:100%; height:100%; }
+.screen>i,.screen button { position:absolute; top:40.75%; left:55.3%; width:12.5%; height:20.7%; padding:0; border:0; border-radius:.75cqw; background:#e2e2e4; transition:background-color 160ms ease; } .screen>:nth-child(3) { left:68.5%; } .screen>:nth-child(4) { left:81.8%; } .screen>.sel { background:#151517; }
+.cursor,.touch { position:absolute; left:0; top:0; pointer-events:none; } .cursor { width:2.1cqw; overflow:visible; fill:#000; stroke:#fff; stroke-width:1.6; stroke-linejoin:round; }
+.touch { width:30px; height:30px; margin:-15px 0 0 -15px; border-radius:50%; background:rgba(120,120,128,.5); box-shadow:0 0 0 1.5px rgba(255,255,255,.85); opacity:0; }
+.glide .cursor,.glide .touch { transition:transform 620ms cubic-bezier(.77,0,.175,1),opacity 200ms ease; } .touch.show { opacity:1; } .touch.press { scale:.72; } .touch { transition:opacity 200ms ease; }
 .pocket { width:min(1200px,100%); margin:0 auto; padding:0 24px; display:grid; gap:40px; justify-items:center; }
 .pocket .lead { margin-top:18px; max-width:24em; }
 /* iPhone 18 Pro, in points: body 434 x 906 (71.9 x 150 mm), screen 402 x 874 with 62 corners, island 94.67 x 36.67.
    Set --w and everything else follows. */
 .phone { --w:280px; --u:calc(var(--w) / 434); position:relative; flex:none; width:var(--w); height:calc(906 * var(--u)); }
-.phone>i,.hole { position:absolute; }
+.phone>i { position:absolute; }
 .rim { inset:0; border-radius:calc(78 * var(--u)); background:#000; box-shadow:inset 0 0 0 calc(1.2 * var(--u)) #77797d,inset 0 0 0 calc(6.5 * var(--u)) #d9dadd,inset 0 0 0 calc(7.6 * var(--u)) #8d8f94; }
 .rim::before,.rim::after { content:""; position:absolute; z-index:-1; top:0; bottom:0; width:calc(5 * var(--u)); background-repeat:no-repeat; --b:linear-gradient(#b4b6ba 0 0); }
 .rim::before { left:calc(-3 * var(--u)); background-image:var(--b),var(--b),var(--b); background-size:100% calc(32 * var(--u)),100% calc(62 * var(--u)),100% calc(62 * var(--u)); background-position:0 calc(161 * var(--u)),0 calc(222 * var(--u)),0 calc(301 * var(--u)); }
@@ -78,13 +84,13 @@ section { padding:clamp(96px,13vw,184px) 0; } [id] { scroll-margin-top:56px; }
 .isle { left:50%; top:calc(30 * var(--u)); width:calc(94.67 * var(--u)); height:calc(36.67 * var(--u)); margin-left:calc(-47.33 * var(--u)); border-radius:99px; background:#000; z-index:3; }
 .sb { position:absolute; inset:0; z-index:2; pointer-events:none; } .sb b { position:absolute; left:0; width:calc(153 * var(--u)); top:calc(21 * var(--u)); text-align:center; font:600 calc(17 * var(--u))/1.3 system-ui,-apple-system,sans-serif; letter-spacing:-.02em; } .sb svg { position:absolute; width:calc(77 * var(--u)); right:calc(37 * var(--u)); top:calc(25.5 * var(--u)); fill:currentColor; }
 .sb::after { content:""; position:absolute; left:50%; bottom:calc(8 * var(--u)); width:calc(139 * var(--u)); height:calc(5 * var(--u)); margin-left:calc(-69.5 * var(--u)); border-radius:9px; background:currentColor; }
-.hole { display:none; } .fx .hero.pin .hole { display:block; left:0; right:0; top:14.05%; aspect-ratio:16/9; background:#0b0c0f; } /* empty until the Mac lands in it */
-.fx .hero.pin { height:340vh; } .fx .hero.pin .stage { position:sticky; top:0; height:100vh; height:100lvh; overflow:hidden; padding:0; }
-.fx .hero.pin .intro { position:absolute; inset:clamp(92px,13vh,148px) 24px auto; }
-.fx .hero.pin .mac { position:absolute; left:0; top:0; width:var(--mac,1120px); max-width:none; margin:0; transform-origin:0 0; z-index:2; will-change:transform; }
-.fx .hero.pin .pocket { position:absolute; inset:0; margin:auto; grid-template-columns:minmax(0,1fr) auto; align-items:center; justify-items:start; gap:clamp(32px,8vw,120px); }
-.fx .hero.pin .pocket .phone { --w:calc(min(82vh,740px) * .479); margin-right:clamp(0px,7vw,100px); }
-.fx .hero.pin .pocket { visibility:hidden; }
+.twin { position:absolute; left:0; right:0; top:14.05%; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; } .twin button { cursor:pointer; } .glass>.twin { z-index:1; }
+.fx .hero.pin { height:270vh; } .fx .hero.pin .stage { position:sticky; top:0; height:100vh; height:100lvh; overflow:hidden; padding:0; }
+.fx .hero.pin .intro { position:absolute; inset:clamp(84px,12.5vh,150px) 0 auto; }
+.fx .hero.pin .mac { position:absolute; left:0; top:0; width:var(--mac,1120px); max-width:none; margin:0; transform-origin:0 0; z-index:1; will-change:transform; }
+.fx .hero.pin .pocket { position:absolute; inset:0; z-index:2; margin:auto; grid-template-columns:auto minmax(0,1fr); align-items:center; justify-items:start; gap:clamp(40px,9vw,140px); pointer-events:none; }
+.fx .hero.pin .pocket .phone { --w:calc(min(82vh,740px) * .479); margin-left:clamp(0px,6vw,84px); order:-1; transform-origin:0 0; will-change:transform; pointer-events:auto; }
+.fx .hero.pin #caption { visibility:hidden; }
 
 /* ---- big sentence that fills in */
 .claim p { font-size:clamp(2rem,5.2vw,4.4rem); line-height:1.08; letter-spacing:-.042em; font-weight:650; max-width:17em; }
@@ -172,12 +178,13 @@ pre { font:.82rem/1.5 var(--mono); overflow:hidden; display:flex; align-items:fl
   .close { grid-template-columns:minmax(0,1fr); gap:36px; padding-bottom:47vw; } .close nav { gap:56px; padding:0; } .close nav a { padding:10px 0; } .photo { height:84vw; bottom:calc(104px - 12vw); } .legal { flex-direction:column; }
   .opt { display:none; } .days .wrap { display:flex; flex-direction:column; } .show { order:0; align-self:stretch; top:56px; z-index:2; background:var(--paper); margin:0 -24px; padding-top:10px; border-bottom:1px solid var(--line); } .crop { height:316px; overflow:hidden; } .days .show .phone { --w:min(330px,calc(100vw - 48px)); margin:0 auto; } .show .try { margin:0; padding:9px 0 10px; border-top:1px solid var(--line); font-size:.94rem; } .views { flex:none; height:194px; } .site .url { margin-bottom:10px; } .site b { font-size:1.4rem; } .site p { margin-bottom:10px; } .site i { height:30px; } pre { font-size:.76rem; } .key { min-height:46px; } .when div { padding:clamp(44px,9vh,72px) 0; } .days h2 { margin-bottom:28px; } .signal .wrap,.days .wrap,.two { grid-template-columns:minmax(0,1fr); } .all { columns:1; } .asks,.steps { grid-template-columns:minmax(0,1fr); } .steps li::before { margin-bottom:12px; }
   .days .when { order:1; border-bottom:0; } .when div:first-child { border-top:0; } .two .chat { order:1; }
-  .fx .hero.pin .pocket { grid-template-columns:minmax(0,1fr); align-content:start; justify-items:center; text-align:center; gap:28px; padding-top:88px; } .fx .hero.pin .pocket .phone { --w:min(76vw,330px); margin:0; } .pocket .lead { margin-top:10px; font-size:1.05rem; }
+  .fx .hero.pin .pocket { grid-template-columns:minmax(0,1fr); align-content:start; justify-items:center; text-align:center; gap:28px; padding-top:88px; } .fx .hero.pin .pocket .phone { --w:min(76vw,330px); margin:0; order:0; } .under { flex-direction:column; gap:22px; } .intro .acts { gap:8px; } .intro .btn { padding:0 17px; } .intro h1 { line-height:1.02; } .intro .lead { font-size:1.08rem; } .pocket .lead { margin-top:10px; font-size:1.05rem; }
   .signal .wrap { gap:20px; } .signal .lead { font-size:1rem; margin-top:12px; } .gauge { margin-top:20px; gap:18px; align-items:center; } .tower { height:76px; gap:6px; } .tower i { width:17px; border-radius:5px; } figure { display:flex; align-items:center; gap:14px; max-width:none; } .frame { width:112px; flex:none; border-radius:7px; } figcaption { margin:0; font-size:.84rem; min-height:4.2em; } .times { margin-top:8px; } .times li { padding:8px 0; } .tip { font-size:.95rem; min-height:5em; padding-top:12px; }
 }
 @media (min-width:861px) { .days h2 { grid-column:1; } .show { grid-column:2; grid-row:1 / span 2; } .days .when { grid-column:1; } }
 @media (min-width:861px) and (max-width:1100px) { .signal .wrap { grid-template-columns:repeat(2,minmax(0,1fr)); gap:48px; } .signal .tower i { width:30px; } .days .wrap { column-gap:48px; } .fx .run.pin .say { width:60vw; } .all { columns:2; } .two { gap:56px; } }
 @media (min-width:600px) and (max-width:860px) { .asks,.steps { grid-template-columns:repeat(2,minmax(0,1fr)); } .all { columns:2; } .fx .strip li { max-width:560px; margin-inline:auto; } }
+@media (max-width:389px) { .intro .btn { padding:0 14px; } }
 @media (max-width:359px) { .bar a { padding-inline:8px; } h1 { font-size:2.5rem; } .chat p { max-width:94%; } }
 /* a phone held sideways: no room to pin whole scenes, so the phone shows its top half */
 @media (max-height:560px) and (min-width:600px) { .days .wrap { display:grid; grid-template-columns:minmax(0,1fr) auto; } .show { order:0; align-self:start; margin:0; padding:0; border:0; top:68px; background:none; } .days .when { order:0; } .crop { height:calc(100vh - 118px); overflow:hidden; padding:0 5px; } .days .show .phone { --w:290px; margin:0; } .views { flex:none; height:calc(100vh - 220px); } .show .try { border:0; } .intro h1 { font-size:3.2rem; } .stage { padding-top:92px; } }
@@ -197,15 +204,15 @@ pre { font:.82rem/1.5 var(--mono); overflow:hidden; display:flex; align-items:fl
 <main id="top">
 <section class="hero" id="hero"><div class="stage">
   <div class="intro" id="intro">
-    <h1>Your Mac stays home. Your work comes with you.</h1>
-    <p class="lead">For developers who travel with a phone and bad internet. Use your home Mac's terminal, screen and web apps from anywhere, even when the signal drops to one bar.</p>
-    <div class="acts"><a class="btn" href="https://github.com/ani4aniket/mac-control/releases/latest">Download for Mac</a><a class="btn quiet" href="https://github.com/ani4aniket/mac-control">View on GitHub</a></div>
-    <p class="fine">Free and open source. Needs macOS 14 or later.</p>
+    <h1><span>Your Mac stays home.</span> <span>Your work comes with you.</span></h1>
+    <div class="under"><p class="lead">For developers who travel. Open your home Mac's terminal, screen and web apps from your phone, even on one bar of signal.</p>
+    <div><div class="acts"><a class="btn" href="https://github.com/ani4aniket/mac-control/releases/latest">Download for Mac</a><a class="btn quiet" href="https://github.com/ani4aniket/mac-control">View on GitHub</a></div>
+    <p class="fine">Free and open source. Needs macOS 14 or later.</p></div></div>
   </div>
-  <img class="mac" id="mac" src="images/landing/desktop.webp" width="1600" height="900" alt="A Mac's screen with a code editor and a web app open">
+  <div class="mac screen" id="mac" role="img" aria-label="A Mac's screen with a code editor and a web app open"><img src="images/landing/desktop.webp" width="1600" height="900" alt=""><i></i><i></i><i></i><svg class="cursor" viewBox="0 0 20 28" aria-hidden="true"><path d="M2 2v20l4.800-4.500 3.200 7.600 3.700-1.600-3.200-7.300H17z"/></svg></div>
   <div class="pocket" id="pocket">
     <div id="caption"><h2>The same Mac, in your hand</h2><p class="lead">See its screen, tap to click, type and send shortcuts. It's your own Mac, not a copy in the cloud.</p></div>
-    <div class="phone" id="case"><i class="rim" aria-hidden="true"></i><div class="glass"><img src="images/landing/screen.webp" width="660" height="1435" alt="The same Mac screen, now at the top of a phone, with a switch to control the Mac"><i class="hole"></i><div class="sb" aria-hidden="true"><b>9:41</b><svg viewBox="0 0 77 13"><path d="M0 8.6h3.2V13H0zM4.9 6.600h3.200V13H4.900zM9.800 3.800H13V13H9.800zM14.700.8h3.200V13h-3.200z"/><path d="M24.500 5.200a11.500 11.500 0 0 1 16 0M27.300 8.300a7.500 7.500 0 0 1 10.400 0" fill="none" stroke="currentColor" stroke-width="2"/><path d="M32.500 13l-2.700-2.900a3.900 3.900 0 0 1 5.400 0z"/><rect x="48.500" y=".5" width="24" height="12" rx="3.800" fill="none" stroke="currentColor" opacity=".4"/><rect x="50" y="2" width="21" height="9" rx="2.500"/><path d="M74 4.600v4c1-.3 1.600-1.100 1.600-2s-.6-1.700-1.600-2z" opacity=".45"/></svg></div></div><i class="isle" aria-hidden="true"></i></div>
+    <div class="phone" id="case"><i class="rim" aria-hidden="true"></i><div class="glass"><img src="images/landing/screen-control.webp" width="660" height="1435" alt="The dashboard on a phone with Control the Mac turned on: the Mac's screen, then typing and shortcut keys"><div class="twin screen" id="twin" role="group" aria-label="The Mac's screen on the phone. Choose a card and the Mac follows."><img src="images/landing/desktop.webp" width="1600" height="900" alt=""><button type="button" aria-label="First card"></button><button type="button" aria-label="Second card"></button><button type="button" aria-label="Third card"></button><b class="touch" aria-hidden="true"></b></div><div class="sb" aria-hidden="true"><b>9:41</b><svg viewBox="0 0 77 13"><path d="M0 8.6h3.2V13H0zM4.9 6.600h3.200V13H4.900zM9.800 3.800H13V13H9.800zM14.700.8h3.200V13h-3.200z"/><path d="M24.500 5.200a11.500 11.500 0 0 1 16 0M27.300 8.300a7.500 7.500 0 0 1 10.400 0" fill="none" stroke="currentColor" stroke-width="2"/><path d="M32.500 13l-2.700-2.900a3.900 3.900 0 0 1 5.400 0z"/><rect x="48.500" y=".5" width="24" height="12" rx="3.800" fill="none" stroke="currentColor" opacity=".4"/><rect x="50" y="2" width="21" height="9" rx="2.500"/><path d="M74 4.600v4c1-.3 1.600-1.100 1.600-2s-.6-1.700-1.600-2z" opacity=".45"/></svg></div></div><i class="isle" aria-hidden="true"></i></div>
   </div>
 </div></section>
 
@@ -449,6 +456,38 @@ signal();
 /* The ctrl key is a switch: on at the very end of the page, off once you move up. The gap between the two keeps a bounce at the end from flickering. */
 new IntersectionObserver(([e]) => { if (e.intersectionRatio >= .7) $('photo').classList.add('lit'); else if (e.intersectionRatio < .15) $('photo').classList.remove('lit'); }, { threshold: [0, .15, .7, 1] }).observe($('last'));
 
+/* One screen in two places. Whatever happens on the phone happens on the Mac. */
+{
+  const twin = $('twin'), big = $('mac'), dot = twin.querySelector('.touch'), arrow = big.querySelector('.cursor'), picks = [...twin.querySelectorAll('button')], cards = [...big.querySelectorAll('i')];
+  let at = [.75, .7], yours = false;
+  const place = () => { arrow.style.transform = `translate(${at[0] * big.offsetWidth}px,${at[1] * big.offsetHeight}px)`; dot.style.transform = `translate(${at[0] * twin.offsetWidth}px,${at[1] * twin.offsetHeight}px)`; };
+  const pick = (n) => [picks, cards].forEach((list) => list.forEach((c, i) => { c.classList.toggle('sel', i === n); if (list === picks) c.setAttribute('aria-pressed', i === n); }));
+  const glide = (on) => [twin, big].forEach((e) => e.classList.toggle('glide', on));
+  const middle = (n) => [.615 + .1325 * n, .53];
+  const take = () => { yours = true; dot.classList.remove('press'); };
+  pick(1); place(); new ResizeObserver(place).observe(big);
+  twin.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; take(); dot.classList.remove('show'); glide(false); const r = twin.getBoundingClientRect(); at = [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; place(); });
+  /* the cards are small on a phone, so a tap anywhere picks the nearest one */
+  twin.addEventListener('click', (e) => {
+    take(); const r = twin.getBoundingClientRect(), key = e.detail === 0, n = key ? picks.indexOf(e.target) : Math.max(0, Math.min(2, Math.round(((e.clientX - r.left) / r.width - .615) / .1325)));
+    if (n < 0) return; if (key || e.pointerType !== 'mouse') { glide(true); at = middle(n); place(); } pick(n);
+  });
+  if (!matchMedia('(prefers-reduced-motion:reduce)').matches) {
+    const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+    (async () => { /* shows how it works until someone tries it, then leaves it alone */
+      await wait(1400);
+      for (let i = 0; !yours; i++) {
+        if (scrollY < 40 && !document.hidden) {
+          const n = [2, 0, 1][i % 3]; glide(true); dot.classList.add('show'); at = middle(n); place(); await wait(760); if (yours) break;
+          dot.classList.add('press'); pick(n); await wait(180); dot.classList.remove('press'); await wait(500); dot.classList.remove('show');
+        }
+        await wait(i < 1 ? 900 : 4200);
+      }
+      dot.classList.remove('show', 'press');
+    })();
+  }
+}
+
 /* Scroll scenes. Sizes are measured once per layout; scrolling only moves, fades and clips. */
 if (document.documentElement.classList.contains('fx')) {
   const clamp = (v) => Math.min(1, Math.max(0, v)), part = (p, a, b) => clamp((p - a) / (b - a)), soft = (t) => t * t * (3 - 2 * t), mix = (a, b, t) => a + (b - a) * t;
@@ -461,19 +500,22 @@ if (document.documentElement.classList.contains('fx')) {
   const top = (el) => el.getBoundingClientRect().top + scrollY;
   function measure() {
     const stage = hero.firstElementChild, vw = document.documentElement.clientWidth, vh = innerHeight;
-    hero.classList.add('pin'); hero.classList.toggle('pin', vh >= Math.max(520, $('intro').offsetTop + $('intro').offsetHeight + 60));
-    const still = !hero.classList.contains('pin'); if (still) [mac, $('intro'), $('pocket'), $('case'), $('caption')].forEach((e) => e.removeAttribute('style'));
+    hero.classList.add('pin'); hero.classList.toggle('pin', vh >= Math.max(520, $('intro').offsetTop + $('intro').offsetHeight + 130));
+    const still = !hero.classList.contains('pin'); if (still) [mac, $('intro'), $('case'), $('caption')].forEach((e) => e.removeAttribute('style'));
     sig.classList.toggle('pin', vh >= sig.querySelector('.wrap').offsetHeight + 68);
     run.classList.toggle('pin', vw > 860 && vh >= 560);
     $('slide').style.transform = '';
     const travel = run.classList.contains('pin') ? Math.max(0, $('slide').scrollWidth - vw) : 0;
     run.style.height = travel ? travel + vh + 'px' : '';
-    const W = Math.max(620, Math.min(1120, vw - 48)); mac.style.setProperty('--mac', W + 'px');
+    /* side by side where there is room; on a phone the hand-held one sits in front of the Mac's lower corner */
+    const wide = vw > 860, pad = Math.max(24, (vw - 1200) / 2 + 24), pw = wide ? Math.min(300, vh * .33) : Math.min(230, vw * .42), left = wide ? pad + pw * .56 : pad, W = vw - pad - left; mac.style.setProperty('--mac', W + 'px');
     const kept = $('case').style.transform; $('case').style.transform = 'none';
-    const mid = Math.min(W, (vh - 130) * 16 / 9, vw > 620 ? W : vw * 1.5), shell = $('case'), pic = shell.querySelector('img'), s = stage.getBoundingClientRect(), r = pic.getBoundingClientRect();
-    shell.style.transform = kept;
+    const shell = $('case'), pic = shell.querySelector('img'), s = stage.getBoundingClientRect(), r = pic.getBoundingClientRect();
     const slotY = r.top - s.top + SLOT * r.height;
-    m = { still, vh, travel, gap: vw > 860 ? vw * .07 : 14, W, from: [(vw - W) / 2, Math.max($('intro').offsetTop + $('intro').offsetHeight + 44, vh * .62), 1], mid: [(vw - mid) / 2, (vh + 56 - mid * 9 / 16) / 2, mid / W], to: [r.left - s.left, slotY, r.width / W],
+    const R = shell.getBoundingClientRect(); shell.style.transform = kept;
+    const y0 = Math.max($('intro').offsetTop + $('intro').offsetHeight + (wide ? 40 : 28), Math.min(vh * .5, 560));
+    const held = { s: pw / R.width, x: pad + (wide ? 0 : 14) - (R.left - s.left), y: y0 + (wide ? 44 : W * 9 / 16 * .2) - (R.top - s.top) };
+    m = { still, vh, travel, held, gap: vw > 860 ? vw * .07 : 14, W, from: [left, y0, 1], to: [r.left - s.left, slotY, r.width / W],
       hero: [top(hero), hero.offsetHeight - stage.clientHeight], sig: [top(sig), sig.offsetHeight - vh], run: top(run), end: top(end), endH: end.offsetHeight, sigH: sig.offsetHeight, claim: top(claim), claimH: claim.offsetHeight };
     cards.forEach((c) => { c.style.transform = ''; c.firstElementChild.style.transform = ''; });
     const pinned = m.travel > 0, list = cards[0].parentElement;
@@ -491,11 +533,11 @@ if (document.documentElement.classList.contains('fx')) {
     const vh = m.vh;
     let p = clamp((y - m.hero[0]) / m.hero[1]);
     if (!m.still && y < m.hero[0] + m.hero[1] + vh) {
-      const a = soft(part(p, 0, .3)), b = soft(part(p, .4, .8)), at = (i) => mix(mix(m.from[i], m.mid[i], a), m.to[i], b), gone = part(p, 0, .16);
-      mac.style.transform = `translate3d(${at(0)}px,${at(1)}px,0) scale(${at(2)})`;
+      const b = soft(part(p, .1, .72)), k = soft(part(p, 0, .66)), at = (i) => mix(m.from[i], m.to[i], b), gone = part(p, 0, .2), c = part(p, .62, .82), h = m.held;
+      mac.style.transform = `translate3d(${at(0)}px,${at(1)}px,0) scale(${at(2)})`; mac.style.visibility = b === 1 ? 'hidden' : '';
+      $('case').style.transform = `translate3d(${mix(h.x, 0, k)}px,${mix(h.y, 0, k)}px,0) scale(${mix(h.s, 1, k)})`;
       $('intro').style.opacity = 1 - gone; $('intro').style.transform = `translate3d(0,${-70 * gone}px,0)`; $('intro').style.visibility = gone === 1 ? 'hidden' : '';
-      const ph = part(p, .36, .8), c = part(p, .7, .86);
-      $('pocket').style.visibility = ph > 0 ? 'visible' : ''; $('case').style.transform = `translate3d(0,${(1 - soft(ph)) * vh}px,0)`; $('caption').style.opacity = c; $('caption').style.transform = `translate3d(0,${18 * (1 - soft(c))}px,0)`;
+      $('caption').style.visibility = c > 0 ? 'visible' : ''; $('caption').style.opacity = c; $('caption').style.transform = `translate3d(0,${18 * (1 - soft(c))}px,0)`;
     }
     const lit = Math.round(clamp((y + vh * .82 - m.claim) / (m.claimH + vh * .3)) * words.length);
     if (lit !== lastLit) { words.forEach((w, i) => w.classList.toggle('off', i >= lit)); lastLit = lit; }

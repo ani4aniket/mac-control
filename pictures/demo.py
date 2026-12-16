@@ -16,7 +16,8 @@ class S(http.server.BaseHTTPRequestHandler):
     def log_message(s,*a):pass
     def do_GET(s):
         p,_,q=s.path.partition("?"); t="text/html"
-        if p=="/frame": b=f'<body style="margin:0;background:#000"><iframe src="/?tab={q}" style="border:0;width:402px;height:874px;display:block"></iframe>'.encode()
+        if p=="/frame": # "control" is the Screen tab with its switch turned on
+            on=q=="control"; b=f'<body style="margin:0;background:#000"><iframe {"onload=contentDocument.getElementById(`ctrlToggle`).click()" if on else ""} src="/?tab={"screen" if on else q}" style="border:0;width:402px;height:874px;display:block"></iframe>'.encode()
         elif p=="/":
             b=open(R+"index.html").read().replace("<head>",f"<head><script>localStorage.setItem('mc-tab-v3','{q[4:]}')</script>",1); b=safe(b).encode()
         elif p=="/login": b=safe(open(R+"login.html").read()).encode()
