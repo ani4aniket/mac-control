@@ -15,7 +15,17 @@ struct About: View {
             Text("Version \(info("CFBundleShortVersionString"))").foregroundStyle(Color.soft).textSelection(.enabled).padding(.top, 2)
             Text("Reach your Mac from your phone, over your own private network.")
                 .multilineTextAlignment(.center).foregroundStyle(Color.soft).fixedSize(horizontal: false, vertical: true).padding(.top, 12)
-            Button("Website") { NSWorkspace.shared.open(site) }.buttonStyle(Pill()).padding(.top, 14)
+            HStack(spacing: 8) {
+                Button("Website") { NSWorkspace.shared.open(site) }.buttonStyle(Pill())
+                Button(model.checking ? "Checking…" : "Check for updates") { model.lookForUpdate(now: true) }.buttonStyle(Pill()).disabled(model.checking)
+            }
+            .padding(.top, 14)
+            if let u = model.update {
+                Text("Version \(u.version) is out.").fontWeight(.medium).padding(.top, 12)
+                Button("Get it") { NSWorkspace.shared.open(Update.page) }.buttonStyle(Solid()).padding(.top, 8)
+            } else if let a = model.updateAnswer {
+                Text(a).font(.system(size: 11)).foregroundStyle(Color.soft).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.top, 10)
+            }
             if model.snap?.inApplications == true {
                 Rectangle().fill(Color.edge.opacity(0.5)).frame(height: 1).padding(.top, 20)
                 Button(model.busy.contains("uninstall") ? "Uninstalling…" : "Uninstall…") { model.askToUninstall() }

@@ -695,7 +695,7 @@ TAILSCALE = shutil.which("tailscale") or "/Applications/Tailscale.app/Contents/M
 def tailscale(*args, timeout=8):
     # The Mac app's binary only acts as a CLI when it looks like it was started from a shell (SHLVL set);
     # under launchd it otherwise tries to launch the GUI and fails with "CLIError error 3".
-    return run([TAILSCALE] + list(args), timeout=timeout, env=dict(os.environ, SHLVL="1"))
+    return run([TAILSCALE] + list(args), timeout=timeout, env=dict(os.environ, SHLVL="1", TAILSCALE_BE_CLI="1"))
 
 
 def tailscale_info():

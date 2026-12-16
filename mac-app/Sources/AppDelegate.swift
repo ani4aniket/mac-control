@@ -100,6 +100,7 @@ final class PanelWindow: NSPanel {
             return nil
         }
         model.refresh()
+        model.lookForUpdate()
         schedule(every: 60)
         DistributedNotificationCenter.default().addObserver(self, selector: #selector(moveCursor), name: Cursor.news, object: nil, suspensionBehavior: .deliverImmediately)
     }
@@ -115,7 +116,7 @@ final class PanelWindow: NSPanel {
     private func schedule(every seconds: Double) {
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: seconds, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.model.refresh() }
+            MainActor.assumeIsolated { self?.model.refresh(); self?.model.lookForUpdate() }
         }
     }
 
@@ -192,6 +193,7 @@ final class PanelWindow: NSPanel {
     private func open() {
         guard window == nil else { return }
         model.closeExtras()
+        model.updateAnswer = nil
         let host = NSHostingController(rootView: Panel(model: model))
         host.sizingOptions = .preferredContentSize
         let w = PanelWindow(contentRect: NSRect(x: 0, y: 0, width: Panel.width, height: 100), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -241,7 +243,7 @@ final class PanelWindow: NSPanel {
 
     private func openAbout() {
         window?.close()
-        if about?.isVisible != true { model.problem = nil }
+        if about?.isVisible != true { model.problem = nil; model.updateAnswer = nil }
         if about == nil {
             let host = NSHostingController(rootView: About(model: model))
             host.sizingOptions = .preferredContentSize  // grows if it has to say why something failed

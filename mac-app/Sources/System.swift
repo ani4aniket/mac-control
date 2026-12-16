@@ -164,7 +164,7 @@ struct SharedApp: Equatable, Identifiable {
 }
 
 struct Tailnet: Equatable {
-    enum State { case missing, off, on }
+    enum State { case missing, off, signedOut, unapproved, otherUser, starting, silent, on }
     var state = State.missing
     var host = ""
     var phone: String?          // "iPhone", "Phone", or "Your device" for another computer
@@ -172,19 +172,63 @@ struct Tailnet: Equatable {
     var dashboardLink: String?  // set once the dashboard is shared
     var apps: [SharedApp] = []
 
-    static var cli: String? {
-        ["/Applications/Tailscale.app/Contents/MacOS/Tailscale", "/opt/homebrew/bin/tailscale", "/usr/local/bin/tailscale"]
-            .first { FileManager.default.isExecutableFile(atPath: $0) }
+    /// Tailscale's own app, wherever it is. The App Store and the website have different ones.
+    static var app: URL? {
+        ["io.tailscale.ipn.macsys", "io.tailscale.ipn.macos"].lazy.compactMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }.first
     }
-    // The app's own binary only acts as a command line tool when it looks like it came from a shell.
+    /// Every Tailscale on this Mac. There can be two, such as the app and Homebrew's, and only one of them runs.
+    private static var all: [String] {
+        #if PREVIEW
+        if let test = ProcessInfo.processInfo.environment["MC_TAILSCALE"] { return test.split(separator: ":").map(String.init) }
+        #endif
+        let bundled = "/Contents/MacOS/Tailscale"
+        var found: [String] = []
+        for p in ["/Applications/Tailscale.app" + bundled, app.map { $0.path + bundled } ?? "", "/opt/homebrew/bin/tailscale", "/usr/local/bin/tailscale"]
+        where !found.contains(p) && FileManager.default.isExecutableFile(atPath: p) { found.append(p) }
+        return found
+    }
+    private static let lock = NSLock()
+    private static var answering: String?   // the one that answered last
+    static var cli: String? {
+        get { lock.lock(); defer { lock.unlock() }; return answering ?? all.first }
+        set { lock.lock(); answering = newValue; lock.unlock() }
+    }
     static func run(_ args: [String], timeout: Double = 15) -> (Int32, String) {
         guard let cli else { return (127, "Tailscale isn't installed.") }
-        return sh(cli, args, env: ["SHLVL": "1"], timeout: timeout)
+        return run(cli, args, timeout)
     }
-    private static func json(_ args: [String]) -> [String: Any] {
-        let out = run(args).1
-        guard let start = out.firstIndex(of: "{"), let d = String(out[start...]).data(using: .utf8) else { return [:] }
-        return (try? JSONSerialization.jsonObject(with: d) as? [String: Any]) ?? [:]
+    // The app's own binary only acts as a command line tool when it is told to.
+    private static func run(_ cli: String, _ args: [String], _ timeout: Double) -> (Int32, String) {
+        sh(cli, args, env: ["TAILSCALE_BE_CLI": "1", "SHLVL": "1"], timeout: timeout)
+    }
+    /// It may print warnings before or after the answer.
+    private static func json(_ out: String) -> [String: Any] {
+        guard let a = out.firstIndex(of: "{"), let b = out.lastIndex(of: "}"), a < b else { return [:] }
+        return (try? JSONSerialization.jsonObject(with: Data(out[a...b].utf8)) as? [String: Any]) ?? [:]
+    }
+
+    private static func state(_ s: [String: Any]) -> State {
+        switch s["BackendState"] as? String {
+        case "Running": return .on
+        case "Stopped": return .off
+        case "NeedsLogin": return .signedOut
+        case "NeedsMachineAuth": return .unapproved
+        case "InUseOtherUser": return .otherUser
+        case "Starting": return .starting
+        default: return .silent
+        }
+    }
+
+    /// What is wrong, and what to do about it.
+    var trouble: (String, String) {
+        switch state {
+        case .signedOut: return ("Tailscale is signed out", "Open it and sign in with the same account as on your phone.")
+        case .unapproved: return ("Tailscale waits for approval", "Whoever manages the Tailscale account has to approve this Mac, on Tailscale's website.")
+        case .otherUser: return ("Tailscale is used by another account", "Someone else who is logged in to this Mac uses it. Quit it there, then open it here.")
+        case .starting: return ("Tailscale is starting", "This takes a moment. If it stays here, turn Tailscale off and on again in its menu.")
+        case .silent: return ("Tailscale doesn't answer", "It may be open but not finished setting up. Open it and allow what it asks for, or quit it and open it again.")
+        default: return ("Tailscale is off", "It may be open but not connected. Choose Connect in its menu.")
+        }
     }
 
     /// The folder name of the project whose server listens on this port, such as "web-frontend".
@@ -204,10 +248,14 @@ struct Tailnet: Equatable {
 
     static func read() -> Tailnet {
         var t = Tailnet()
-        guard cli != nil else { return t }
-        let s = json(["status", "--json"])
-        guard s["BackendState"] as? String == "Running" else { t.state = .off; return t }
-        t.state = .on
+        var s: [String: Any] = [:], used: String?
+        for c in all {  // the one that runs, or else the first that says anything
+            let answer = json(run(c, ["status", "--json"], 8).1), now = state(answer)
+            if t.state == .missing || t.state == .silent && now != .silent || now == .on { (t.state, s, used) = (now, answer, c) }
+            if now == .on { break }
+        }
+        cli = used
+        guard t.state == .on else { return t }
         t.host = ((s["Self"] as? [String: Any])?["DNSName"] as? String ?? "").trimmingCharacters(in: ["."])
         let peers = ((s["Peer"] as? [String: [String: Any]]) ?? [:]).values
         let phones = peers.filter { ["iOS", "android"].contains($0["OS"] as? String) }
@@ -216,7 +264,7 @@ struct Tailnet: Equatable {
         let kind = (online.first ?? known.first)?["OS"] as? String
         t.phone = kind.map { $0 == "iOS" ? "iPhone" : $0 == "android" ? "Phone" : "Your device" }
         t.phoneOnline = !online.isEmpty
-        let web = json(["serve", "status", "--json"])["Web"] as? [String: [String: Any]] ?? [:]
+        let web = json(run(["serve", "status", "--json"]).1)["Web"] as? [String: [String: Any]] ?? [:]
         for (address, site) in web {
             guard let handlers = site["Handlers"] as? [String: [String: Any]],
                   let proxy = handlers["/"]?["Proxy"] as? String,

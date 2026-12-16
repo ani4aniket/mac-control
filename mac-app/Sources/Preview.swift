@@ -70,6 +70,15 @@ import SwiftUI
         go("hello"); go("12345:" + String(repeating: "a", count: 35)); go(" sk-ant-oat01-" + String(repeating: "x", count: 40) + "\n  " + String(repeating: "y", count: 40) + "\n")
         exit(0)
     }
+    if folder == "--update" {  // asks a pretend GitHub
+        for (a, b) in [("2.10", "2.9"), ("2.14", "2.14"), ("2.13", "2.14"), ("3.0", "2.99"), ("2.14.1", "2.14")] { print(a, "newer than", b, Update.isNewer(a, than: b)) }
+        let m = Model(preview: Snapshot())
+        m.lookForUpdate(now: true)
+        while m.checking { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+        print(m.update.map { "\($0.version) | \($0.news)" } ?? "nothing", "|", m.updateAnswer ?? "-", "| next try in", Int((6 * 3600 + m.updateAsked.timeIntervalSinceNow) / 60), "min")
+        exit(0)
+    }
+    if folder == "--tailscale" { let t = Tailnet.read(); print(t.state, "|", t.state == .on ? t.host : t.trouble.0, "| uses", Tailnet.cli ?? "-"); exit(0) }
     if folder == "--code" {  // makes a real sign-in code and prints it, to check it against the dashboard
         let m = Model(preview: Snapshot())
         print(m.newCode() ? m.code : m.problem ?? "failed")
@@ -81,12 +90,15 @@ import SwiftUI
     let good = Snapshot(net: Tailnet(state: .on, host: host, phone: "iPhone", dashboardLink: "https://" + host))
     func with(_ f: (inout Snapshot) -> Void) -> Snapshot { var s = good; f(&s); return s }
     func model(_ s: Snapshot, _ f: (Model) -> Void = { _ in }) -> Model { let m = Model(preview: s); f(m); return m }
+    let news = Update(Data(#"{"tag_name":"v2.15","assets":[{"name":"a.dmg","state":"uploaded"}],"body":"- **Talk to the agent:** x\n- **Voice messages:** y"}"#.utf8))
     let states: [(String, Model)] = [
         ("01-ready", model(good)),
         ("02-scan", model(good) { $0.extra = .link }),
         ("03-apps", model(with { $0.net.apps = [.init(port: 3000, url: "https://\(host):3000", running: true, name: "web-frontend"), .init(port: 8000, url: "", running: true), .init(port: 5173, url: "", running: false)] })),
         ("04-may-sleep", model(with { $0.keepAwake = .off })),
         ("05-tailscale-off", model(with { $0.net = Tailnet(state: .off) })),
+        ("05b-signed-out", model(with { $0.net = Tailnet(state: .signedOut) }) { $0.rechecking = true }),
+        ("05c-silent", model(with { $0.net = Tailnet(state: .silent) })),
         ("06-dashboard-off", model(with { $0.dashboard = .off })),
         ("07-not-shared", model(with { $0.net.dashboardLink = nil })),
         ("08-no-phone", model(with { $0.net.phone = nil; $0.telegramInstalled = false; $0.telegram = .off })),
@@ -100,6 +112,9 @@ import SwiftUI
         ("17-restart-needed", model(with { $0.restartNeeded = true })),
         ("18-starting-again", model(with { $0.dashboard = .waiting; $0.telegram = .waiting })),
         ("19-not-responding", model(with { $0.dashboardAnswering = false })),
+        ("21-checking", model(good) { $0.checking = true }),
+        ("22-latest", model(good) { $0.updateAnswer = "You have the latest version." }),
+        ("20-update", model(good) { $0.update = news }),
         ("14-working", model(with { $0.dashboard = .off }) { $0.busy = ["dashboard"] }),
     ]
     for dark in [true, false] {
@@ -149,6 +164,7 @@ import SwiftUI
         ("homebrew", .extras, open { $0.hasBrew = false; $0.hasTmux = false; $0.hasCliclick = false }),
         ("extras", .extras, open { $0.hasTmux = false; $0.hasCliclick = false }),
         ("tailscale", .tailscale, open { $0.net = Tailnet() }),
+        ("tailscale-signed-out", .tailscale, open { $0.net = Tailnet(state: .signedOut) }),
         ("share", .share, open { $0.net = Tailnet(state: .on, host: host) }),
         ("phone", .phone, open { $0.net.phone = nil }),
         ("permissions", .permissions, open { $0.missing = [.accessibility, .disk] }),
@@ -190,7 +206,7 @@ import SwiftUI
         try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "\(folder)/\(name).png"))
         w.orderOut(nil)
     }
-    let abouts: [(String, Model)] = [("about", model(good)), ("about-failed", model(good) { $0.problem = "com.local.tg-agent didn't stop, so nothing was removed. Try again." }), ("about-disk-image", model(with { $0.inApplications = false }))]
+    let abouts: [(String, Model)] = [("about", model(good)), ("about-update", model(good) { $0.update = news }), ("about-latest", model(good) { $0.updateAnswer = "You have the latest version." }), ("about-failed", model(good) { $0.problem = "com.local.tg-agent didn't stop, so nothing was removed. Try again." }), ("about-disk-image", model(with { $0.inApplications = false }))]
     for (name, m) in abouts {
         let v = NSHostingView(rootView: About(model: m))
         v.frame.size = v.fittingSize

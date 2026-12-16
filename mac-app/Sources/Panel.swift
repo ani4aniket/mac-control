@@ -41,6 +41,16 @@ struct Panel: View {
                 VStack(spacing: 6) {
                     StatusCard(model: model, reach: s.reach)
                     if let p = model.problem { Card { Problem(model: model, text: p) } }
+                    if model.checking || model.updateAnswer != nil {
+                        Card {
+                            HStack(spacing: 8) {
+                                if model.checking { ProgressView().controlSize(.small) }
+                                Text(model.checking ? "Checking for updates…" : model.updateAnswer ?? "").foregroundStyle(Color.soft).fixedSize(horizontal: false, vertical: true)
+                            }
+                            .padding(12)
+                        }
+                    }
+                    if let u = model.update { Card { UpdateRow(update: u) } }
                     if s.dashboardInstalled && s.inApplications {
                         if !s.missing.isEmpty { Card { Permissions(model: model, missing: s.missing) } }
                         Card {
@@ -88,12 +98,18 @@ var appLogo: NSImage {
 struct TopBar: View {
     @ObservedObject var model: Model
     @AppStorage(Cursor.key) private var showCursor = true
+    @AppStorage(Update.key) private var lookForUpdates = true
     let snap: Snapshot
     var body: some View {
         HStack(spacing: 8) {
             Image(nsImage: appLogo).resizable().frame(width: 24, height: 24).accessibilityHidden(true)
             Text(appName).font(.system(size: 14, weight: .semibold)).tracking(-0.2)
             Spacer()
+            Button { model.recheck() } label: {
+                Group { if model.rechecking { ProgressView().controlSize(.small) } else { Image(systemName: "arrow.clockwise").font(.system(size: 12.5)) } }
+                    .frame(width: 26, height: 26).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).foregroundStyle(Color.soft).help("Check everything again").accessibilityLabel("Check everything again")
             Menu {
                 Button("Setup guide") { model.showGuide?(nil) }
                 Divider()
@@ -108,6 +124,10 @@ struct TopBar: View {
                 }
                 if snap.telegramInstalled { Toggle("Show the agent's cursor", isOn: $showCursor) }
                 Toggle("Open at login", isOn: Binding(get: { model.atLogin }, set: { model.setAtLogin($0) }))
+                Divider()
+                Button("Check for updates") { model.lookForUpdate(now: true) }.disabled(model.checking)
+                Toggle("Look for new versions by itself", isOn: $lookForUpdates)
+                Divider()
                 Button("About \(appName)") { model.showAbout?() }
                 Divider()
                 Button("Quit…") { model.askToQuit() }
@@ -119,6 +139,14 @@ struct TopBar: View {
             .foregroundStyle(Color.soft).help("Settings").accessibilityLabel("Settings")
         }
         .padding(EdgeInsets(top: 11, leading: 12, bottom: 9, trailing: 10))
+    }
+}
+
+/// For the moment after something was changed in Tailscale.
+struct RecheckButton: View {
+    @ObservedObject var model: Model
+    var body: some View {
+        Button(model.rechecking ? "Checking…" : "Check again") { model.recheck() }.buttonStyle(Pill()).disabled(model.rechecking)
     }
 }
 
@@ -147,6 +175,7 @@ struct StatusCard: View {
                 .frame(maxWidth: .infinity)
             }
             .buttonStyle(Solid(height: 32)).disabled(working).keyboardShortcut(.defaultAction)
+            if reach.fix == .openTailscale { RecheckButton(model: model).frame(maxWidth: .infinity).padding(.top, -4) }
         }
         .padding(14)
         .background(Color.card, in: RoundedRectangle(cornerRadius: 12))

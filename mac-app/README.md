@@ -46,6 +46,7 @@ settings to use. Build after finishing any change to `mac-control/` or `telegram
 | `Sources/Panel.swift` | The panel |
 | `Sources/Guide.swift` | The setup guide: steps, wording, when each is done |
 | `Sources/Setup.swift` | What the guide does: official installers, tools, Telegram form, Claude Code |
+| `Sources/Update.swift` | Looks for a newer release on GitHub and shows it in the panel and About |
 | `Sources/Voice.swift` | Voice control: downloads and checks Whisper's speech model |
 | `Sources/Hear.swift` | `--hear <file>`: what is said in a recording, as macOS hears it |
 | `Sources/Folders.swift` | **I chose folders**: accepts chosen folders instead of Full Disk Access (macOS 27.3) |

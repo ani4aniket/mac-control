@@ -74,8 +74,9 @@ struct Reach: Equatable {
             stop("sparkles", "Set up this Mac", "Installs the dashboard you'll use from your phone. Takes about a minute.", "Set up", .setUp)
         } else if s.net.state == .missing {
             stop("network", "Install Tailscale", "It connects your phone to this Mac privately.", "Install Tailscale", .getTailscale)
-        } else if s.net.state == .off {
-            stop("network.slash", "Tailscale is off", "Your phone can't open the dashboard." + telegram, "Open Tailscale", .openTailscale)
+        } else if s.net.state != .on {
+            let (title, why) = s.net.trouble
+            stop("network.slash", title, why + telegram, "Open Tailscale", .openTailscale)
         } else if s.dashboard == .off {
             stop("power", "The dashboard is off", "There's nothing for your phone to open." + telegram, "Start dashboard", .startDashboard)
         } else if s.dashboard == .waiting {
@@ -107,7 +108,7 @@ struct Reach: Equatable {
             }
         }
         // Only for a Mac that was set up. One that starts again by itself, or isn't set up yet, just needs a look.
-        let noDashboard = s.net.state == .off || s.net.state == .on && (s.dashboard == .off || s.dashboard == .on && !s.dashboardAnswering)
+        let noDashboard = ![.missing, .starting, .on].contains(s.net.state) || s.net.state == .on && (s.dashboard == .off || s.dashboard == .on && !s.dashboardAnswering)
         unreachable = s.inApplications && s.dashboardInstalled && !s.telegramOn && noDashboard
     }
 }
@@ -140,11 +141,16 @@ enum Switch: String, CaseIterable, Identifiable {
     }
     @Published var botSetup = BotSetup()
     @Published var claudeToken = ""                 // being pasted in the guide
+    @Published var update = Update.saved            // a newer version, if there is one
+    @Published var checking = false                 // "Check for updates" was chosen and is still waiting
+    @Published var updateAnswer: String?            // what it found
+    var updateAsked = Date.distantPast
     var botWait: Task<Void, Never>?
     var showGuide: ((Step?) -> Void)?
     var showAbout: (() -> Void)?
     var onChange: ((Snapshot) -> Void)?
     private var reading = false
+    @Published var rechecking = false               // the refresh button was pressed
 
     init() {}
     init(preview: Snapshot) { snap = preview }
@@ -161,6 +167,20 @@ enum Switch: String, CaseIterable, Identifiable {
                 if self.atLogin != login { self.atLogin = login }
                 self.onChange?(s)
             }
+        }
+    }
+
+    /// The refresh button. It turns for a moment even if the answer comes at once, so it's clear that it looked.
+    func recheck() {
+        guard !rechecking else { return }
+        rechecking = true
+        Task {
+            func pause(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1e9)) }
+            while reading { await pause(0.1) }  // that one began before the press
+            refresh()
+            await pause(0.6)
+            while reading { await pause(0.1) }
+            rechecking = false
         }
     }
 
@@ -226,7 +246,8 @@ enum Switch: String, CaseIterable, Identifiable {
         case .getTailscale: install(.tailscale)
         case .addPhone: showGuide?(.phone)
         case .openTailscale:
-            NSWorkspace.shared.open(URL(fileURLWithPath: "/Applications/Tailscale.app"))
+            if let app = Tailnet.app { NSWorkspace.shared.open(app) }
+            else { problem = "Tailscale is on this Mac without its app. Start it the way you installed it, or install the app from tailscale.com." }
         case .startDashboard: apply(.dashboard, true)
         case .restart: restart()
         case .showLog: openFolder(Service.dashboard.logs)

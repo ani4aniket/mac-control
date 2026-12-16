@@ -63,6 +63,7 @@ Anyone who can sign in to your dashboard, or to your Telegram account if you use
 - Signing in takes a token or a 6-character code that works once, for 5 minutes.
 - The bot obeys one Telegram account and ignores everyone else.
 - When Claude works from plain words, risky steps such as sending, deleting or buying wait for your approval. The bot decides that, not the AI. No such check is perfect.
+- The app asks GitHub every 6 hours whether there is a new version. It sends nothing about you or your Mac beyond what any visit to a website shows. Turn it off in the gear menu: **Look for new versions by itself**.
 - If you use the Claude option, your messages, command output and screen contents it looks at are sent to Claude.
 - Turn on two-step verification for both Tailscale and Telegram. Never share a sign-in code, login token or bot token.
 
