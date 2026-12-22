@@ -4,11 +4,11 @@ import SwiftUI
 enum Step: String, CaseIterable, Identifiable {
     case move, tools, setUp, tailscale, share, phone, connect   // until the dashboard opens on the phone
     case extras, permissions, awake                             // for the rest of it, while someone is still at the Mac
-    case telegram, lan, claude, claudeToken, voice              // optional
+    case telegram, claude, claudeToken, voice              // optional
     var id: String { rawValue }
     static let needed: [Step] = [.move, .tools, .setUp, .tailscale, .share, .phone, .connect]
     static let later: [Step] = [.extras, .permissions, .awake]
-    static let optional: [Step] = [.telegram, .lan]
+    static let optional: [Step] = [.telegram]
     static let plainWords: [Step] = [.claude, .claudeToken, .voice]
 
     var title: String {
@@ -27,7 +27,6 @@ enum Step: String, CaseIterable, Identifiable {
         case .claude: return "Ask in plain words with Claude"
         case .claudeToken: return "Keep Claude signed in for a year"
         case .voice: return "Voice control"
-        case .lan: return "Local network sharing"
         }
     }
 
@@ -47,7 +46,6 @@ enum Step: String, CaseIterable, Identifiable {
         case .claude: return s.hasClaude && (s.claudeSignedIn || s.claudeToken)
         case .claudeToken: return s.claudeToken
         case .voice: return s.hasVoice
-        case .lan: return s.lan.works
         }
     }
 
@@ -97,10 +95,6 @@ enum Step: String, CaseIterable, Identifiable {
                                    "Go back to the window. The token is the long line that starts with **sk-ant-oat**. Copy all of it. It's shown only once.",
                                    "Paste it here and choose **Save**. The bot restarts by itself. Then close the window, and send your bot a message to try it.",
                                    "Keep it secret: anyone who has it can use your Claude plan."]
-        case .lan: return ["Opens the dashboard on your own Wi-Fi, without Tailscale. It works only at home: your phone has to be on the same network as this Mac.",
-                            "**Anyone on this Wi-Fi can reach the sign-in page while this is on.** Use it only on a network you trust, never in a hostel, office, school or café.",
-                            "It works only on the network where you turn it on. Five wrong tries lock a device out for 15 minutes.",
-                            "Your phone will say **This Connection Is Not Private**, because this Mac makes the certificate itself. In Safari, choose **Show Details**, then **visit this website**, then **Visit Website**. In Chrome, choose **Advanced**, then **Proceed**."]
         case .voice: return ["Say what you want instead of typing. Send your bot a voice message, or open **Screen** in the dashboard and tap the microphone next to **Talk to the agent**. This needs the Telegram bot and Claude above.",
                              "This adds **Whisper**, a free program that turns speech into text. Without it, macOS 26 or newer listens itself, and an older macOS can't listen at all.",
                              s.hasBrew ? "Choose **Install Whisper**. It comes from Homebrew, then its speech model is downloaded (574 MB)." : "It comes from **Homebrew**, so choose **Install Homebrew** first. Apple's Installer opens: click through it and type this Mac's password.",
@@ -300,7 +294,6 @@ struct StepRow: View {
         case .claudeToken:
             if snap.telegramInstalled && snap.hasClaude { ClaudeTokenForm(model: model, saved: snap.claudeToken) }
             else { Text("Set up the Telegram bot and Claude above first.").foregroundStyle(Color.fault) }
-        case .lan: LanStep(model: model, snap: snap)
         case .voice:
             if !done {
                 GuideButton(title: snap.hasBrew ? "Install Whisper" : "Install Homebrew", working: !model.busy.isEmpty) { if snap.hasBrew { model.installVoice() } else { model.install(.homebrew) } }

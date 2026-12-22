@@ -89,35 +89,13 @@ struct LanRow: View {
                 }
                 Text(lan.link2 ?? l).font(.system(size: 11, design: .monospaced)).textSelection(.enabled)
                 Text("Then type a code from **Sign-in code** below.").foregroundStyle(Color.soft)
+                if !lan.fingerprint.isEmpty {
+                    Text("To be sure it's this Mac, compare the certificate's SHA-256 on the phone: \(lan.fingerprint)")
+                        .font(.system(size: 9)).textSelection(.enabled).foregroundStyle(Color.soft).fixedSize(horizontal: false, vertical: true)
+                }
             }
             .font(.system(size: 11)).padding(9).frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.paper, in: RoundedRectangle(cornerRadius: 10)).padding(.horizontal, 8).padding(.vertical, 4)
-        }
-    }
-}
-
-/// The buttons under the step in the Setup guide.
-struct LanStep: View {
-    @ObservedObject var model: Model
-    let snap: Snapshot
-    var body: some View {
-        let lan = snap.lan, working = model.busy.contains("lan")
-        if !snap.dashboardOn { Text("Finish step 3 first, and turn on the dashboard.").foregroundStyle(Color.fault) }
-        else if !lan.on { GuideButton(title: "Turn it on…", working: working) { model.askForLan() } }
-        else {
-            if let l = lan.link {
-                HStack(spacing: 14) {
-                    QRCode(link: l, size: 90, label: "Code for the local network link")
-                    SignInCode(model: model, snap: snap)
-                }
-                Text("Doesn't load? Type this in the phone's browser: **\(lan.link2 ?? l)**").textSelection(.enabled).foregroundStyle(Color.soft).fixedSize(horizontal: false, vertical: true)
-                Text("To be sure it's really this Mac, compare the certificate's SHA-256 on the phone: \(lan.fingerprint)")
-                    .font(.system(size: 10)).textSelection(.enabled).foregroundStyle(Color.soft).fixedSize(horizontal: false, vertical: true)
-            } else {
-                Text(lan.problem.isEmpty ? "Paused: this isn't the network where you turned it on. It works again there by itself." : lan.problem).foregroundStyle(Color.fault).fixedSize(horizontal: false, vertical: true)
-                Button("Use it on this network instead…") { model.askForLan() }.buttonStyle(Pill()).disabled(working)
-            }
-            Button(working ? "Working…" : "Turn it off") { model.setLan(false) }.buttonStyle(Pill()).disabled(working)
         }
     }
 }

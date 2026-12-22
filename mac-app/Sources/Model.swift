@@ -76,7 +76,7 @@ struct Reach: Equatable {
         } else if !s.dashboardInstalled {
             stop("sparkles", "Set up this Mac", "Installs the dashboard you'll use from your phone. Takes about a minute.", "Set up", .setUp)
         } else if s.lan.on && !home && s.net.state == .missing && s.dashboardAnswering {
-            stop("wifi.slash", "Local network sharing is paused", "This isn't the network where you turned it on." + telegram, "Show me", .homeWifi)
+            stop("wifi.slash", "Local network sharing is paused", "This isn't the network where you turned it on." + telegram, "Use it on this Wi-Fi…", .homeWifi)
         } else if s.net.state == .missing && !home {
             stop("network", "Install Tailscale", "It connects your phone to this Mac privately.", "Install Tailscale", .getTailscale)
         } else if s.net.state != .on && !home {
@@ -274,7 +274,7 @@ enum Switch: String, CaseIterable, Identifiable {
         case .newBot: need = nil; botAgain = true; showGuide?(.telegram)
         case .getTailscale: install(.tailscale)
         case .addPhone: showGuide?(.phone)
-        case .homeWifi: showGuide?(.lan)
+        case .homeWifi: askForLan()
         case .addTools: showGuide?(.extras)
         case .openTailscale:
             if let app = Tailnet.app { NSWorkspace.shared.open(app) }
