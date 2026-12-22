@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mac Ctrl: your Mac at home, from your phone, on bad internet</title>
-<meta name="description" content="For developers who travel light. Use your home Mac's terminal, screen and web apps from your phone, even on a weak connection. Free and open source.">
+<meta name="description" content="For developers who travel light. Use your home Mac's terminal, screen and web apps from your phone, by touch, chat or voice, even on a weak connection. Free and open source.">
 <meta name="theme-color" content="#ffffff">
 <link rel="canonical" href="https://ani4aniket.github.io/mac-control/">
 <meta property="og:type" content="website">
@@ -147,6 +147,7 @@ pre { font:.82rem/1.5 var(--mono); overflow:hidden; display:flex; align-items:fl
 
 /* ---- chat */
 .two { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(48px,9vw,140px); align-items:center; } .two h2 { margin-bottom:26px; } .two .soft+.soft { margin-top:16px; }
+.panel { justify-self:center; } .panel img { display:block; width:min(330px,100%); height:auto; }
 .chat { display:grid; gap:9px; justify-items:start; } .chat p { max-width:86%; padding:12px 17px; border-radius:20px; background:var(--raised); line-height:1.4; } .chat .me { justify-self:end; background:var(--ink); color:var(--paper); }
 .chat .file { display:flex; align-items:center; gap:12px; } .chat .file span { width:38px; height:44px; border-radius:6px; background:var(--ink); color:var(--paper); font-size:.7rem; font-weight:700; display:grid; place-items:center; } .chat .file b { font-weight:600; }
 .pick:focus { outline:none; } .pick button { min-height:44px; font:600 1rem system-ui,-apple-system,sans-serif; color:var(--ink); background:var(--paper); border:0; border-radius:999px; padding:0 20px; margin:10px 8px 2px 0; cursor:pointer; transition:transform 140ms var(--out); } .pick button:active { transform:scale(.97); }
@@ -214,8 +215,8 @@ pre { font:.82rem/1.5 var(--mono); overflow:hidden; display:flex; align-items:fl
   </div>
   <div class="mac screen" id="mac" role="img" aria-label="A Mac's screen with a code editor and a web app open"><img src="images/landing/desktop.webp" width="1600" height="900" alt=""><i></i><i></i><i></i><svg class="cursor" viewBox="0 0 20 28" aria-hidden="true"><path d="M2 2v20l4.800-4.500 3.200 7.600 3.700-1.600-3.200-7.300H17z"/></svg></div>
   <div class="pocket" id="pocket">
-    <div id="caption"><h2>The same Mac, in your hand</h2><p class="lead">See its screen, tap to click, type and send shortcuts. It's your own Mac, not a copy in the cloud.</p></div>
-    <div class="phone" id="case"><i class="rim" aria-hidden="true"></i><div class="glass"><img src="images/landing/screen-control.webp" width="660" height="1435" alt="The dashboard on a phone with Control the Mac turned on: the Mac's screen, then typing and shortcut keys"><div class="twin screen" id="twin" role="group" aria-label="The Mac's screen on the phone. Choose a card and the Mac follows."><img src="images/landing/desktop.webp" width="1600" height="900" alt=""><button type="button" aria-label="First card"></button><button type="button" aria-label="Second card"></button><button type="button" aria-label="Third card"></button><b class="touch" aria-hidden="true"></b></div><div class="sb" aria-hidden="true"><b>9:41</b><svg viewBox="0 0 77 13"><path d="M0 8.6h3.2V13H0zM4.9 6.600h3.200V13H4.900zM9.800 3.800H13V13H9.800zM14.700.8h3.200V13h-3.200z"/><path d="M24.500 5.200a11.500 11.500 0 0 1 16 0M27.300 8.300a7.500 7.500 0 0 1 10.400 0" fill="none" stroke="currentColor" stroke-width="2"/><path d="M32.500 13l-2.700-2.900a3.900 3.900 0 0 1 5.400 0z"/><rect x="48.500" y=".5" width="24" height="12" rx="3.800" fill="none" stroke="currentColor" opacity=".4"/><rect x="50" y="2" width="21" height="9" rx="2.500"/><path d="M74 4.600v4c1-.3 1.600-1.100 1.600-2s-.6-1.700-1.600-2z" opacity=".45"/></svg></div></div><i class="isle" aria-hidden="true"></i></div>
+    <div id="caption"><h2>The same Mac, in your hand</h2><p class="lead">See its screen and use your phone as a trackpad and keyboard. It's your own Mac, not a copy in the cloud.</p></div>
+    <div class="phone" id="case"><i class="rim" aria-hidden="true"></i><div class="glass"><img src="images/landing/screen-control.webp" width="660" height="1435" alt="The dashboard on a phone with Control the Mac turned on: the Mac's screen, a microphone button and a trackpad"><div class="twin screen" id="twin" role="group" aria-label="The Mac's screen on the phone. Choose a card and the Mac follows."><img src="images/landing/desktop.webp" width="1600" height="900" alt=""><button type="button" aria-label="First card"></button><button type="button" aria-label="Second card"></button><button type="button" aria-label="Third card"></button><b class="touch" aria-hidden="true"></b></div><div class="sb" aria-hidden="true"><b>9:41</b><svg viewBox="0 0 77 13"><path d="M0 8.6h3.2V13H0zM4.9 6.600h3.200V13H4.900zM9.800 3.800H13V13H9.800zM14.700.8h3.200V13h-3.200z"/><path d="M24.500 5.200a11.500 11.500 0 0 1 16 0M27.300 8.300a7.500 7.500 0 0 1 10.400 0" fill="none" stroke="currentColor" stroke-width="2"/><path d="M32.500 13l-2.700-2.900a3.900 3.900 0 0 1 5.400 0z"/><rect x="48.500" y=".5" width="24" height="12" rx="3.800" fill="none" stroke="currentColor" opacity=".4"/><rect x="50" y="2" width="21" height="9" rx="2.500"/><path d="M74 4.600v4c1-.3 1.600-1.100 1.600-2s-.6-1.700-1.600-2z" opacity=".45"/></svg></div></div><i class="isle" aria-hidden="true"></i></div>
   </div>
 </div></section>
 
@@ -267,12 +268,12 @@ pre { font:.82rem/1.5 var(--mono); overflow:hidden; display:flex; align-items:fl
 </div></section>
 
 <section class="run" id="features"><div class="hold"><div class="slide" id="slide">
-  <div class="say"><h2>The whole Mac, not just a shell</h2><p class="lead">It opens in your phone's browser, on iPhone or Android. There's no phone app to install apart from Tailscale, which makes the private connection.</p></div>
+  <div class="say"><h2>The whole Mac, not just a shell</h2><p class="lead">It opens in your phone's browser, on iPhone or Android. There's no phone app to install apart from Tailscale, which makes the private connection. At home, it can work without that too.</p></div>
   <ul class="strip" tabindex="0" aria-label="Four screens of the dashboard">
     <li><div class="phone"><i class="rim" aria-hidden="true"></i><div class="glass"><img loading="lazy" src="images/landing/terminal.webp" width="660" height="1435" alt="Terminal screen with test results and a deploy waiting for an answer, above a row of keys and a command box"><div class="sb" aria-hidden="true"><b>9:41</b><svg viewBox="0 0 77 13"><path d="M0 8.6h3.2V13H0zM4.9 6.600h3.200V13H4.900zM9.800 3.800H13V13H9.800zM14.700.8h3.200V13h-3.200z"/><path d="M24.500 5.200a11.500 11.500 0 0 1 16 0M27.300 8.300a7.500 7.500 0 0 1 10.400 0" fill="none" stroke="currentColor" stroke-width="2"/><path d="M32.500 13l-2.700-2.900a3.900 3.900 0 0 1 5.400 0z"/><rect x="48.500" y=".5" width="24" height="12" rx="3.800" fill="none" stroke="currentColor" opacity=".4"/><rect x="50" y="2" width="21" height="9" rx="2.500"/><path d="M74 4.600v4c1-.3 1.600-1.100 1.600-2s-.6-1.700-1.600-2z" opacity=".45"/></svg></div></div><i class="isle" aria-hidden="true"></i></div><div class="words"><h3>Terminal</h3><p>A real session, with the keys your phone's keyboard doesn't have.</p></div></li>
-    <li><div class="phone"><i class="rim" aria-hidden="true"></i><div class="glass"><img loading="lazy" src="images/landing/screen.webp" width="660" height="1435" alt="The Mac's screen showing a code editor and a browser, with a switch to control the Mac"><div class="sb" aria-hidden="true"><b>9:41</b><svg viewBox="0 0 77 13"><path d="M0 8.6h3.2V13H0zM4.9 6.600h3.200V13H4.900zM9.800 3.800H13V13H9.800zM14.700.8h3.200V13h-3.200z"/><path d="M24.500 5.200a11.500 11.500 0 0 1 16 0M27.300 8.300a7.500 7.500 0 0 1 10.400 0" fill="none" stroke="currentColor" stroke-width="2"/><path d="M32.500 13l-2.700-2.900a3.900 3.900 0 0 1 5.400 0z"/><rect x="48.500" y=".5" width="24" height="12" rx="3.800" fill="none" stroke="currentColor" opacity=".4"/><rect x="50" y="2" width="21" height="9" rx="2.500"/><path d="M74 4.600v4c1-.3 1.600-1.100 1.600-2s-.6-1.700-1.600-2z" opacity=".45"/></svg></div></div><i class="isle" aria-hidden="true"></i></div><div class="words"><h3>Screen</h3><p>See it live. Tap to click, type text and send shortcuts.</p></div></li>
+    <li><div class="phone"><i class="rim" aria-hidden="true"></i><div class="glass"><img loading="lazy" src="images/landing/screen.webp" width="660" height="1435" alt="The Mac's screen showing a code editor and a browser, with a microphone button and a switch to control the Mac"><div class="sb" aria-hidden="true"><b>9:41</b><svg viewBox="0 0 77 13"><path d="M0 8.6h3.2V13H0zM4.9 6.600h3.200V13H4.900zM9.800 3.800H13V13H9.800zM14.700.8h3.200V13h-3.200z"/><path d="M24.500 5.200a11.500 11.500 0 0 1 16 0M27.300 8.300a7.500 7.500 0 0 1 10.400 0" fill="none" stroke="currentColor" stroke-width="2"/><path d="M32.500 13l-2.700-2.900a3.900 3.900 0 0 1 5.400 0z"/><rect x="48.500" y=".5" width="24" height="12" rx="3.800" fill="none" stroke="currentColor" opacity=".4"/><rect x="50" y="2" width="21" height="9" rx="2.500"/><path d="M74 4.600v4c1-.3 1.600-1.100 1.600-2s-.6-1.700-1.600-2z" opacity=".45"/></svg></div></div><i class="isle" aria-hidden="true"></i></div><div class="words"><h3>Screen</h3><p>See it live, and move, click and type from your phone. With Claude, just say what you want.</p></div></li>
     <li><div class="phone"><i class="rim" aria-hidden="true"></i><div class="glass"><img loading="lazy" src="images/landing/web-apps.webp" width="660" height="1435" alt="Three web apps running on the Mac, each with an Open button"><div class="sb" aria-hidden="true"><b>9:41</b><svg viewBox="0 0 77 13"><path d="M0 8.6h3.2V13H0zM4.9 6.600h3.200V13H4.900zM9.800 3.800H13V13H9.800zM14.700.8h3.200V13h-3.200z"/><path d="M24.500 5.200a11.500 11.500 0 0 1 16 0M27.300 8.300a7.500 7.500 0 0 1 10.400 0" fill="none" stroke="currentColor" stroke-width="2"/><path d="M32.500 13l-2.700-2.900a3.900 3.900 0 0 1 5.400 0z"/><rect x="48.500" y=".5" width="24" height="12" rx="3.800" fill="none" stroke="currentColor" opacity=".4"/><rect x="50" y="2" width="21" height="9" rx="2.500"/><path d="M74 4.600v4c1-.3 1.600-1.100 1.600-2s-.6-1.700-1.600-2z" opacity=".45"/></svg></div></div><i class="isle" aria-hidden="true"></i></div><div class="words"><h3>Web apps</h3><p>Finds what's running on your Mac and opens it on your phone.</p></div></li>
-    <li><div class="phone"><i class="rim" aria-hidden="true"></i><div class="glass"><img loading="lazy" src="images/landing/home.webp" width="660" height="1435" alt="Home screen that says everything is running, with web apps, memory and disk"><div class="sb" aria-hidden="true"><b>9:41</b><svg viewBox="0 0 77 13"><path d="M0 8.6h3.2V13H0zM4.9 6.600h3.200V13H4.900zM9.800 3.800H13V13H9.800zM14.700.8h3.200V13h-3.200z"/><path d="M24.500 5.200a11.500 11.500 0 0 1 16 0M27.300 8.300a7.500 7.500 0 0 1 10.400 0" fill="none" stroke="currentColor" stroke-width="2"/><path d="M32.500 13l-2.700-2.900a3.900 3.900 0 0 1 5.400 0z"/><rect x="48.500" y=".5" width="24" height="12" rx="3.800" fill="none" stroke="currentColor" opacity=".4"/><rect x="50" y="2" width="21" height="9" rx="2.500"/><path d="M74 4.600v4c1-.3 1.600-1.100 1.600-2s-.6-1.700-1.600-2z" opacity=".45"/></svg></div></div><i class="isle" aria-hidden="true"></i></div><div class="words"><h3>Home</h3><p>One look tells you what's running and what needs attention.</p></div></li>
+    <li><div class="phone"><i class="rim" aria-hidden="true"></i><div class="glass"><img loading="lazy" src="images/landing/home.webp" width="660" height="1435" alt="Home screen that says everything is running, with local network sharing, web apps and memory"><div class="sb" aria-hidden="true"><b>9:41</b><svg viewBox="0 0 77 13"><path d="M0 8.6h3.2V13H0zM4.9 6.600h3.200V13H4.900zM9.800 3.800H13V13H9.800zM14.700.8h3.200V13h-3.200z"/><path d="M24.500 5.200a11.500 11.500 0 0 1 16 0M27.300 8.300a7.500 7.500 0 0 1 10.400 0" fill="none" stroke="currentColor" stroke-width="2"/><path d="M32.500 13l-2.700-2.900a3.900 3.900 0 0 1 5.400 0z"/><rect x="48.500" y=".5" width="24" height="12" rx="3.800" fill="none" stroke="currentColor" opacity=".4"/><rect x="50" y="2" width="21" height="9" rx="2.500"/><path d="M74 4.600v4c1-.3 1.600-1.100 1.600-2s-.6-1.700-1.600-2z" opacity=".45"/></svg></div></div><i class="isle" aria-hidden="true"></i></div><div class="words"><h3>Home</h3><p>One look tells you what's running and what needs attention.</p></div></li>
   </ul>
 
 </div><div class="jump" id="jump" role="group" aria-label="Go to a screen"><button type="button">Terminal</button><button type="button">Screen</button><button type="button">Web apps</button><button type="button">Home</button></div></div></section>
@@ -288,22 +289,33 @@ pre { font:.82rem/1.5 var(--mono); overflow:hidden; display:flex; align-items:fl
   </div>
 
   <div>
-    <h2>Or just ask for it</h2>
-    <p class="soft">Connect your own private Telegram bot for screenshots, commands and files in a chat. It works without Claude. Add Claude Code and you can also ask in plain words.</p>
+    <h2>Or just ask for it, out loud</h2>
+    <p class="soft">Connect your own private Telegram bot for screenshots, commands and files in a chat. It works without Claude.</p>
+    <p class="soft">Add Claude Code and you can ask in plain words. Type it, send a voice message, or tap the microphone in the dashboard and talk. Your Mac turns your voice into text itself.</p>
     <p class="soft">Risky steps such as sending, deleting or buying wait for your approval. The bot decides that, not the AI. No such check is perfect, so read before you tap Run.</p>
-    <p class="soft">Both are optional. Claude Code needs a paid Claude plan.</p>
+    <p class="soft">All of this is optional. Only plain words and voice need Claude Code, with a paid Claude plan.</p>
   </div>
+</div></section>
+
+<section class="facts"><div class="wrap two">
+  <div>
+    <h2>It looks after itself at home</h2>
+    <p class="soft">A small panel in the Mac's menu bar says whether your phone can connect. If it can't, one button finds out why and fixes what it can.</p>
+    <p class="soft">It shares the dashboard with your own devices by itself, keeps the Mac awake, restarts what crashes, and tells you when your phone is connected.</p>
+    <p class="soft">No Tailscale? At home you can turn on Local network sharing instead. It's off unless you choose it, because anyone on that Wi-Fi can then reach the sign-in page.</p>
+  </div>
+  <picture class="panel"><source data-dark media="not all" srcset="images/panel-dark.png"><img loading="lazy" src="images/panel.png" width="620" height="936" alt="The Mac Ctrl panel: your iPhone is connected, with switches for the dashboard, Telegram bot, keep awake and local network sharing"></picture>
 </div></section>
 
 <section class="facts"><div class="wrap">
   <h2>Everything it does</h2>
   <div class="all">
     <div><h3>Terminal</h3><ul><li>Keeps running when your phone disconnects</li><li>Keys for Esc, Tab, arrows and Ctrl+C</li><li>One tap to answer <code>y</code>, <code>n</code>, 1 or 2</li><li>Resizes to fit your phone</li><li>The same session in the browser and in Telegram</li></ul></div>
-    <div><h3>Screen</h3><ul><li>Live, every 5 or 15 seconds, or paused</li><li>Low data, normal or sharp pictures</li><li>Tap to click or double-click</li><li>Type text and press shortcuts such as ⌘C</li><li>Open any app or website</li><li>Wake the display or turn it off</li></ul></div>
+    <div><h3>Screen</h3><ul><li>Live while you control it, or a picture every few seconds</li><li>Low data, normal or sharp pictures</li><li>A trackpad: move, click, right-click, scroll and drag</li><li>Type text and press shortcuts such as ⌘C</li><li>Talk to the agent, with Claude Code</li><li>Open any app or website</li><li>Wake the display or turn it off</li></ul></div>
     <div><h3>Web apps</h3><ul><li>Lists the local servers running on your Mac</li><li>Opens them over HTTPS on your own devices</li><li>Sharing starts and stops with one tap</li><li>Handles Vite's blocked address for new terminals</li></ul></div>
-    <div><h3>Telegram bot</h3><ul><li>Screenshots, clicks and typing</li><li>Run one command, or use the terminal</li><li>Get files from the Mac and send files to it</li><li>Open links and take pictures in the iOS Simulator</li><li>Ask in plain words, with Claude Code</li><li>Sends your dashboard sign-in code</li></ul></div>
-    <div><h3>Staying reachable</h3><ul><li>Keeps the Mac awake while it's plugged in</li><li>Restarts the dashboard and bot if they crash</li><li>Starts again when you log in</li><li>Shows memory, disk and each service's log</li></ul></div>
-    <div><h3>On the Mac</h3><ul><li>A menu bar app that says whether your phone can connect, and what to fix</li><li>A setup guide that ticks off each step</li><li>You choose which apps and folders it may use, on macOS 27.3 and later</li><li>Uninstalls from its own menu</li></ul></div>
+    <div><h3>Telegram bot</h3><ul><li>Screenshots, clicks and typing</li><li>Run one command, or use the terminal</li><li>Get files from the Mac and send files to it</li><li>Open links and take pictures in the iOS Simulator</li><li>Ask in plain words or by voice message, with Claude Code</li><li>Sends your dashboard sign-in code</li></ul></div>
+    <div><h3>Staying reachable</h3><ul><li>Keeps the Mac awake while it's plugged in</li><li>Restarts the dashboard and bot if they crash</li><li>Checks the whole setup and repairs what it can</li><li>Works over your own Wi-Fi without Tailscale, if you turn that on</li><li>Starts again when you log in</li><li>Shows memory, disk and each service's log</li></ul></div>
+    <div><h3>On the Mac</h3><ul><li>A menu bar app that says whether your phone can connect, and what to fix</li><li>A setup guide that ticks off each step</li><li>You choose which apps and folders it may use, on macOS 27.3 and later</li><li>Tells you when a new version is out</li><li>Light or dark, in the app and the dashboard</li><li>Uninstalls from its About window</li></ul></div>
   </div>
 
 </div></section>
@@ -322,8 +334,8 @@ pre { font:.82rem/1.5 var(--mono); overflow:hidden; display:flex; align-items:fl
   <h2>Set it up before you leave</h2>
   <ol class="steps">
       <li><h3>Open it on your Mac</h3>Drag it to Applications. The first time, macOS blocks it. <a href="#not-opened">Here’s how to open it</a>.</li>
-      <li><h3>Follow the setup guide</h3>It installs what's needed, one step at a time. Allow about 30 minutes until it opens on your phone, and about 15 more for screen control and the terminal. Much of it is waiting for downloads.</li>
-      <li><h3>Scan the code with your phone</h3>Type the sign-in code and you're in. Add it to your Home Screen to keep it like an app.</li>
+      <li><h3>Follow the setup guide</h3>Seven steps until it opens on your phone. Allow about 30 minutes, much of it waiting for downloads. You don't type any commands.</li>
+      <li><h3>Scan the code with your phone</h3>Type the sign-in code and you're in. Before you leave, allow screen control and add the terminal, about 15 minutes more.</li>
     </ol>
     <div class="block" id="not-opened">
       <div class="alert" role="img" aria-label="The macOS warning: Mac Ctrl Not Opened. Apple could not verify Mac Ctrl is free of malware that may harm your Mac or compromise your privacy. Its buttons are Done and Move to Bin."><b>“Mac Ctrl” Not Opened</b><p>Apple could not verify “Mac Ctrl” is free of malware that may harm your Mac or compromise your privacy.</p><div><span class="pick">Done</span><span>Move to Bin</span></div></div>
@@ -350,7 +362,8 @@ pre { font:.82rem/1.5 var(--mono); overflow:hidden; display:flex; align-items:fl
     <h2>Private to your own devices</h2>
     <ul class="safe">
       <li>The dashboard isn't on the public internet. Only devices on your own Tailscale network can open it.</li>
-      <li>Sign-in codes work once, for 5 minutes.</li>
+      <li>Local network sharing is off unless you turn it on. It then works only on the Wi-Fi you chose, over HTTPS.</li>
+      <li>Sign-in codes work once, for 5 minutes. Five wrong tries lock a device out for 15 minutes.</li>
       <li>The bot obeys one Telegram account: yours.</li>
       <li>There's no Mac Ctrl account or server. Your settings stay on your Mac.</li>
       <li>If you use Telegram or Claude, your messages and what they look at on your Mac go to those services.</li>
@@ -359,7 +372,7 @@ pre { font:.82rem/1.5 var(--mono); overflow:hidden; display:flex; align-items:fl
   </div>
   <div class="note">
     <h3>Know this first</h3>
-    <p>This is an early version. It has been used on only one Mac so far and hasn't had an outside security review.</p>
+    <p>This is an early version. It has been used on only a few Macs so far and hasn't had an outside security review.</p>
     <p>Anyone who gets into your dashboard or your Telegram account can control your Mac. Turn on two-step verification for both Tailscale and Telegram.</p>
   </div>
 

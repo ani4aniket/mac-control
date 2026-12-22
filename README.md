@@ -5,7 +5,7 @@
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/panel-dark.png"><img src="docs/images/panel.png" width="310" alt="The Mac Ctrl panel: your iPhone is connected, with switches for the dashboard, Telegram bot and Keep awake"></picture></p>
 
 > [!WARNING]
-> This is an early version. It gives remote control of a whole Mac, has only been used on one Mac so far, and hasn't had an outside security review. Read [Security](#security) before you install it.
+> This is an early version. It gives remote control of a whole Mac, has only been used on a few Macs so far, and hasn't had an outside security review. Read [Security](#security) before you install it.
 
 ## What it does
 
