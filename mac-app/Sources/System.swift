@@ -35,6 +35,36 @@ func sh(_ path: String, _ args: [String], env extra: [String: String] = [:], tim
     return (p.terminationStatus, String(decoding: data, as: UTF8.self))
 }
 
+/// Runs a fresh copy of this app that answers for itself. An ordinary child gets the permissions of the running app, and
+/// macOS may keep those as they were until the app quits, so a switch that was just turned on would look off.
+func freshCopy(_ args: [String], timeout: Double = 15) -> (Int32, String) {
+    typealias Disclaim = @convention(c) (UnsafeMutablePointer<posix_spawnattr_t?>, Int32) -> Int32
+    guard let found = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "responsibility_spawnattrs_setdisclaim") else { return sh(appBinary, args, timeout: timeout) }
+    var attr: posix_spawnattr_t?, files: posix_spawn_file_actions_t?, ends: [Int32] = [0, 0], pid: pid_t = 0
+    guard pipe(&ends) == 0 else { return sh(appBinary, args, timeout: timeout) }
+    posix_spawnattr_init(&attr); posix_spawn_file_actions_init(&files)
+    defer { posix_spawnattr_destroy(&attr); posix_spawn_file_actions_destroy(&files) }
+    posix_spawnattr_setflags(&attr, Int16(POSIX_SPAWN_CLOEXEC_DEFAULT))
+    _ = unsafeBitCast(found, to: Disclaim.self)(&attr, 1)
+    posix_spawn_file_actions_addopen(&files, 0, "/dev/null", O_RDONLY, 0)
+    posix_spawn_file_actions_adddup2(&files, ends[1], 1)
+    posix_spawn_file_actions_addopen(&files, 2, "/dev/null", O_WRONLY, 0)
+    var argv: [UnsafeMutablePointer<CChar>?] = ([appBinary] + args).map { strdup($0) } + [nil]
+    defer { argv.forEach { free($0) } }
+    let rc = posix_spawn(&pid, appBinary, &files, &attr, &argv, environ)
+    close(ends[1])
+    let out = FileHandle(fileDescriptor: ends[0], closeOnDealloc: true)
+    guard rc == 0 else { return (127, String(cString: strerror(rc))) }
+    let child = pid
+    let killer = DispatchWorkItem { kill(child, SIGTERM) }
+    DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: killer)
+    let data = out.readDataToEndOfFile()
+    killer.cancel()
+    var status: Int32 = 0
+    while waitpid(child, &status, 0) == -1 && errno == EINTR {}
+    return (status == 0 ? 0 : 1, String(decoding: data, as: UTF8.self))
+}
+
 /// Whether the dashboard really answers, not only whether its program is running.
 func dashboardAnswers() -> Bool {
     // its own words, because another program on this port would answer too
@@ -349,13 +379,26 @@ enum Permission: String, CaseIterable, Identifiable {
         return see && click ? "not see or control the screen" : see ? "not see the screen" : click ? "not click or type" : "some folders won't open"
     }
 
-    /// Asked through a fresh copy of this app, because macOS caches the answers inside a running one.
+    /// When Allow… was last pressed, kept in settings because macOS may quit this app when the switch is turned on.
+    private static let askedKey = "askedAt", guideKey = "askedInGuide"
+    static func remember(inGuide: Bool) { UserDefaults.standard.set(Date(), forKey: askedKey); UserDefaults.standard.set(inGuide, forKey: guideKey) }
+    static func forgetAsking() { UserDefaults.standard.removeObject(forKey: askedKey) }
+    static var asking: Bool { (UserDefaults.standard.object(forKey: askedKey) as? Date).map { abs($0.timeIntervalSinceNow) < 600 } ?? false }
+    static var askedInGuide: Bool { UserDefaults.standard.bool(forKey: guideKey) }
+
+    /// Asked through a fresh copy of this app, see freshCopy.
     static func missing() -> [Permission] { read().missing }
-    static func read() -> (missing: [Permission], apps: [String]) {
-        let out = sh(appBinary, ["--perms"]).1
-        guard let d = out.data(using: .utf8), let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return ([], []) }
+    static func read(_ answer: String = freshCopy(["--perms"]).1) -> (missing: [Permission], apps: [String]) {
+        guard let d = answer.data(using: .utf8), let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else {
+            return ((UserDefaults.standard.stringArray(forKey: "missing") ?? []).compactMap(Permission.init), [])  // no answer: what was true last time
+        }
         let folders = j["folders"] as? [String] ?? []
         return (allCases.filter { j[$0.rawValue] as? Bool == false && !($0 == .disk && !folders.isEmpty) }, j["apps"] as? [String] ?? [])
+    }
+
+    /// What worked when this was last looked at. Nothing if it never was.
+    static var worked: [Permission] {
+        UserDefaults.standard.stringArray(forKey: "missing").map { m in allCases.filter { !m.contains($0.rawValue) } } ?? []
     }
 
     /// True if a permission was allowed after a running service started: it can't use it until it restarts.

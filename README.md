@@ -176,7 +176,7 @@ For a new release, raise both numbers in `mac-app/Info.plist` first: `CFBundleSh
 | What the dashboard says | `tail -f ~/.mac-control/logs/err.log` |
 | What the bot says | `tail -f ~/.tg-agent/logs/out.log ~/.tg-agent/logs/err.log` |
 | The phone can't open the dashboard | **Fix it** in the app, or **Check again** next to Tailscale. Use the link from **Scan link**, not an address with `:8787` |
-| A permission is on, but still listed as missing | **Allow…**, then **It's on already** in the app. It clears the old switch and asks again |
+| A permission is on, but still listed as missing | **Allow…**, then **It's on already** in the app. It looks again, and clears the switch only if it is an old one |
 | macOS asks for the permissions after every build | Run `./mac-app/dev.sh --cert`, build again, and allow them once more |
 
 ### Send your change

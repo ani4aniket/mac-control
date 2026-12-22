@@ -28,7 +28,7 @@ extension Model {
         guard a.runModal() == .alertFirstButtonReturn else { return }
         perform("quit", logs: logsFolder) {
             if let failure = stopEverything() { return failure }
-            DispatchQueue.main.async { NSApp.terminate(nil) }
+            DispatchQueue.main.async { Permission.forgetAsking(); NSApp.terminate(nil) }
             return nil
         }
     }

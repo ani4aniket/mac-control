@@ -114,16 +114,17 @@ extension Model {
         }
     }
 
-    /// For a switch that is on but does nothing: forgets the old answer, then asks again.
+    /// For a switch that is on but does nothing: forgets the old answer, then asks again. Never clears one that works.
     func startOver(_ p: Permission) {
         asked[p] = nil
         perform("permission", keep: true) {
+            guard Permission.missing().contains(p) else { return nil }
             sh("/usr/bin/tccutil", ["reset", p.service, Bundle.main.bundleIdentifier ?? ""])
             DispatchQueue.main.async { self.allow(p) }
             return nil
         }
     }
-    func allow(_ p: Permission) { asked[p] = Date(); p.request() }
+    func allow(_ p: Permission) { asked[p] = Date(); Permission.remember(inGuide: ClaudeSignIn.guideOpen); p.request() }
 
     func installTools() {
         perform("install", logs: logsFolder, keep: true) {
@@ -202,6 +203,7 @@ extension Model {
                 opener.executableURL = URL(fileURLWithPath: "/bin/sh")
                 opener.arguments = ["-c", "sleep 1; open '\(dest.path)'"]
                 try? opener.run()
+                Permission.forgetAsking()
                 NSApp.terminate(nil)
             }
             return nil

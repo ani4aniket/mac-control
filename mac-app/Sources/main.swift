@@ -60,7 +60,10 @@ func hasFullDiskAccess() -> Bool {
         guard (try? FileManager.default.contentsOfDirectory(atPath: p)) != nil else { return false }
         found = true
     }
-    return found
+    if found { return true }
+    // A Mac that has none of those yet: any one of these says it too.
+    let other = ["Library/Suggestions", "Library/IdentityServices", "Library/HomeKit"].map { NSHomeDirectory() + "/" + $0 }.first { FileManager.default.fileExists(atPath: $0) }
+    return other.map { (try? FileManager.default.contentsOfDirectory(atPath: $0)) != nil } ?? false
 }
 
 if CommandLine.arguments.count >= 2, CommandLine.arguments[1] == "--perms" {

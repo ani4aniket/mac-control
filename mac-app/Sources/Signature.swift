@@ -26,6 +26,45 @@ enum Signature {
         d.set(signature, forKey: key)  // before the reset, in case macOS closes the app for it
         for p in stale { reset(p.service) }
     }
+
+    /// After an update, a permission that worked before and doesn't now has a switch that looks on but does nothing.
+    /// Looks twice, because clearing one that works would be worse than leaving an old one.
+    static func forgetBroken(worked: [Permission], missing: () -> [Permission] = Permission.missing, pause: Double = 2,
+                             reset: (String) -> Void = { sh("/usr/bin/tccutil", ["reset", $0, Bundle.main.bundleIdentifier ?? ""]) }) {
+        func broken() -> [Permission] { let m = missing(); return worked.filter { m.contains($0) } }
+        guard !worked.isEmpty, !broken().isEmpty else { return }
+        Thread.sleep(forTimeInterval: pause)
+        for p in broken() { reset(p.service) }
+    }
+}
+
+/// The app was replaced by a newer one while it was open. macOS then keeps running the old one, and opening the new
+/// one only brings the old one forward.
+enum Replaced {
+    private static func file() -> [UInt64]? {
+        var s = stat()
+        return stat(appBinary, &s) == 0 ? [UInt64(s.st_ino), UInt64(s.st_size), UInt64(s.st_mtimespec.tv_sec)] : nil
+    }
+    private static let mine = file()
+    static func remember() { _ = mine }
+    /// Only when the new one is completely there and signed like this one.
+    static var ready: Bool {
+        guard runsFromApplications, let mine, let now = file(), now != mine, !Signature.now.isEmpty else { return false }
+        return sh("/usr/bin/codesign", ["--verify", "--deep", "--strict", "-R=" + Signature.now, Bundle.main.bundlePath], timeout: 60).0 == 0
+    }
+    static func openNew() {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/sh")
+        p.arguments = ["-c", "sleep 1; exec /usr/bin/open \"$0\"", Bundle.main.bundlePath]
+        try? p.run()
+    }
+
+    /// True the first time a version runs.
+    static let isNewVersion: Bool = {
+        let now = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "", d = UserDefaults.standard
+        defer { d.set(now, forKey: "openedBuild") }
+        return d.string(forKey: "openedBuild") != now
+    }()
 }
 
 extension Permission {

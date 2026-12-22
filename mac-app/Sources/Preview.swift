@@ -84,6 +84,10 @@ import SwiftUI
                                 ("new signature, all missing", "C", Permission.allCases), ("no signature", "", Permission.allCases)] {
             var cleared: [String] = []; Signature.forgetOldSwitches(s, missing: { gone }, reset: { cleared.append($0) }); print(what, "->", cleared)
         }
+        for (what, worked, answers) in [("update, all still work", Permission.allCases, [[], []]), ("update, one broke", Permission.allCases, [[.disk], [.disk]]), ("update, only slow to answer", Permission.allCases, [[.disk], []]),
+                                        ("update, was never allowed", [.screen], [[.disk], [.disk]])] as [(String, [Permission], [[Permission]])] {
+            var cleared: [String] = [], left = answers; Signature.forgetBroken(worked: worked, missing: { left.removeFirst() }, pause: 0, reset: { cleared.append($0) }); print(what, "->", cleared)
+        }
         print("this build:", Signature.now); UserDefaults.standard.removeObject(forKey: "signature"); exit(0)
     }
     if folder == "--repair" { tryRepairs(); exit(0) }

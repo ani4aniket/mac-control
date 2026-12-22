@@ -31,7 +31,7 @@ extension Model {
     func useChosenFolders() {
         perform("folders", keep: true) {
             // A fresh copy, because macOS caches the answers inside a running one. It waits if macOS asks something.
-            let out = sh(appBinary, ["--folders"], timeout: 180).1
+            let out = freshCopy(["--folders"], timeout: 180).1
             guard let line = out.split(separator: "\n").last, let found = try? JSONDecoder().decode([String].self, from: Data(line.utf8)) else {
                 return "The folders couldn't be checked. If macOS is asking about a folder, answer it and try again."
             }
@@ -55,7 +55,7 @@ struct AllowButtons: View {
                 TimelineView(.periodic(from: at, by: 5)) { now in
                     if now.date.timeIntervalSince(at) > 14 {
                         Button("It's on already") { model.startOver(permission) }.buttonStyle(Pill()).disabled(model.busy.contains("permission"))
-                            .help("Clears the old switch, which may belong to another version, and asks again")
+                            .help("Looks again. If it still doesn't work, clears the old switch, which may belong to another version, and asks again")
                     }
                 }
             }

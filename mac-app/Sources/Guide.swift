@@ -66,8 +66,9 @@ enum Step: String, CaseIterable, Identifiable {
                              "HTTPS puts this Mac's network name in a public list. The dashboard itself stays private."]
         case .phone: return ["Scan this code, or search for **Tailscale** in the App Store or Google Play.", "Open it and allow the VPN configuration.", "Sign in with the **same account** as on this Mac. If this Mac isn't in the list on your phone, the accounts are different."]
         case .permissions: return ["Choose **Allow…** for each one, then switch on **Mac Ctrl** in the window that opens.",
+                                   "If macOS offers **Quit & Reopen**, choose it. This guide comes back by itself.",
                                    "Not in the list? Choose **+** and pick Mac Ctrl from Applications.",
-                                   "Switched on but still listed here? Choose **It's on already**, which shows up after a moment. It clears the old switch and asks again.",
+                                   "Switched on but still listed here? Choose **It's on already**, which shows up after a moment. It looks again, and asks again if the switch is an old one.",
                                    "For Accessibility, macOS may call it **System & App Protection Override** and offer **Choose Apps**. That's the safer choice: you can then click and type only in those apps.",
                                    "For Full Disk Access, macOS may offer **Choose Folders**. That's the safer choice: pick the folders you need, come back and choose **I chose folders**.",
                                    "To add an app later, choose **Change…** here, then the **info button (i)** next to Mac Ctrl.",

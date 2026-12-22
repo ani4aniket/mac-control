@@ -19,7 +19,7 @@ extension Model {
         let everything = a.suppressionButton?.state == .on
         perform("uninstall") {
             if let failure = uninstall(app: Bundle.main.bundleURL, everything: everything) { return failure }
-            DispatchQueue.main.async { NSApp.terminate(nil) }
+            DispatchQueue.main.async { Permission.forgetAsking(); NSApp.terminate(nil) }
             return nil
         }
     }

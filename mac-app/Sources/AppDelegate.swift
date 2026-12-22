@@ -55,7 +55,7 @@ final class PanelWindow: NSPanel {
     private var about: NSWindow?
     private let model = Model()
     private var timer: Timer?
-    private var greeted = false
+    private var greeted = false, lookingForNew = false
     private lazy var cursor = CursorWindow()
 
     /// Never visible in a menu bar app, but without it Cmd+V and Cmd+W do nothing in the setup guide.
@@ -75,6 +75,8 @@ final class PanelWindow: NSPanel {
     }
 
     func applicationDidFinishLaunching(_ n: Notification) {
+        Replaced.remember()
+        let opened = Date(), updated = Replaced.isNewVersion, worked = Permission.worked  // before anything looks again
         addShortcuts()
         Theme.apply()
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -87,8 +89,8 @@ final class PanelWindow: NSPanel {
         model.onChange = { [weak self] s in self?.show(s) }
         #if !PREVIEW
         // The released app and a developer's own build share the services, so only the one opened last stays open.
-        for id in ["com.local.maccontrol", "com.local.maccontrol.dev"] where id != Bundle.main.bundleIdentifier {
-            for other in NSRunningApplication.runningApplications(withBundleIdentifier: id) where other.executableURL?.path != appBinary { other.terminate() }
+        for id in ["com.local.maccontrol", "com.local.maccontrol.dev"] {  // also an older copy of this one, still open after an update
+            for other in NSRunningApplication.runningApplications(withBundleIdentifier: id) where other.processIdentifier != getpid() { other.terminate() }
         }
         #endif
         // Point existing services at this app. One that is running through another copy is started again below.
@@ -96,18 +98,20 @@ final class PanelWindow: NSPanel {
         for s in [Service.dashboard, .telegram, .keepAwake] { s.comeBackByItself() }
         model.perform("start", keep: true) {  // as a change in progress, so Quit can't cross it
             #if !PREVIEW
-            if runsFromApplications { Signature.forgetOldSwitches() }
+            if runsFromApplications { Signature.forgetOldSwitches(); if updated { Signature.forgetBroken(worked: worked) } }
             #endif
             moveFromOldName()
             for s in moved where s.loaded { s.stop(); _ = s.start() }
             startWhatQuitStopped()
+            // Replaced without quitting: the services still run through the old app
+            if updated && runsFromApplications { for s in [Service.dashboard, .telegram] where s.startedAt.map({ $0 < opened }) ?? false { s.stop(); _ = s.start() } }
             // A macOS or Python update may have taken away the Python a service runs on
             if runsFromApplications { for s in [Service.dashboard, .telegram] where s.installed && s.loaded && !s.pythonWorks && !AppleTools.trouble().missing { _ = s.reinstall() } }
             return nil
         }
         model.refresh()
         model.lookForUpdate()
-        schedule(every: 60)
+        rest()
         DistributedNotificationCenter.default().addObserver(self, selector: #selector(moveCursor), name: Cursor.news, object: nil, suspensionBehavior: .deliverImmediately)
     }
 
@@ -122,8 +126,40 @@ final class PanelWindow: NSPanel {
     private func schedule(every seconds: Double) {
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: seconds, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.model.refresh(); self?.model.lookForUpdate() }
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.model.refresh(); self.model.lookForUpdate(); self.openNewVersion()
+                if seconds < 60, self.window == nil, self.guide == nil, !Permission.asking { self.rest() }
+            }
         }
+    }
+    /// Opening the new version while the old one is open only reaches the old one.
+    func applicationShouldHandleReopen(_ app: NSApplication, hasVisibleWindows: Bool) -> Bool { openNewVersion(); return true }
+    private func openNewVersion() {
+        guard !lookingForNew else { return }
+        lookingForNew = true
+        Task {
+            while !model.busy.isEmpty { try? await Task.sleep(nanoseconds: 500_000_000) }  // it may still be starting the services
+            let ready = await Task.detached { Replaced.ready }.value
+            lookingForNew = false
+            if ready, model.busy.isEmpty { Replaced.openNew(); NSApp.terminate(nil) }
+        }
+    }
+
+    /// With no window open. The panel closes when System Settings comes to the front, so keep looking while a permission is being allowed.
+    private func rest() { schedule(every: Permission.asking ? 4 : 60) }
+
+    /// System Settings offers "Quit & Reopen" when a permission is turned on, and the reopening sometimes doesn't happen.
+    /// Opening an app that is open already does nothing.
+    func applicationWillTerminate(_ n: Notification) {
+        guard Permission.asking, runsFromApplications else { return }
+        for id in ["com.local.maccontrol", "com.local.maccontrol.dev"] where id != Bundle.main.bundleIdentifier {
+            if !NSRunningApplication.runningApplications(withBundleIdentifier: id).isEmpty { return }  // that one took over
+        }
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/sh")
+        p.arguments = ["-c", "sleep 3; exec /usr/bin/open \"$0\"", Bundle.main.bundlePath]
+        try? p.run()
     }
 
     private func show(_ s: Snapshot) {
@@ -187,7 +223,7 @@ final class PanelWindow: NSPanel {
         }
         #endif
         // Right after installing, open something by itself, since a new menu bar icon is easy to miss.
-        if !greeted { greeted = true; if !s.inApplications || !s.dashboardInstalled { openGuide() } else if !s.missing.isEmpty { open() } }
+        if !greeted { greeted = true; if !s.inApplications || !s.dashboardInstalled { openGuide() } else if Permission.asking && Permission.askedInGuide { openGuide(.permissions) } else if !s.missing.isEmpty || Permission.asking { open() } }
     }
 
     @objc private func toggle() {
@@ -284,12 +320,12 @@ final class PanelWindow: NSPanel {
             guide = nil
             ClaudeSignIn.guideOpen = false
             model.forgetBot()
-            if window == nil { schedule(every: 60) }
+            if window == nil { rest() }
             return
         }
         window?.delegate = nil
         window = nil
         closedAt = Date()
-        if guide == nil { schedule(every: 60) }
+        if guide == nil { rest() }
     }
 }
