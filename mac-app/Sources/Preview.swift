@@ -102,12 +102,18 @@ import SwiftUI
     _ = NSApplication.shared
     NSApp.setActivationPolicy(.prohibited)
     let host = "my-mac.example.ts.net"
+    let homeWifi = Lan(on: true, works: true, link: "https://my-mac.local:8788", link2: "https://192.168.1.20:8788", fingerprint: Array(repeating: "A1B2", count: 16).joined(separator: " "))
     let good = Snapshot(net: Tailnet(state: .on, host: host, phone: "iPhone", dashboardLink: "https://" + host))
     func with(_ f: (inout Snapshot) -> Void) -> Snapshot { var s = good; f(&s); return s }
     func model(_ s: Snapshot, _ f: (Model) -> Void = { _ in }) -> Model { let m = Model(preview: s); f(m); return m }
     let news = Update(Data(#"{"tag_name":"v2.15","assets":[{"name":"a.dmg","state":"uploaded"}],"body":"- **Talk to the agent:** x\n- **Voice messages:** y"}"#.utf8))
     let states: [(String, Model)] = [
-        ("01-ready", model(good)),
+        ("01-ready", model(with { $0.net.openOn = "iPhone" })),
+        ("01b-online", model(good)),
+        ("01d-home", model(with { $0.net = Tailnet(); $0.lan = homeWifi })),
+        ("01f-lan-on", model(with { $0.lan = homeWifi }) { $0.extra = .lan }),
+        ("01e-home-paused", model(with { $0.net = Tailnet(); $0.lan = Lan(on: true) })),
+        ("01c-computer", model(with { $0.net.openOn = "Your device" })),
         ("02-scan", model(good) { $0.extra = .link }),
         ("03-apps", model(with { $0.net.apps = [.init(port: 3000, url: "https://\(host):3000", running: true, name: "web-frontend"), .init(port: 8000, url: "", running: true), .init(port: 5173, url: "", running: false)] })),
         ("04-may-sleep", model(with { $0.keepAwake = .off })),
@@ -135,8 +141,6 @@ import SwiftUI
         ("17-restart-needed", model(with { $0.restartNeeded = true })),
         ("18-starting-again", model(with { $0.dashboard = .waiting; $0.telegram = .waiting })),
         ("19-not-responding", model(with { $0.dashboardAnswering = false })),
-        ("21-checking", model(good) { $0.checking = true }),
-        ("22-latest", model(good) { $0.updateAnswer = "You have the latest version." }),
         ("20-update", model(good) { $0.update = news }),
         ("14-working", model(with { $0.dashboard = .off }) { $0.busy = ["dashboard"] }),
     ]
@@ -163,13 +167,14 @@ import SwiftUI
     func on(_ s: inout Snapshot) { s.dashboardInstalled = true; s.dashboard = .on }
     let guides: [(String, Model)] = [
         ("g1-set-up", model(fresh { _ in })),
-        ("g2-tailscale", model(fresh { on(&$0); $0.hasBrew = true; $0.hasTmux = true; $0.hasCliclick = true })),
+        ("g2-tailscale", model(fresh { on(&$0) })),
         ("g3-share", model(fresh { on(&$0); $0.hasBrew = true; $0.hasTmux = true; $0.hasCliclick = true; $0.net = Tailnet(state: .on, host: host) }) { $0.problem = "Accept on the Tailscale page that just opened, then share again." }),
         ("g4-phone", model(fresh { on(&$0); $0.hasBrew = true; $0.hasTmux = true; $0.hasCliclick = true; $0.net = Tailnet(state: .on, host: host, dashboardLink: "https://" + host) })),
         ("g5-permissions", model(with { $0.missing = [.accessibility, .disk]; $0.keepAwake = .off })),
         ("g5b-folders", model(with { $0.missing = [.screen]; $0.apps = ["Finder", "Notes", "Safari"]; $0.folders = ["Desktop", "Documents", "Downloads"] })),
         ("g6-connect", model(good) { $0.phoneConnected = false; $0.code = "K7M4QX"; $0.guideCode = true }),
         ("g7-homebrew", model(fresh { on(&$0); $0.hasBrew = false })),
+        ("g9-later", model(with { $0.net = good.net; $0.missing = Permission.allCases; $0.keepAwake = .off; $0.neverSleeps = false; $0.hasBrew = false; $0.hasTmux = false; $0.hasCliclick = false }) { $0.phoneConnected = true }),
         ("g8-done", model(good) { $0.phoneConnected = true; $0.guideStep = "none" }),
         ("h1-bot-token", model(with { $0.telegramInstalled = false; $0.telegram = .off }) { $0.guideStep = "telegram" }),
         ("h2-bot-wait", model(with { $0.telegramInstalled = false; $0.telegram = .off }) { $0.guideStep = "telegram"; $0.botSetup = BotSetup(token: "x", bot: "my_mac_bot") }),
@@ -193,6 +198,9 @@ import SwiftUI
         ("phone", .phone, open { $0.net.phone = nil }),
         ("permissions", .permissions, open { $0.missing = [.accessibility, .disk] }),
         ("awake", .awake, open { $0.keepAwake = .off }),
+        ("home-wifi-off", .lan, open { _ in }),
+        ("home-wifi", .lan, open({ $0.lan = homeWifi }) { $0.code = "K7M4QX"; $0.guideCode = true }),
+        ("home-wifi-paused", .lan, open { $0.lan = Lan(on: true) }),
         ("connect", .connect, open({ _ in }) { $0.phoneConnected = false; $0.code = "K7M4QX"; $0.guideCode = true }),
         ("telegram-token", .telegram, open { $0.telegramInstalled = false; $0.telegram = .off }),
         ("telegram-start", .telegram, open({ $0.telegramInstalled = false; $0.telegram = .off }) { $0.botSetup = BotSetup(token: "x", bot: "my_mac_bot") }),
@@ -269,7 +277,7 @@ import SwiftUI
 /// "Fix it" on pretend Macs: what it does, and where it stops.
 func tryRepairs() {
     let page = "To enable, visit:\n\n  https://login.tailscale.com/f/serve?node=abc"
-    func go(_ name: String, _ first: Tailnet.State, linked: Bool = true, share: Bool = true, taken: Set<Int> = [], app: Bool = true, answers: Bool = true, https: Bool = true, address: Bool = false,
+    func go(_ name: String, _ first: Tailnet.State, linked: Bool = true, share: Bool = true, taken: Set<Int> = [], app: Bool = true, answers: Bool = true, https: Bool = true, address: Bool = false, home: Bool = false,
             tests: [LinkTest] = [.works], serve: (Int32, String) = (0, ""), starts: Bool = true, after: [String: Tailnet.State] = [:]) {
         var t = Tailnet(state: first), did: [String] = [], up = answers, left = tests, waited = 0.0
         t.https = https
@@ -282,10 +290,14 @@ func tryRepairs() {
         }, openApp: { if app { became("open app") }; return app }, openPage: { did.append("page " + $0.path) }, hasAddress: { address }, services: { _ in
             if !up { did.append("start dashboard"); up = starts }
             return up ? nil : Need(title: "The dashboard doesn't start", detail: "", button: "Show log")
-        }, test: { _ in left.count > 1 ? left.removeFirst() : left[0] }, wait: { waited += $0 })
+        }, home: { home }, test: { _ in left.count > 1 ? left.removeFirst() : left[0] }, wait: { waited += $0 })
         let need = repairConnection(h, share: share) { _ in }
         print(name.padding(toLength: 34, withPad: " ", startingAt: 0), did.joined(separator: ", "), "=>", need.map { "\($0.title) [\($0.button)]" } ?? "DONE", "(\(Int(waited)) s)")
     }
+    let s = Snapshot(net: Tailnet(state: .on))
+    func by(_ name: String, _ before: Bool = false, _ change: (inout Snapshot) -> Void = { _ in }) { var x = s; change(&x); print("shares by itself, " + name + ":", Model.sharesNow(x, before: before)) }
+    by("never shared"); by("shared before, now off", true); by("shared already") { $0.net.dashboardLink = "https://x" }; by("Tailscale off") { $0.net.state = .off }
+    by("dashboard not answering") { $0.dashboardAnswering = false }; by("not set up") { $0.dashboardInstalled = false }; by("not in Applications") { $0.inApplications = false }
     go("all fine", .on)
     go("off", .off, after: ["up": .on])
     go("off, opening it is enough", .off, after: ["open app": .on])
@@ -300,6 +312,7 @@ func tryRepairs() {
     go("waits for approval", .unapproved)
     go("other account", .otherUser)
     go("not installed", .missing)
+    go("not installed, home Wi-Fi on", .missing, home: true)
     go("stuck starting", .starting)
     go("dashboard dead", .on, answers: false)
     go("dashboard will not start", .on, answers: false, starts: false)

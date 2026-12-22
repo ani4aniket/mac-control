@@ -14,7 +14,8 @@
 <link rel="icon" type="image/png" sizes="192x192" href="/static/icons/icon-192.png?v=6">
 <meta name="apple-mobile-web-app-title" content="Mac Ctrl">
 <title>Mac Ctrl</title>
-<link rel="stylesheet" href="/static/style.css?v=7">
+<script src="/static/theme.js?v=1"></script>
+<link rel="stylesheet" href="/static/style.css?v=9">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -28,6 +29,8 @@
   <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
   <symbol id="i-more" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.5"/></symbol>
   <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/><path class="slash" d="M4 4l16 16"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.2A8.2 8.2 0 0 1 9.8 4a8.2 8.2 0 1 0 10.2 10.2Z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.8v2M12 19.2v2M2.8 12h2M19.2 12h2M5.5 5.5l1.4 1.4M17.1 17.1l1.4 1.4M5.5 18.5l1.4-1.4M17.1 6.9l1.4-1.4"/></symbol>
   <symbol id="i-go" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
   <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4l9 16H3zM12 10v4M12 17h.01"/></symbol>
@@ -53,6 +56,7 @@
   <button id="back" aria-label="Back to More"><svg class="i"><use href="#i-back"/></svg></button>
   <h1 id="title">Home</h1>
   <span class="pill" id="awakePill">…</span>
+  <button id="theme" type="button" aria-label="Use dark mode"><svg class="i moon"><use href="#i-moon"/></svg><svg class="i sun"><use href="#i-sun"/></svg></button>
 </header>
 
 <main>
@@ -64,6 +68,8 @@
         <button class="btn" data-display="display-off">Turn display off</button></div>
     </div>
     <div class="list alerts" id="hAlerts" hidden></div>
+    <div class="list phone-link" id="hPhone" hidden></div>
+    <div class="list phone-link" id="hLan" hidden></div>
     <div class="two">
       <div><h2 class="group">Web apps</h2><div class="list" id="hApps"><div class="item empty">Looking…</div></div>
         <h2 class="group">This Mac</h2><div class="list" id="hMac"><div class="item empty">Looking…</div></div></div>
@@ -256,7 +262,7 @@ function ask(message, opts = {}) {
     d.returnValue = 'cancel';
     d.addEventListener('close', done);
     d.showModal();
-    if (opts.input) { input.focus(); input.select(); } else { ok.focus(); }
+    if (opts.input) { input.focus(); input.select(); } else if (opts.careful) { $('#askCancel').focus(); } else { ok.focus(); }
   });
 }
 
@@ -321,10 +327,12 @@ if (window.visualViewport) {
 
 /* ---------------- home ---------------- */
 // Chosen folders count as file access (macOS 27.3 and later)
+// On the Mac this page has an address that no phone can open
+const onMac = ['127.0.0.1', 'localhost'].includes(location.hostname);
 const filesOk = p => p.disk || (p.folders || []).length > 0;
 async function loadHome() {
   const none = () => null;
-  const [ag, pw, sv, sy, pm] = await Promise.all(['/api/agents', '/api/power', '/api/servers', '/api/system', '/api/perms'].map((u) => api(u).catch(none)));
+  const [ag, pw, sv, sy, pm, ln, ph] = await Promise.all(['/api/agents', '/api/power', '/api/servers', '/api/system', '/api/perms', '/api/lan', ...(onMac ? ['/api/phone-link'] : [])].map((u) => api(u).catch(none)));
   if (current !== 'home') return;
   const alerts = [], warn = (text, why, go) => alerts.push([text, why, go]);
   if (!ag) warn("Can't reach the Mac", 'Check its internet connection and Tailscale. Trying again…', 'home');
@@ -337,6 +345,12 @@ async function loadHome() {
       return `<button class="item" data-go="agents"><span class="dot ${cls}"></span><span class="t"><b>${esc(a.name)}</b></span><span class="v ${cls}">${esc(label)}</span>${icon('go', 'go')}</button>`;
     }).join(''));
   }
+  if (ph && ph.ready && !ph.link) warn("Your phone can't open this yet", `${location.host} works only on this Mac. Tap here, then choose Share the dashboard.`, 'system');
+  $('#hPhone').hidden = !(ph && ph.link && !ph.lan);
+  if (ph && ph.link && !ph.lan) draw('#hPhone', `<div class="item"><span class="t"><b>Open this on your phone</b><code>${esc(ph.link)}</code>
+    <small>${esc(location.host)} works only on this Mac. If the link doesn't load on your phone, turn on Tailscale there, and turn off AdGuard and other ad blockers, VPNs or DNS apps.</small></span>
+    <button class="btn" data-copylink="${esc(ph.link)}">Copy link</button></div>`);
+  drawLan(ln);
   if (pw) {
     updatePill(pw.never_sleeps);
     if (!pw.never_sleeps) warn('This Mac can go to sleep', `It sleeps after ${pw.sleep_minutes} min idle, and you can't reach it then.`, 'power');
@@ -349,7 +363,7 @@ async function loadHome() {
       || '<div class="item empty">No web apps are running.</div>');
   }
   if (sy) {
-    if (!sy.tailscale.running) warn(sy.tailscale.title || "Tailscale isn't connected", `${sy.tailscale.todo || ''} Tap to fix it.`.trim(), 'system');
+    if (!sy.tailscale.running && !sy.lan) warn(sy.tailscale.title || "Tailscale isn't connected", `${sy.tailscale.todo || ''} Tap to fix it.`.trim(), 'system');
     const mem = sy.memory.used / sy.memory.total * 100, disk = sy.disk.used / sy.disk.total * 100;
     if (disk > 90) warn('The disk is almost full', `${fmtBytes(sy.disk.total - sy.disk.used)} left.`, 'system');
     const bar = (name, text, pct) => `<div class="item"><span class="t"><span class="row between"><b>${name}</b><span class="v">${text}</span></span>
@@ -364,6 +378,43 @@ async function loadHome() {
   $('#hAlerts').hidden = !alerts.length;
   draw('#hAlerts', alerts.map(([t, w, go]) => `<button class="item" data-go="${go}">${icon('warn')}<span class="t"><b>${esc(t)}</b><small>${esc(w)}</small></span>${icon('go', 'go')}</button>`).join(''));
 }
+
+document.addEventListener('click', async (e) => {
+  const link = e.target.closest('button[data-copylink]')?.dataset.copylink; if (!link) return;
+  try { await navigator.clipboard.writeText(link); toast('Link copied'); } catch (err) { toast(link, 8000); }
+});
+
+/* ---------------- local network sharing ---------------- */
+let lanBusy = false, lanHere = false;
+function drawLan(l) {
+  $('#hLan').hidden = !l; if (!l || lanBusy) return;
+  lanHere = l.here;
+  const why = !l.on ? 'Off. Opens this dashboard to phones on the same Wi-Fi as the Mac, without Tailscale.'
+    : l.works ? 'On, for this Wi-Fi only. <span class="warn-text">Anyone on it can reach the sign-in page.</span>'
+    : `<span class="warn-text">${l.problem ? esc(l.problem) : "Paused. The Mac isn't on the Wi-Fi where you turned it on."}</span>`;
+  draw('#hLan', `<div class="item" style="flex-wrap:nowrap"><span class="t" style="flex-basis:0"><b id="lanL">Local network sharing</b><small>${why}</small></span>
+    <span class="switch"><input type="checkbox" id="lanToggle" aria-labelledby="lanL" autocomplete="off"><span></span></span></div>`
+    + (l.works && !l.here ? `<div class="item"><span class="t"><b>Open this on the same Wi-Fi</b><code>${esc(l.link)}</code><code>${esc(l.link2)}</code>
+    <small>The phone warns that the connection isn't private, because the Mac made the certificate itself. In Safari, choose Show Details, then visit this website.</small></span>
+    <button class="btn" data-copylink="${esc(l.link)}">Copy link</button></div>` : '')
+    + (l.on && !l.works && !l.problem && !l.here ? '<div class="item"><button class="btn" id="lanMove">Use it on this Wi-Fi instead</button></div>' : ''));
+  $('#lanToggle').checked = l.on;
+}
+async function setLan(on) {
+  const yes = on
+    ? await ask("Share this dashboard on the Mac's Wi-Fi? Anyone on that network can then open the sign-in page of a dashboard that controls the whole Mac. Turn it on only at home, on a Wi-Fi you trust. Never in a hostel, office, school or café.", { ok: 'Turn it on', danger: true, careful: true })
+    : !lanHere || await ask('You are using it right now. This page stops working, and you need the Mac or Tailscale to turn it on again.', { ok: 'Turn it off', danger: true, careful: true });
+  if (!yes) { $('#lanToggle').checked = !on; return; }
+  lanBusy = true; $('#lanToggle').disabled = true;
+  let now = null;
+  try { now = await post('/api/lan', { on }); toast(on ? 'Shared on this Wi-Fi' : 'Local network sharing is off'); }
+  catch (err) { toast(err.message, 6000); now = await api('/api/lan').catch(() => null); }
+  lanBusy = false; $('#hLan').drawn = '';
+  if (now) drawLan({ here: lanHere, ...now });
+  loadHome();
+}
+$('#hLan').addEventListener('change', (e) => { if (e.target.id === 'lanToggle') setLan(e.target.checked); });
+$('#hLan').addEventListener('click', (e) => { if (e.target.id === 'lanMove') setLan(true); });
 
 /* ---------------- agents ---------------- */
 let agents = [];
@@ -1165,6 +1216,7 @@ let tick = 0;
 setInterval(() => {
   tick++;
   if (document.hidden) return;
+  if (tick % 5 === 0) fetch('/api/here').catch(() => {});  // tells the Mac that this page is open
   if (current === 'logs' && $('#lAuto').checked) loadLogs().catch(() => {});
   if ((current === 'home' || current === 'agents' || current === 'servers' || current === 'system' || current === 'power') && tick % 4 === 0) refresh();
 }, 3000);

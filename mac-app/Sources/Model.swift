@@ -17,6 +17,7 @@ struct Snapshot: Equatable {
     var keepAwake = ServiceState.on
     var neverSleeps = false
     var net = Tailnet()
+    var lan = Lan()
     var missing: [Permission] = []
     var apps: [String] = []     // chosen instead of control over every app
     var folders: [String] = []  // chosen instead of Full Disk Access
@@ -42,7 +43,7 @@ struct Snapshot: Equatable {
                  dashboardAnswering: dashboard == .on && dashboardAnswers(),
                  telegramInstalled: Service.telegram.installed, telegram: Service.telegram.state,
                  keepAwake: Service.keepAwake.state, neverSleeps: macNeverSleeps(),
-                 net: .read(), missing: missing, apps: permissions.apps, folders: Folders.saved,
+                 net: .read(), lan: dashboard == .on ? .read() : Lan(), missing: missing, apps: permissions.apps, folders: Folders.saved,
                  hasBrew: tool("brew") != nil, hasTmux: tool("tmux") != nil, hasCliclick: tool("cliclick") != nil,
                  hasClaude: tool("claude") != nil, claudeSignedIn: ClaudeSignIn.read(), hasVoice: Voice.ready, claudeToken: BotSettings.has("CLAUDE_CODE_OAUTH_TOKEN"),
                  restartNeeded: Permission.restartNeeded(missing: missing))
@@ -50,7 +51,7 @@ struct Snapshot: Equatable {
     var reach: Reach { Reach(self) }
 }
 
-enum Fix { case moveApp, installTools, setUp, getTailscale, openTailscale, startDashboard, restart, showLog, repair, share, addPhone, keepAwake, restartTailscale, loginItems, newBot }
+enum Fix { case moveApp, installTools, setUp, getTailscale, openTailscale, startDashboard, restart, showLog, repair, share, addPhone, keepAwake, homeWifi, addTools, restartTailscale, loginItems, newBot }
 
 /// Whether the Mac can be reached from away and, if not, the first thing to repair.
 struct Reach: Equatable {
@@ -67,16 +68,18 @@ struct Reach: Equatable {
         func stop(_ symbol: String, _ title: String, _ detail: String, _ button: String, _ fix: Fix) {
             (ok, self.symbol, self.title, self.detail, self.button, self.fix) = (false, symbol, title, detail, button, fix)
         }
-        let telegram = s.telegramOn ? " Telegram still works." : ""
+        let telegram = s.telegramOn ? " Telegram still works." : "", home = s.lan.works   // reachable on the home network, so Tailscale may be missing
         if !s.inApplications {
             stop("arrow.down.app", "Move Mac Ctrl to Applications", "It has to run from there. The app can do this for you.", "Move it", .moveApp)
         } else if !s.dashboardInstalled && !s.hasTools {
             stop("hammer.fill", s.toolsCause == .licence ? "Accept Xcode's license" : "Install Apple's command line tools", s.toolsCause?.text ?? "Mac Ctrl needs them to run. It's a free download from Apple.", s.toolsCause == .licence ? "Open Xcode" : "Install tools", .installTools)
         } else if !s.dashboardInstalled {
             stop("sparkles", "Set up this Mac", "Installs the dashboard you'll use from your phone. Takes about a minute.", "Set up", .setUp)
-        } else if s.net.state == .missing {
+        } else if s.lan.on && !home && s.net.state == .missing && s.dashboardAnswering {
+            stop("wifi.slash", "Local network sharing is paused", "This isn't the network where you turned it on." + telegram, "Show me", .homeWifi)
+        } else if s.net.state == .missing && !home {
             stop("network", "Install Tailscale", "It connects your phone to this Mac privately.", "Install Tailscale", .getTailscale)
-        } else if s.net.state != .on {
+        } else if s.net.state != .on && !home {
             let (title, why) = s.net.trouble
             stop("network.slash", title, why + telegram, "Fix it", .repair)
         } else if s.dashboard == .off {
@@ -85,11 +88,11 @@ struct Reach: Equatable {
             stop("arrow.clockwise", "The dashboard stopped", "It's starting again by itself. If this stays here, let Mac Ctrl repair it.", "Fix it", .repair)
         } else if !s.dashboardAnswering {
             stop("exclamationmark.triangle.fill", "The dashboard isn't responding", "It's running, but doesn't answer." + telegram, "Fix it", .repair)
-        } else if s.net.dashboardLink == nil {
+        } else if s.net.dashboardLink == nil && !home {
             stop("link", "The dashboard isn't shared yet", "Only your own Tailscale devices will be able to open it.", "Share with my devices", .share)
-        } else if !s.net.https {
+        } else if !s.net.https && !home {
             stop("lock", "The link needs HTTPS", "Your Tailscale account has to turn it on once." + telegram, "Fix it", .repair)
-        } else if s.net.phone == nil {
+        } else if s.net.phone == nil && !home {
             stop("iphone.gen3", "Add your phone to Tailscale", "Install Tailscale on it and sign in with the same account.", "Show me how", .addPhone)
         } else if !s.keepAwakeOn && !s.neverSleeps {
             stop("moon.zzz.fill", "This Mac may go to sleep", "You can reach it now, but not once it sleeps.", "Keep it awake", .keepAwake)
@@ -100,11 +103,19 @@ struct Reach: Equatable {
             detail = "You can connect, but \(Permission.lost(s.missing))."
         } else if s.restartNeeded {
             stop("arrow.clockwise", "Restart to finish", "Your new permissions start working after a restart of the services.", "Restart services", .restart)
+        } else if !s.hasTmux || !s.hasCliclick {
+            stop("wrench.and.screwdriver.fill", "Add the last tools", "You can connect, but not \(s.hasTmux ? "click or type" : s.hasCliclick ? "use the terminal" : "click, type or use the terminal").", "Show me how", .addTools)
         } else {
             let phone = s.net.phone == "iPhone" ? "iPhone" : s.net.phone == "Phone" ? "phone" : "devices"
-            if s.net.phoneOnline {
-                title = "Ready for your \(phone)"
-                detail = phone == "devices" ? "Connected, and the dashboard answers." : "Your \(phone) is online, and the dashboard answers."
+            if let open = s.net.openOn ?? s.lan.openOn {
+                title = "Your \(open == "iPhone" ? "iPhone" : open == "Phone" ? "phone" : "other device") is connected"
+                detail = "It has the dashboard open."
+            } else if home && (s.net.state != .on || s.net.dashboardLink == nil || s.net.phone == nil) {
+                title = "Ready on your local network"
+                detail = "Your phone can connect while it's on the same Wi-Fi."
+            } else if s.net.phoneOnline {
+                title = phone == "devices" ? "Your devices are online" : "Your \(phone) is online"
+                detail = "Open the dashboard on \(phone == "devices" ? "one of them" : "it") to connect."
             } else {
                 symbol = "checkmark.shield.fill"
                 title = "This Mac is ready"
@@ -113,12 +124,12 @@ struct Reach: Equatable {
         }
         // Only for a Mac that was set up. One that starts again by itself, or isn't set up yet, just needs a look.
         let noDashboard = ![.missing, .starting, .on].contains(s.net.state) || s.net.state == .on && (s.dashboard == .off || s.dashboard == .on && !s.dashboardAnswering)
-        unreachable = s.inApplications && s.dashboardInstalled && !s.telegramOn && noDashboard
+        unreachable = s.inApplications && s.dashboardInstalled && !s.telegramOn && noDashboard && !home
     }
 }
 
 /// The boxes behind the quick actions.
-enum Extra { case code, link }
+enum Extra { case code, link, lan }
 
 enum Switch: String, CaseIterable, Identifiable {
     case dashboard, telegram, keepAwake
@@ -160,6 +171,7 @@ enum Switch: String, CaseIterable, Identifiable {
     @Published var botAgain = false                 // the bot is set up, but the person wants to connect it again
     @Published var asked: [Permission: Date] = [:]  // when Allow… was pressed
     var failingSince: Date?, repairedAt = Date.distantPast
+    var sharedByItself = false, askingToShare = false, askedToShare = Date.distantPast
     @Published var linkTest: LinkTest?              // how the dashboard's link answered the last time it was tried
     @Published var rechecking = false               // the refresh button was pressed
 
@@ -262,6 +274,8 @@ enum Switch: String, CaseIterable, Identifiable {
         case .newBot: need = nil; botAgain = true; showGuide?(.telegram)
         case .getTailscale: install(.tailscale)
         case .addPhone: showGuide?(.phone)
+        case .homeWifi: showGuide?(.lan)
+        case .addTools: showGuide?(.extras)
         case .openTailscale:
             if let app = Tailnet.app { NSWorkspace.shared.open(app) }
             else { problem = "Tailscale is on this Mac without its app. Start it the way you installed it, or install the app from tailscale.com." }
@@ -310,7 +324,7 @@ enum Switch: String, CaseIterable, Identifiable {
               let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return nil }
         return j[name] as? String
     }
-    private var loginToken: String? { setting("token") }
+    var loginToken: String? { setting("token") }
 
     // ---- quick actions
     func closeExtras() { extra = nil; code = ""; confirmOff = nil; guideCode = false }

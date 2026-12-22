@@ -4,6 +4,7 @@ import SwiftUI
 
 struct About: View {
     @ObservedObject var model: Model
+    @AppStorage(Update.key) private var lookForUpdates = true
     static let width: CGFloat = 280
     private func info(_ key: String) -> String { Bundle.main.infoDictionary?[key] as? String ?? "" }
     private let site = URL(string: "https://ani4aniket.github.io/mac-control/")!
@@ -26,6 +27,7 @@ struct About: View {
             } else if let a = model.updateAnswer {
                 Text(a).font(.system(size: 11)).foregroundStyle(Color.soft).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.top, 10)
             }
+            Toggle("Look for new versions by itself", isOn: $lookForUpdates).toggleStyle(.checkbox).font(.system(size: 11)).foregroundStyle(Color.soft).padding(.top, 14)
             if model.snap?.inApplications == true {
                 Rectangle().fill(Color.edge.opacity(0.5)).frame(height: 1).padding(.top, 20)
                 Button(model.busy.contains("uninstall") ? "Uninstalling…" : "Uninstall…") { model.askToUninstall() }

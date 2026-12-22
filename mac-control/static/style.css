@@ -9,18 +9,17 @@
   --mono: "SF Mono", ui-monospace, Menlo, monospace;
   --side: 216px; --head: calc(env(safe-area-inset-top) + 68px); --bar: 0px; --pad: 28px; --tap: 38px;
 }
-@media (prefers-color-scheme: dark) {
-  :root { --bg: #111113; --panel: #1a1a1d; --raise: #26262a; --ink: #f5f5f6; --muted: #a2a2a9; --line: #2d2d32; --edge: #46464d;
+/* theme.js sets data-theme: what the device uses, or what was chosen here */
+:root[data-theme=dark] { --bg: #111113; --panel: #1a1a1d; --raise: #26262a; --ink: #f5f5f6; --muted: #a2a2a9; --line: #2d2d32; --edge: #46464d;
     --ok: #7db6ff; --live: #3d94ff; --warn: #e8ad52; --amber: #f0b04a; --bad: #ff8278; --chip: #303035;
     --warn-bg: #241f15; --code-bg: #000000; }
-}
 @media (max-width: 800px) {
   :root { --side: 0px; --head: calc(env(safe-area-inset-top) + 54px); --bar: calc(env(safe-area-inset-bottom) + 58px);
     --pad: 16px; --tap: 44px; }
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html { color-scheme: light dark; }
+html { color-scheme: light; } html[data-theme=dark] { color-scheme: dark; }
 html, body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 var(--font);
   -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
 button, input, select, textarea { font: inherit; color: inherit; }
@@ -48,6 +47,8 @@ header { position: sticky; top: 0; z-index: 5; margin-left: var(--side); height:
   padding: env(safe-area-inset-top) var(--pad) 0; display: flex; align-items: center; gap: 10px;
   background: color-mix(in srgb, var(--bg) 80%, transparent); backdrop-filter: blur(18px) saturate(160%); -webkit-backdrop-filter: blur(18px) saturate(160%); }
 header h1 { font-size: 26px; letter-spacing: -.032em; margin: 0; font-weight: 650; flex: 1; min-width: 0; }
+#theme { border: 0; background: none; color: var(--muted); padding: 0; width: 44px; height: 44px; margin-right: -10px; display: grid; place-items: center; cursor: pointer; }
+#theme .sun, [data-theme=dark] #theme .moon { display: none; } [data-theme=dark] #theme .sun { display: block; }
 #back { display: none; border: 0; background: none; color: var(--accent); padding: 0; width: 32px; height: 44px; margin-left: -8px; cursor: pointer; }
 main { margin-left: var(--side); padding: 6px var(--pad) calc(var(--bar) + 28px); }
 main > section { max-width: 1040px; }
@@ -115,7 +116,7 @@ button.item:active { background: var(--chip); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .btn.danger { color: var(--bad); }
 .btn.danger-fill { background: var(--bad); border-color: var(--bad); color: #fff; }
-@media (prefers-color-scheme: dark) { .btn.danger-fill { color: #2b0805; } }
+[data-theme=dark] .btn.danger-fill { color: #2b0805; }
 .btn:disabled { opacity: .45; cursor: default; }
 .btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
 
@@ -144,6 +145,10 @@ details.more .btns { margin-top: 8px; }
 .hero .dot { width: 12px; height: 12px; margin-top: 9px; }
 .hero > div:first-child { display: flex; gap: 12px; align-items: flex-start; min-width: 0; }
 .alerts { margin-top: 12px; background: var(--warn-bg); }
+.phone-link { margin-top: 12px; }
+.phone-link .item { flex-wrap: wrap; }
+.phone-link .t { flex-basis: 220px; }
+.phone-link code { display: block; margin: 4px 0; overflow-wrap: anywhere; user-select: all; }
 .alerts .item > svg.i:first-child { color: var(--warn); }
 .meter { height: 4px; background: var(--chip); border-radius: 99px; overflow: hidden; margin-top: 7px; }
 .meter > i { display: block; height: 100%; background: var(--live); border-radius: 99px; }
@@ -188,7 +193,7 @@ dialog { border: 0; border-radius: 24px; background: var(--bg); color: var(--ink
   transition: opacity 200ms var(--out), transform 200ms var(--out); }
 @starting-style { dialog[open] { opacity: 0; transform: scale(.97); } dialog[open]::backdrop { opacity: 0; } }
 dialog::backdrop { background: rgba(0,0,0,.5); transition: opacity 200ms ease; }
-@media (prefers-color-scheme: dark) { dialog { background: var(--panel); } }
+[data-theme=dark] dialog { background: var(--panel); }
 dialog h2 { margin: 0 0 8px; font-size: 22px; letter-spacing: -.028em; font-weight: 640; }
 dialog.ask { width: min(420px, calc(100vw - 24px)); }
 dialog.ask p { margin: 0 0 14px; }

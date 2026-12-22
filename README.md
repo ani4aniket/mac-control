@@ -2,7 +2,7 @@
 <h1 align="center">Mac Ctrl</h1>
 <p align="center">Use your Mac from your phone: see the screen, use the terminal, open your web apps, or just ask in Telegram.</p>
 <p align="center"><a href="https://github.com/ani4aniket/mac-control/releases/latest"><b>Download for Mac</b></a> · macOS 14 or later · free and open source</p>
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/panel-dark.png"><img src="docs/images/panel.png" width="310" alt="The Mac Ctrl panel: ready for your iPhone, with switches for the dashboard, Telegram bot and Keep awake"></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/panel-dark.png"><img src="docs/images/panel.png" width="310" alt="The Mac Ctrl panel: your iPhone is connected, with switches for the dashboard, Telegram bot and Keep awake"></picture></p>
 
 > [!WARNING]
 > This is an early version. It gives remote control of a whole Mac, has only been used on one Mac so far, and hasn't had an outside security review. Read [Security](#security) before you install it.
@@ -12,14 +12,14 @@
 - **Screen:** watch the Mac's screen live in your phone's browser, and click and type on it.
 - **Terminal:** a real terminal session that keeps running when your phone disconnects.
 - **Web apps:** open the sites you're developing on the Mac, privately, on your phone.
-- **Telegram bot (optional):** screenshots, commands, files and clicks from a chat. With Claude Code, you can ask in plain words.
+- **Telegram bot (optional):** screenshots, commands, files and clicks from a chat. It works without Claude. With Claude Code, you can also ask in plain words.
 - **Menu bar app:** tells you whether your phone can reach the Mac and, if not, which button fixes it. Keeps the Mac awake and restarts anything that crashes. An orange dot on its icon means something needs a look, and a red one means nothing can reach this Mac.
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-dark.png"><img src="docs/images/dashboard.png" width="760" alt="The dashboard in a browser: everything is running, with web apps, services, memory and disk"></picture></p>
 
 ## Install
 
-You need a Mac with macOS 14 or later, its administrator password, a phone, and a free [Tailscale](https://tailscale.com) account. Allow about 45 minutes, much of it waiting for downloads.
+You need a Mac with macOS 14 or later, its administrator password, a phone, and a free [Tailscale](https://tailscale.com) account. Allow about 30 minutes until it opens on your phone, much of it waiting for downloads, and about 15 more for screen control and the terminal.
 
 **[Every step with pictures and fixes](https://ani4aniket.github.io/mac-control/setup.html)**, or in short:
 
@@ -27,7 +27,7 @@ You need a Mac with macOS 14 or later, its administrator password, a phone, and 
 2. Open it. macOS will say **“Mac Ctrl” Not Opened**, because it isn't registered with Apple yet. Choose **Done**, not Move to Bin. Then go to **System Settings > Privacy & Security**, scroll down to **Security** and choose **Open Anyway**. The button only shows for about an hour; if it's gone, open the app again.
 3. Follow the **Setup guide** that opens. It installs what's needed and ticks off each step. You don't need to type any commands.
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/setup-guide-dark.png"><img src="docs/images/setup-guide.png" width="380" alt="The Setup guide, with three of ten steps done and the Homebrew step open"></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/setup-guide-dark.png"><img src="docs/images/setup-guide.png" width="380" alt="The Setup guide, with three of seven steps done and the Tailscale step open"></picture></p>
 
 | Used for | Installed by the guide |
 |---|---|
@@ -59,11 +59,12 @@ On macOS 27.3 and later you can choose which apps and folders Mac Ctrl may use, 
 
 Anyone who can sign in to your dashboard, or to your Telegram account if you use the bot, can control your Mac.
 
-- The dashboard listens only on the Mac itself (`127.0.0.1`). Tailscale shares it with devices on your own Tailscale network, over HTTPS. It isn't on the public internet.
-- Signing in takes a token or a 6-character code that works once, for 5 minutes.
+- The dashboard listens only on the Mac itself (`127.0.0.1`). Once Tailscale is connected, Mac Ctrl shares it by itself with devices on your own Tailscale network, over HTTPS. Every device still has to sign in, and it isn't on the public internet. HTTPS puts the Mac's network name in a public list of certificates.
+- Signing in takes a token or a 6-character code that works once, for 5 minutes. Five wrong tries lock a device out for 15 minutes.
+- **Local network sharing** is an optional switch in the menu bar panel and on the dashboard's Home page, off by default. While it's on, anyone on that Wi-Fi can reach the sign-in page, so use it only on a network you trust. It uses HTTPS with a certificate the Mac makes itself, which your phone warns about, and it works only on the network where you turned it on.
 - The bot obeys one Telegram account and ignores everyone else.
 - When Claude works from plain words, risky steps such as sending, deleting or buying wait for your approval. The bot decides that, not the AI. No such check is perfect.
-- The app asks GitHub every 6 hours whether there is a new version. It sends nothing about you or your Mac beyond what any visit to a website shows. Turn it off in the gear menu: **Look for new versions by itself**.
+- The app asks GitHub every 6 hours whether there is a new version. It sends nothing about you or your Mac beyond what any visit to a website shows. Turn it off in the gear menu > **About Mac Ctrl**: **Look for new versions by itself**.
 - If you use the Claude option, your messages, command output and screen contents it looks at are sent to Claude.
 - Turn on two-step verification for both Tailscale and Telegram. Never share a sign-in code, login token or bot token.
 

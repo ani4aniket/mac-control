@@ -41,15 +41,6 @@ struct Panel: View {
                 VStack(spacing: 6) {
                     StatusCard(model: model, reach: s.reach)
                     if let p = model.problem { Card { Problem(model: model, text: p) } }
-                    if model.checking || model.updateAnswer != nil {
-                        Card {
-                            HStack(spacing: 8) {
-                                if model.checking { ProgressView().controlSize(.small) }
-                                Text(model.checking ? "Checking for updates…" : model.updateAnswer ?? "").foregroundStyle(Color.soft).fixedSize(horizontal: false, vertical: true)
-                            }
-                            .padding(12)
-                        }
-                    }
                     if let a = model.fixAnswer, model.need == nil { Card { Text(a).foregroundStyle(Color.soft).frame(maxWidth: .infinity, alignment: .leading).padding(12) } }
                     if let u = model.update { Card { UpdateRow(update: u) } }
                     if s.dashboardInstalled && s.inApplications {
@@ -60,6 +51,7 @@ struct Panel: View {
                             Row(dim: s.net.state != .on, title: "Tailscale", note: s.net.state == .on && s.net.dashboardLink != nil && model.linkTest != nil ? (model.linkTest == .works ? "Connected, link works" : model.linkTest == .certificate ? "Connected, but the link isn't ready" : "Connected. Try the link on your phone") : s.net.status, warn: s.net.state != .on || model.linkTest == .certificate) {
                                 Image(systemName: "network").font(.system(size: 14, weight: .medium))
                             } control: { RecheckButton(model: model) }
+                            LanRow(model: model, snap: s)
                             Color.clear.frame(height: 5)
                         }
                         if !s.net.apps.isEmpty { Card { WebApps(model: model, apps: s.net.apps) } }
@@ -101,19 +93,14 @@ var appLogo: NSImage {
 
 struct TopBar: View {
     @ObservedObject var model: Model
+    @Environment(\.colorScheme) private var scheme
     @AppStorage(Cursor.key) private var showCursor = true
-    @AppStorage(Update.key) private var lookForUpdates = true
     let snap: Snapshot
     var body: some View {
         HStack(spacing: 8) {
             Image(nsImage: appLogo).resizable().frame(width: 24, height: 24).accessibilityHidden(true)
             Text(appName).font(.system(size: 14, weight: .semibold)).tracking(-0.2)
             Spacer()
-            Button { model.recheck() } label: {
-                Group { if model.rechecking { ProgressView().controlSize(.small) } else { Image(systemName: "arrow.clockwise").font(.system(size: 12.5)) } }
-                    .frame(width: 26, height: 26).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain).foregroundStyle(Color.soft).help("Check everything again").accessibilityLabel("Check everything again")
             Menu {
                 Button("Setup guide") { model.showGuide?(nil) }
                 if snap.dashboardInstalled { Button("Check and fix everything") { model.repair() }.disabled(!model.busy.isEmpty) }
@@ -121,20 +108,13 @@ struct TopBar: View {
                 if snap.dashboardInstalled {
                     if snap.dashboardOn { Button("Open dashboard") { model.openDashboard() } }
                     Button("Copy login token") { model.copyToken() }
-                    Menu("Show logs") {
-                        Button("Dashboard") { model.openFolder(Service.dashboard.logs) }
-                        if snap.telegramInstalled { Button("Telegram bot") { model.openFolder(Service.telegram.logs) } }
-                    }
                     Divider()
                 }
                 if snap.telegramInstalled { Toggle("Show the agent's cursor", isOn: $showCursor) }
+                Toggle("Dark mode", isOn: Binding(get: { scheme == .dark }, set: { Theme.choose(dark: $0) }))
                 Toggle("Open at login", isOn: Binding(get: { model.atLogin }, set: { model.setAtLogin($0) }))
                 Divider()
-                Button("Check for updates") { model.lookForUpdate(now: true) }.disabled(model.checking)
-                Toggle("Look for new versions by itself", isOn: $lookForUpdates)
-                Divider()
                 Button("About \(appName)") { model.showAbout?() }
-                Divider()
                 Button("Quit…") { model.askToQuit() }
             } label: {
                 Image(systemName: model.copied == "token" ? "checkmark" : "gearshape").font(.system(size: 13))

@@ -176,6 +176,8 @@ struct Tailnet: Equatable {
     var phone: String?          // "iPhone", "Phone", or "Your device" for another computer
     var phoneOnline = true
     var dashboardLink: String?  // set once the dashboard is shared
+    var openOn: String?         // the device that has the dashboard open now, named like `phone`
+    var phoneSignedIn = false   // a phone has used the dashboard since it started
     var apps: [SharedApp] = []
 
     /// Tailscale's own app, wherever it is. The App Store and the website have different ones.
@@ -298,6 +300,14 @@ struct Tailnet: Equatable {
         let kind = (online.first ?? known.first)?["OS"] as? String
         t.phone = kind.map { $0 == "iOS" ? "iPhone" : $0 == "android" ? "Phone" : "Your device" }
         t.phoneOnline = !online.isEmpty
+        // Who used the dashboard by its Tailscale link. An open page asks for something at least every 15 seconds.
+        let visits = json(sh("/usr/bin/curl", ["-s", "-m", "4", dashboardURL.absoluteString + "/api/visits"]).1)["visits"] as? [[String: Any]] ?? []
+        for v in visits {
+            guard let ip = v["ip"] as? String, let ago = v["ago"] as? Int, let os = peers.first(where: { ($0["TailscaleIPs"] as? [String])?.contains(ip) == true })?["OS"] as? String else { continue }
+            let kind = os == "iOS" ? "iPhone" : os == "android" ? "Phone" : "Your device"
+            if ago <= 40 && (t.openOn == nil || kind != "Your device") { t.openOn = kind }
+            if kind != "Your device" && v["signed_in"] as? Bool == true { t.phoneSignedIn = true }
+        }
         let web = json(run(["serve", "status", "--json"]).1)["Web"] as? [String: [String: Any]] ?? [:]
         for (address, site) in web {
             guard let handlers = site["Handlers"] as? [String: [String: Any]],

@@ -1547,7 +1547,7 @@ async def show_terminal(chat, what="", lines=45):
     try:
         created = await tmux_ensure(cwd)
     except FileNotFoundError:
-        await chat.send_message("❌ tmux not installed: brew install tmux")
+        await chat.send_message("❌ The terminal needs tmux. On the Mac, open the Setup guide from Mac Ctrl's gear menu and do \"Add the screen and terminal tools\". Or run: brew install tmux")
         return
     target = TMUX_SESSION + ":"  # the colon means "in this session"
     if what == "new" and not created:
@@ -1729,7 +1729,7 @@ async def cliclick(chat, args):
     try:
         rc, out = await run([CLICLICK] + args + ["w:300"], timeout=20)  # without the wait it quits before keys like Return arrive
     except FileNotFoundError:
-        await chat.send_message("❌ cliclick not installed: brew install cliclick")
+        await chat.send_message("❌ Clicking and typing needs cliclick. On the Mac, open the Setup guide from Mac Ctrl's gear menu and do \"Add the screen and terminal tools\". Or run: brew install cliclick")
         return False
     if rc != 0:
         out = out.strip() or "cliclick failed"

@@ -76,6 +76,7 @@ final class PanelWindow: NSPanel {
 
     func applicationDidFinishLaunching(_ n: Notification) {
         addShortcuts()
+        Theme.apply()
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.image = statusIcon(dot: false)
         if let b = item.button { dot.add(to: b) }

@@ -29,11 +29,12 @@ struct Hands {
     var openPage: (URL) -> Void = { u in DispatchQueue.main.async { NSWorkspace.shared.open(u) } }
     var hasAddress: () -> Bool = { Tailnet.hasAddress() }
     var services: ((String) -> Void) -> Need? = { repairServices(say: $0) }
+    var home: () -> Bool = { Lan.read().works }
     var test: (Tailnet) -> LinkTest = { $0.testLink() }
     var wait: (Double) -> Void = { Thread.sleep(forTimeInterval: $0) }
 }
 
-/// Slow: not for the main thread. `share` is false until the person has agreed to share the dashboard once.
+/// Slow: not for the main thread. `share` is false when the dashboard was never shared, or for repairs that shouldn't do it.
 /// Returns nil when there is nothing left to do here.
 func repairConnection(_ h: Hands = Hands(), share: Bool, say: (String) -> Void) -> Need? {
     func until(_ seconds: Int, _ ready: () -> Bool) -> Bool {
@@ -50,6 +51,7 @@ func repairConnection(_ h: Hands = Hands(), share: Bool, say: (String) -> Void) 
 
     // 2. Tailscale is here, runs and is connected
     var t = h.read()
+    if t.state == .missing && h.home() { return nil }  // used on the home network only
     if t.state == .missing { return Need(title: "Install Tailscale", detail: "It connects your phone to this Mac privately.", button: "Install Tailscale", fix: .getTailscale, state: .missing) }
     if t.state != .on {
         var opened = false
@@ -93,7 +95,7 @@ func repairConnection(_ h: Hands = Hands(), share: Bool, say: (String) -> Void) 
         let (rc, out) = h.run(["serve", "--bg", "--yes", "--https=\(port)", String(dashboardURL.port!)], 25)
         if let p = page(out), rc != 0 || !until(3, { t = h.read(); return t.dashboardLink != nil }) {
             h.openPage(p)
-            return Need(title: Need.allowSharing, detail: "Accept on the Tailscale page that just opened. Then come back here and continue.")
+            return Need(title: Need.allowSharing, detail: "Accept on the Tailscale page that just opened. Mac Ctrl goes on by itself after that.")
         }
         guard until(5, { t = h.read(); return t.dashboardLink != nil }) else {
             let why = out.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty && !$0.hasPrefix("Warning") } ?? ""
@@ -139,7 +141,7 @@ extension Tailnet {
 }
 
 extension Model {
-    private static let agreed = "sharedOnce"   // the person has shared the dashboard before
+    private static let agreed = "sharedOnce"   // the dashboard has been shared before
 
     /// `servicesOnly` is for repairs nobody asked for: it never touches Tailscale or opens anything.
     func repair(share: Bool = false, servicesOnly: Bool = false) {
@@ -161,16 +163,37 @@ extension Model {
     /// After each look at the Mac: forget what is done, and go on if the person did their part.
     func noticed(_ s: Snapshot) {
         if s.net.dashboardLink != nil && !UserDefaults.standard.bool(forKey: Model.agreed) { UserDefaults.standard.set(true, forKey: Model.agreed) }
+        if (s.net.phoneSignedIn || s.lan.phoneSignedIn) && !phoneConnected { phoneConnected = true }  // the last step of the Setup guide
         // The dashboard or bot keeps failing: repair it without being asked, because the person may be far away.
         let failing = s.dashboard == .waiting || s.dashboard == .on && !s.dashboardAnswering || s.telegram == .waiting
         if !failing { failingSince = nil } else if failingSince == nil { failingSince = Date() }
         if let f = failingSince, Date().timeIntervalSince(f) > 50, Date().timeIntervalSince(repairedAt) > 3600, busy.isEmpty, need == nil {
             repairedAt = Date(); repair(servicesOnly: true); return
         }
+        // Sharing is on by default: as soon as it can work, and only the first time. Someone who turned it off keeps it off.
+        if Model.sharesNow(s, before: UserDefaults.standard.bool(forKey: Model.agreed)), !sharedByItself, busy.isEmpty, need == nil {
+            sharedByItself = true; repair(share: true); return
+        }
         guard let n = need, busy.isEmpty else { return }
         if n.services { if !failing && s.dashboardAnswering && s.hasTools { need = nil }; return }
         if n.title == Need.allowSharing && s.net.dashboardLink != nil { need = nil; repair(); return }
+        if n.title == Need.allowSharing { shareQuietly() }
         if s.net.state != n.state { need = nil; if n.state != .on && s.net.state != .missing { repair() } }
+    }
+
+    nonisolated static func sharesNow(_ s: Snapshot, before: Bool) -> Bool {
+        !before && s.inApplications && s.dashboardInstalled && s.dashboardAnswering && s.net.state == .on && s.net.dashboardLink == nil
+    }
+
+    /// Tailscale's page is open. Asks again every 15 seconds, without opening it again, so accepting there is enough.
+    private func shareQuietly() {
+        guard abs(askedToShare.timeIntervalSinceNow) > 15, !askingToShare else { return }
+        askedToShare = Date(); askingToShare = true
+        Task.detached {
+            let taken = Tailnet.sharedPorts()
+            if let port = [443, 8443, 10000].first(where: { !taken.contains($0) }) { _ = Tailnet.run(["serve", "--bg", "--yes", "--https=\(port)", String(dashboardURL.port!)], timeout: 25) }
+            await MainActor.run { self.askingToShare = false }
+        }
     }
 
     func restartTailscale() {
@@ -217,6 +240,7 @@ extension Tailnet {
         if let s {
             lines.append("Missing permissions: \(s.missing.isEmpty ? "none" : s.missing.map(\.title).joined(separator: ", "))")
             lines.append("Dashboard: \(s.dashboard), answers: \(s.dashboardAnswering), shared: \(s.net.dashboardLink == nil ? "no" : "yes"), HTTPS: \(s.net.https), devices: \(s.net.phone ?? "none"), online: \(s.net.phoneOnline)")
+            lines.append("Local network sharing: \(s.lan.on ? s.lan.works ? "on" : "on, paused " + s.lan.problem : "off")")
             if s.net.dashboardLink != nil { lines.append("Link test: \(s.net.testLink())") }
             lines.append("Ports shared: \(sharedPorts().sorted().map(String.init).joined(separator: ", "))")
         }

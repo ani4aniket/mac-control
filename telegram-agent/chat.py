@@ -136,7 +136,8 @@ class Claude:
                 *cmd, cwd=self.cwd, env=env, stdin=asyncio.subprocess.PIPE, limit=2 ** 26,
                 stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
         except FileNotFoundError:
-            raise ChatError("Claude Code isn't installed on the Mac ({}), so direct chat is off. Commands still work: /help".format(CLAUDE_BIN))
+            raise ChatError("Only asking in plain words needs Claude, and it isn't set up on this Mac. Everything else works "
+                            "without it: send /help. To add Claude, open the Setup guide on the Mac.")
         self.reading = asyncio.create_task(self.read_errors())
 
     async def read_errors(self):

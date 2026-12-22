@@ -35,6 +35,10 @@ from datetime import timedelta
 from pathlib import Path
 
 from flask import Flask, Response, jsonify, redirect, request, send_from_directory, session
+from flask.sessions import SecureCookieSessionInterface
+from werkzeug.serving import make_server
+
+import lan
 
 ROOT = Path(__file__).resolve().parent.parent          # mac-remote-agent/
 HERE = Path(__file__).resolve().parent
@@ -104,6 +108,14 @@ PYTHON_APP = _python_app()
 MAC_APP = os.environ.get("MC_APP") or "/Applications/Mac Ctrl.app"  # the app this runs through
 
 
+def tool_help(tool, what):
+    """What to do when one of the two small tools is missing. They are added after the first visit to the dashboard."""
+    if os.path.isdir(MAC_APP):
+        return ("{} needs one more step at the Mac: click the Mac Ctrl icon in the menu bar, then the gear, then "
+                "Setup guide, and do \"Add the screen and terminal tools\".").format(what)
+    return "{} isn't installed: brew install {}".format(tool, tool)
+
+
 def grant_steps(pane):
     """How to grant a macOS permission to whatever runs this dashboard."""
     if os.path.isdir(MAC_APP):
@@ -116,6 +128,13 @@ PMSET_RECOMMENDED ="sleep 0 disksleep 0 displaysleep {d} womp 1 autorestart 1 tc
 
 
 # ------------------------------------------------------------------ config & auth
+def save_conf(conf):
+    fd, tmp = tempfile.mkstemp(dir=str(HOME))  # only readable by this user
+    with os.fdopen(fd, "w") as f:
+        json.dump(conf, f, indent=2)
+    os.replace(tmp, CONF_FILE)
+
+
 def load_conf():
     HOME.mkdir(parents=True, exist_ok=True)
     try:
@@ -125,8 +144,7 @@ def load_conf():
     if "token" not in conf or "secret" not in conf:
         conf.setdefault("token", secrets.token_urlsafe(18))
         conf.setdefault("secret", secrets.token_hex(32))
-        CONF_FILE.write_text(json.dumps(conf, indent=2))
-        os.chmod(CONF_FILE, 0o600)
+        save_conf(conf)
     return conf
 
 
@@ -139,9 +157,76 @@ app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Strict"
                   PERMANENT_SESSION_LIFETIME=timedelta(days=30))
 
 
+class Sessions(SecureCookieSessionInterface):
+    def get_cookie_secure(self, app):
+        """What was signed in to over https is never sent without it, on a network where others may listen."""
+        return bool(lan_visitor()) or request.headers.get("X-Forwarded-Proto") == "https"
+
+
+app.session_interface = Sessions()
+
+
+def lan_visitor():
+    """The address of a visitor from the home network (see lan.py), or None."""
+    return request.environ.get("mc.lan")
+
+
+def on_this_mac():
+    """Asked by a program on this Mac, not through Tailscale or the home network."""
+    return not lan_visitor() and request.host == "127.0.0.1:{}".format(MY_PORT) and "X-Forwarded-For" not in request.headers
+
+
+# Wrong sign-in tries, for each device and for the home network together. Only signing in is stopped: whoever is signed in stays.
+TRIES, TRIES_TOGETHER, TRIES_SEC = 5, 20, 900
+TRY_LOCK = threading.Lock()
+tries = {}  # {device: [when]}
+
+
+def may_try():
+    """"" if this visitor may try to sign in. Counts as a wrong try until right_try() takes it back, so asking many times at once doesn't help."""
+    who = lan_visitor() or request.headers.get("X-Forwarded-For", "").rpartition(",")[2].strip()
+    if not who:
+        return ""  # at the Mac itself
+    now, keys = time.time(), [(who, TRIES)] + ([("home network", TRIES_TOGETHER)] if lan_visitor() else [])
+    with TRY_LOCK:
+        for k in list(tries):
+            tries[k] = [t for t in tries[k] if now - t < TRIES_SEC]
+            if not tries[k]:
+                del tries[k]
+        for k, most in keys:
+            if len(tries.get(k, [])) >= most:
+                return "Too many wrong tries. Try again in {} minutes.".format(max(1, math.ceil((tries[k][0] + TRIES_SEC - now) / 60)))
+        for k, _ in keys:
+            tries.setdefault(k, []).append(now)
+        request.environ["mc.try"] = [k for k, _ in keys] + [now]
+    return ""
+
+
+def right_try():
+    *keys, at = request.environ.get("mc.try") or [None]
+    with TRY_LOCK:
+        for k in keys:
+            if at in tries.get(k, []):
+                tries[k].remove(at)
+
+
+@app.before_request
+def home_network():
+    if not lan_visitor():
+        return None
+    name = request.host.rpartition(":")[0].lower()
+    if name != lan.local_name().lower() and name not in [ip for ip, _ in door.where()[1]]:  # another website pretending to be this one
+        return jsonify(error="Unknown address"), 403
+    if request.path in ("/api/login-link", "/login/open", "/api/login-code", "/api/visits"):
+        return jsonify(error="Not from the local network. Get a code on the Mac: choose Sign-in code under the Mac Ctrl icon."), 403
+    if not session.get("ok") and ((request.content_length or 0) > 4096 or request.headers.get("Transfer-Encoding")):
+        return jsonify(error="Too much"), 413
+    return None
+
+
 @app.before_request
 def guard():
-    if request.path in ("/login", "/api/login", "/api/login-code", "/api/login-link", "/login/open", "/api/health") or request.path.startswith("/static/"):
+    if request.path in ("/login", "/api/login", "/api/login-code", "/api/login-link", "/login/open", "/api/health", "/api/visits", "/api/lan") or request.path.startswith("/static/"):
         return None
     if not session.get("ok"):
         if request.path.startswith("/api/"):
@@ -238,12 +323,15 @@ def api_login_code():
 
 @app.post("/api/login")
 def api_login():
-    body = request.get_json(silent=True) or {}
+    body, wait = request.get_json(silent=True) or {}, may_try()
+    if wait:
+        return jsonify(error=wait), 429
     if body.get("code"):
         error = use_code(str(body["code"]))
     else:
         error = "" if hmac.compare_digest(str(body.get("token", "")).strip().encode(), CONF["token"].encode()) else "Wrong token"
     if not error:
+        right_try()
         session.permanent = True
         session["ok"] = True
         return jsonify(ok=True)
@@ -744,9 +832,39 @@ def seen_over_tailscale():
 
 @app.before_request
 def notice_tailscale():
+    if lan_visitor():
+        if request.path != "/api/health" and not request.path.startswith("/static/"):
+            agent = request.headers.get("User-Agent", "")
+            _visits[lan_visitor()] = (time.time(), bool(session.get("ok")), "iPhone" if "iPhone" in agent else "Phone" if "Android" in agent else "Your device")
+        return
     name = request.host.partition(":")[0]
-    if session.get("ok") and TS_NAME.fullmatch(name):
+    if not TS_NAME.fullmatch(name):
+        return
+    if session.get("ok"):
         _ts.update(name=name.lower(), seen=time.time())
+    who = request.headers.get("X-Forwarded-For", "").rpartition(",")[2].strip()  # Tailscale fills this in
+    if who and request.path != "/api/health" and not request.path.startswith("/static/"):
+        if len(_visits) > 100:
+            _visits.clear()
+        _visits[who] = (time.time(), bool(session.get("ok")), "")
+
+
+_visits = {}  # {Tailscale address of a device: (when it last asked for something, is it signed in, what it is if it came from the home network)}
+
+
+@app.get("/api/here")
+def api_here():
+    """An open page asks for this now and then, so the Mac knows that it is open."""
+    return jsonify(ok=True)
+
+
+@app.get("/api/visits")
+def api_visits():
+    """For the Mac Ctrl app: which devices use the dashboard now. Answers only on the Mac itself."""
+    if not on_this_mac():
+        return jsonify(error="Only on the Mac"), 403
+    now = time.time()
+    return jsonify(visits=[{"ip": ip, "ago": int(now - at), "signed_in": ok, "lan": kind} for ip, (at, ok, kind) in list(_visits.items())])
 
 
 TS_HELP = {  # state: (what is wrong, what to do, what a button can do)
@@ -807,6 +925,93 @@ def answers_at(ip, name, port):
         return None if " 200 " in head else "It answered: " + head.partition("\r")[0][:80]
     except (OSError, ValueError) as e:
         return str(e)[:200]
+
+
+# The home network, without Tailscale: see lan.py. Off until the owner switches it on, in the Mac Ctrl app or in the dashboard.
+door = lan.Door(int(os.environ.get("MC_LAN_PORT", int(os.environ.get("MC_PORT", "8787")) + 1)), str(HOME))
+
+
+def lan_info():
+    on = bool(CONF.get("lan"))
+    home, nets = door.where() if on else (False, [])
+    name, works = lan.local_name(), on and door.is_open and home and bool(nets)
+    return {"on": on, "works": works, "home": home, "problem": door.problem if on else "",
+            "link": "https://{}:{}".format(name or nets[0][0], door.port) if works else None,
+            "link2": "https://{}:{}".format(nets[0][0], door.port) if works else None,
+            "fingerprint": lan.fingerprint(str(HOME / "lan-cert.pem")) if on and door.is_open else ""}
+
+
+def open_door():
+    """Starts the inner server, which only the door's visitors can use, and then the door."""
+    if not door.inside:
+        def marked(environ, start):
+            ip = door.visitors.get(int(environ.get("REMOTE_PORT") or 0))
+            if not ip:
+                start("403 Forbidden", [("Content-Length", "0")])
+                return [b""]
+            for k in [k for k in environ if k.startswith("HTTP_X_FORWARDED") or k.startswith("HTTP_TAILSCALE")]:
+                del environ[k]  # only Tailscale may say these
+            environ["mc.lan"], environ["wsgi.url_scheme"] = ip, "https"
+            return app(environ, start)
+        inner = make_server("127.0.0.1", 0, marked, threaded=True)
+        threading.Thread(target=inner.serve_forever, daemon=True).start()
+        door.inside = inner.server_port
+    door.home = CONF["lan"]["routers"]
+    door.forget()
+    door.open()
+
+
+@app.get("/api/lan")
+def api_lan():
+    if not on_this_mac() and not session.get("ok"):
+        return jsonify(error="Not signed in"), 401
+    return jsonify(dict(lan_info(), here=bool(lan_visitor())))
+
+
+@app.post("/api/lan")
+def api_lan_switch():
+    """For the Mac Ctrl app on this Mac, which knows the token, and for signed-in pages. From the local network it can only be switched off."""
+    body = request.get_json(silent=True) or {}
+    app_asks = on_this_mac() and hmac.compare_digest(str(body.get("token", "")).encode(), CONF["token"].encode())
+    page_asks = session.get("ok") and request.headers.get("X-Requested-With") == "mac-control"
+    if not app_asks and not page_asks:
+        return jsonify(error="Sign in first"), 403
+    if body.get("on") and lan_visitor():
+        return jsonify(error="Turn it on from the Mac or through Tailscale."), 403
+    if body.get("on"):
+        here = lan.routers()
+        if not lan.networks():
+            return jsonify(error="This Mac isn't connected to Wi-Fi or a cable."), 409
+        if not here:  # without it, any other network would look the same as this one
+            return jsonify(error="Couldn't recognise this network's router. Wait a minute and try again."), 409
+        CONF["lan"] = {"routers": here}
+        open_door()
+        if door.problem:
+            CONF.pop("lan")
+            return jsonify(error=door.problem), 500
+    else:
+        CONF.pop("lan", None)
+        if lan_visitor():
+            threading.Timer(0.5, lambda: CONF.get("lan") or door.close()).start()  # this answer still has to get out
+        else:
+            door.close()
+        for ip in [ip for ip, v in list(_visits.items()) if v[2]]:
+            _visits.pop(ip, None)
+    save_conf(CONF)
+    return jsonify(lan_info())
+
+
+@app.get("/api/phone-link")
+def api_phone_link():
+    """The address that works on a phone. The page shows it when it was opened on the Mac, where the address is another one."""
+    t = cached("ts", tailscale_info, 20)
+    home = lan_info()["link"] if on_this_mac() else None
+    if t["state"] != "Running" or not t["dns"]:
+        return jsonify(ready=bool(home), link=home, lan=bool(home))
+    port = next((p for p, to in shares().items() if mine(to)), None)
+    if home and not port:
+        return jsonify(ready=True, link=home, lan=True)
+    return jsonify(ready=True, link=port and "https://" + t["dns"] + ("" if port == 443 else ":{}".format(port)))
 
 
 @app.get("/api/tailscale")
@@ -921,14 +1126,17 @@ def listening():
     paths = dict(l.strip().split(None, 1) for l in out.splitlines() if " " in l.strip())
     system = ("/System/", "/usr/libexec/", "/usr/sbin/", "/Library/Apple/")
     ports = {}
-    for port, pid in found:  # Tailscale itself also listens on every port it shares, so leave it out
+    for port, pid in found:
+        if pid == os.getpid():
+            continue  # the dashboard itself, on the home network
+        # Tailscale itself also listens on every port it shares, so leave it out
         path = paths.get(str(pid), "")
         if not path.startswith(system) and "tailscale" not in path.lower():
             ports.setdefault(port, (pid, path))
     return ports
 
 
-def web_get(port, host, scheme="http"):
+def web_get(port, host, scheme="http", path="/"):
     """(status, first part of the page), or None if nothing there speaks http."""
     try:
         if scheme == "https":
@@ -937,7 +1145,7 @@ def web_get(port, host, scheme="http"):
             c = http.client.HTTPSConnection("localhost", port, timeout=2, context=ctx)
         else:
             c = http.client.HTTPConnection("localhost", port, timeout=2)
-        c.request("GET", "/", headers={"Host": host, "Accept": "text/html"})
+        c.request("GET", path, headers={"Host": host, "Accept": "text/html"})
         r = c.getresponse()
         page = r.read(20000).decode("utf-8", "replace")
         c.close()
@@ -948,6 +1156,14 @@ def web_get(port, host, scheme="http"):
 
 # A Mac app's own program, such as Warp. Not .../Xcode.app/Contents/Developer, where Apple's python3 lives.
 MAC_APP_PROGRAM = re.compile(r"^(/Users/[^/]+)?/Applications/([^/]+/)?[^/]+\.app/Contents/(MacOS|Frameworks|Helpers|Resources)/")
+
+
+def is_dashboard(port, got, title):
+    """Another copy of this dashboard, such as one started by hand: it sends everyone to its sign-in page."""
+    if title == "Mac Ctrl":
+        return True
+    health = web_get(port, "localhost:{}".format(port), path="/api/health") if got[0] == 302 else None
+    return bool(health) and health[0] == 200 and re.sub(r"\s", "", health[1]) == '{"ok":true}'
 
 
 def look_at(port, pid, path):
@@ -963,10 +1179,11 @@ def look_at(port, pid, path):
         if remote and remote[0] in (400, 403):  # it answers on the Mac but not to the Tailscale address
             blocked = "vite" if "allowedHosts" in remote[1] else "other"
     m = re.search(r"<title[^>]*>([^<]{1,120})", got[1], re.I)
+    title = html.unescape(m.group(1)).strip() if m else ""
     rc, out = run(["lsof", "-a", "-p", str(pid), "-d", "cwd", "-Fn"], timeout=5)
     folder = next((l[1:] for l in out.splitlines() if l.startswith("n")), "")
     return {"port": port, "scheme": scheme, "program": os.path.basename(path), "folder": folder,
-            "title": html.unescape(m.group(1)).strip() if m else "", "blocked": blocked,
+            "title": title, "dashboard": is_dashboard(port, got, title), "blocked": blocked,
             "no_page": got[0] >= 400 and not m and bool(MAC_APP_PROGRAM.match(path))}
 
 
@@ -984,7 +1201,7 @@ def api_servers():
     for s in servers:
         s["shared"] = s["port"] in shared
         s["url"] = "https://{}:{}/".format(name, s["port"]) if name else ""
-    servers = [s for s in servers if s["shared"] or not s["no_page"]]  # a shared one stays, so it can be stopped
+    servers = [s for s in servers if s["shared"] or not (s["no_page"] or s["dashboard"])]  # a shared one stays, so it can be stopped
     if name:
         run(["tmux", "set-environment", "-g", VITE_HOST, name], timeout=5)  # for terminals opened from now on
     running = {s["port"] for s in servers}
@@ -1040,7 +1257,7 @@ def api_system():
         uptime=int(time.time() - int(boot.group(1))) if boot else None,
         load=os.getloadavg(), cpus=os.cpu_count(),
         memory=memory_info(), disk={"total": du.total, "used": du.used},
-        tailscale=cached("ts", tailscale_info, 20),
+        tailscale=cached("ts", tailscale_info, 20), lan=lan_info()["works"],
         tools=tools,
         tmux=[l.split(":")[0] for l in tmux_out.splitlines()] if rc == 0 else [],
         screen_sharing=run(["launchctl", "print", "system/com.apple.screensharing"], timeout=5)[0] == 0,
@@ -1133,7 +1350,7 @@ def term_start_dir():
 @app.get("/api/term")
 def api_term():
     if not shutil.which("tmux"):
-        return jsonify(exists=False, error="tmux isn't installed: brew install tmux")
+        return jsonify(exists=False, error=tool_help("tmux", "The terminal"))
     if not term_exists():
         return jsonify(exists=False, start_dir=term_start_dir())
     lines = min(max(request.args.get("lines", 0, type=int), 0), 2000)
@@ -1251,7 +1468,7 @@ def control_blocked(*where):
 def cliclick(args, point=()):
     exe = shutil.which("cliclick")
     if not exe:
-        return False, "cliclick isn't installed: brew install cliclick"
+        return False, tool_help("cliclick", "Clicking and typing")
     blocked = control_blocked(*point)
     if blocked:
         return False, blocked
@@ -1699,5 +1916,7 @@ if __name__ == "__main__":
         sys.exit(0)
     host = os.environ.get("MC_HOST", "127.0.0.1")
     port = int(os.environ.get("MC_PORT", "8787"))
+    if CONF.get("lan"):
+        open_door()
     print("mac-control on http://{}:{}  (token in {})".format(host, port, CONF_FILE), flush=True)
     app.run(host=host, port=port, threaded=True, debug=False)
