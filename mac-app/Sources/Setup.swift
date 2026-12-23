@@ -66,6 +66,11 @@ enum BotSettings {
         ((try? String(contentsOfFile: file, encoding: .utf8)) ?? "").components(separatedBy: "\n")
             .contains { $0.hasPrefix(key + "=") && !$0.dropFirst(key.count + 1).trimmingCharacters(in: .whitespaces).isEmpty }
     }
+    /// Empty if it isn't there.
+    static func value(_ key: String) -> String {
+        ((try? String(contentsOfFile: file, encoding: .utf8)) ?? "").components(separatedBy: "\n").first { $0.hasPrefix(key + "=") }
+            .map { $0.dropFirst(key.count + 1).trimmingCharacters(in: CharacterSet(charactersIn: " \"'")) } ?? ""
+    }
     /// Changes these values and leaves every other line as it is.
     static func save(_ values: [(String, String)]) -> Bool {
         let fm = FileManager.default

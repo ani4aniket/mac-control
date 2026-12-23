@@ -57,6 +57,7 @@ final class PanelWindow: NSPanel {
     private var timer: Timer?
     private var greeted = false, lookingForNew = false
     private lazy var cursor = CursorWindow()
+    private lazy var recorder = RecordWindow()
 
     /// Never visible in a menu bar app, but without it Cmd+V and Cmd+W do nothing in the setup guide.
     private func addShortcuts() {
@@ -86,6 +87,8 @@ final class PanelWindow: NSPanel {
         item.button?.target = self
         model.showGuide = { [weak self] in self?.openGuide($0) }
         model.showAbout = { [weak self] in self?.openAbout() }
+        model.closePanel = { [weak self] in self?.window?.close() }
+        model.record = { [weak self] in self?.window?.close(); self?.recorder.rec.start() }
         model.onChange = { [weak self] s in self?.show(s) }
         #if !PREVIEW
         // The released app and a developer's own build share the services, so only the one opened last stays open.
@@ -113,6 +116,13 @@ final class PanelWindow: NSPanel {
         model.lookForUpdate()
         rest()
         DistributedNotificationCenter.default().addObserver(self, selector: #selector(moveCursor), name: Cursor.news, object: nil, suspensionBehavior: .deliverImmediately)
+        DistributedNotificationCenter.default().addObserver(self, selector: #selector(recording), name: RecordNews.name, object: nil, suspensionBehavior: .deliverImmediately)
+    }
+
+    /// The bot started or stopped recording: see Record.swift.
+    @objc private func recording(_ n: Notification) {
+        guard let i = n.userInfo, let state = i["state"] as? String else { return }
+        recorder.rec.heard(state, i["text"] as? String ?? "")
     }
 
     /// The bot is about to click, scroll or type: see Cursor.swift.
@@ -129,6 +139,7 @@ final class PanelWindow: NSPanel {
             MainActor.assumeIsolated {
                 guard let self else { return }
                 self.model.refresh(); self.model.lookForUpdate(); self.openNewVersion()
+                if self.window != nil { self.model.loadTools() }
                 if seconds < 60, self.window == nil, self.guide == nil, !Permission.asking { self.rest() }
             }
         }
@@ -236,6 +247,7 @@ final class PanelWindow: NSPanel {
         guard window == nil else { return }
         model.closeExtras()
         model.updateAnswer = nil
+        model.loadTools()
         let host = NSHostingController(rootView: Panel(model: model))
         host.sizingOptions = .preferredContentSize
         let w = PanelWindow(contentRect: NSRect(x: 0, y: 0, width: Panel.width, height: 100), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)

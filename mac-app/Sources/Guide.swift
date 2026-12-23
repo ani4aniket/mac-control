@@ -24,8 +24,8 @@ enum Step: String, CaseIterable, Identifiable {
         case .connect: return "Open it on your phone"
         case .extras: return "Add the screen and terminal tools"
         case .telegram: return "Telegram bot"
-        case .claude: return "Ask in plain words with Claude"
-        case .claudeToken: return "Keep Claude signed in for a year"
+        case .claude: return "Choose your AI"
+        case .claudeToken: return "Keep your AI signed in"
         case .voice: return "Voice control"
         }
     }
@@ -43,8 +43,8 @@ enum Step: String, CaseIterable, Identifiable {
         case .connect: return connected
         case .extras: return s.hasTmux && s.hasCliclick
         case .telegram: return s.telegramInstalled
-        case .claude: return s.hasClaude && (s.claudeSignedIn || s.claudeToken)
-        case .claudeToken: return s.claudeToken
+        case .claude: return s.aiReady
+        case .claudeToken: return s.ai == .claude ? s.claudeToken : s.aiFilledIn
         case .voice: return s.hasVoice
         }
     }
@@ -82,24 +82,24 @@ enum Step: String, CaseIterable, Identifiable {
             : ["Two small free tools let you click the screen and use the terminal from your phone. They come from **Homebrew**, so that goes first.",
                "Choose **Install Homebrew**. It's a large download, so give it a few minutes. Then Apple's Installer opens: click through it and type this Mac's password.",
                "When it's done, a button to install the tools shows up here."]
-        case .telegram: return ["**Works without Claude.** Get screenshots and files, run commands and click from a chat, even without Tailscale. You make your own private bot, for free.",
+        case .telegram: return ["**Works without an AI.** Get screenshots and files, run commands and click from a chat, even without Tailscale. You make your own private bot, for free.",
                                 "No Telegram yet? Get the free app on your phone and sign up with your phone number. Then get it on this Mac too, from **telegram.org**, so you can copy and paste.",
                                 "Choose **Open BotFather**, Telegram's own tool for making bots. Press **Start**, then send **/newbot**.",
                                 "Answer its two questions: any name, then a user name that nobody uses yet and that ends in **bot**.",
                                 "It answers with a token: numbers, a colon, then many letters, like **123456789:AAH…** Copy all of it, paste it here and choose **Next**. Keep it secret.",
                                 "Then press **Start** in your new bot. Your Telegram ID is filled in for you.",
                                 "Lost the token? Send BotFather **/mybots**, choose your bot, then **API Token**."]
-        case .claude: return ["Only for asking in your own words: you tell your Telegram bot what you want, and Claude does it. Everything else works without it. This needs the Telegram bot and a paid Claude plan.",
-                              s.hasClaude ? "Choose **Sign in to Claude**. A window opens, then your browser. Sign in with the account that has the paid plan. You don't type anything in the window." : "Choose **Install Claude Code** and wait a minute or two. Then you can sign in here."]
-        case .claudeToken: return ["A normal Claude sign-in ends after a while, and you'd need this Mac to sign in again. A token lasts a year. Making one changes nothing else.",
+        case .claude: return ["Only for asking in your own words: you tell your Telegram bot what you want, and the AI you choose does it. Everything else works without it. This needs the Telegram bot.",
+                              "The AI only suggests each step. Mac Ctrl carries it out and asks you first for risky ones, whichever AI you use."]
+        case .claudeToken: return s.aiOpen ? ["What to do here depends on your AI. Some need a sign-in that lasts, others only a key."] : s.ai != .claude ? s.ai.staying : ["A normal Claude sign-in ends after a while, and you'd need this Mac to sign in again. A token lasts a year. Making one changes nothing else.",
                                    "Choose **Get a token**. A window opens, then your browser. Sign in with the account that has the paid plan, and approve.",
                                    "Go back to the window. The token is the long line that starts with **sk-ant-oat**. Copy all of it. It's shown only once.",
                                    "Paste it here and choose **Save**. The bot restarts by itself. Then close the window, and send your bot a message to try it.",
                                    "Keep it secret: anyone who has it can use your Claude plan."]
-        case .voice: return ["Say what you want instead of typing. Send your bot a voice message, or open **Screen** in the dashboard and tap the microphone next to **Talk to the agent**. This needs the Telegram bot and Claude above.",
+        case .voice: return ["Say what you want instead of typing. Send your bot a voice message, or open **Screen** in the dashboard and tap the microphone next to **Talk to the agent**. This needs the Telegram bot and an AI from the steps above.",
                              "This adds **Whisper**, a free program that turns speech into text. Without it, macOS 26 or newer listens itself, and an older macOS can't listen at all.",
                              s.hasBrew ? "Choose **Install Whisper**. It comes from Homebrew, then its speech model is downloaded (574 MB)." : "It comes from **Homebrew**, so choose **Install Homebrew** first. Apple's Installer opens: click through it and type this Mac's password.",
-                             "The listening happens on this Mac. The bot shows you what it heard. What you said goes to Claude as text. Voice messages also pass through Telegram."]
+                             "The listening happens on this Mac. The bot shows you what it heard. What you said goes to your AI as text. Voice messages also pass through Telegram."]
         }
     }
 }
@@ -146,7 +146,7 @@ struct Guide: View {
                     Card { list(Step.needed, s, open, numbered: true) }
                     Card { SectionTitle("Before you leave this Mac"); note("To see and click the screen, use the terminal and keep the Mac reachable."); list(Step.later, s, open, numbered: false) }
                     Card { SectionTitle("Optional"); list(Step.optional, s, open, numbered: false) }
-                    Card { SectionTitle("Ask in plain words"); note("Optional. Needs the Telegram bot and a paid Claude plan."); list(Step.plainWords, s, open, numbered: false) }
+                    Card { SectionTitle("Ask in plain words"); note("Optional. Needs the Telegram bot and an AI: Claude, ChatGPT, Gemini or one on this Mac."); list(Step.plainWords, s, open, numbered: false) }
                     Card { Asked() }
                     Card { Travel(model: model, snap: s) }
                 }
@@ -166,7 +166,7 @@ struct Guide: View {
     private func list(_ steps: [Step], _ s: Snapshot, _ open: String, numbered: Bool) -> some View {
         VStack(spacing: 0) {
             ForEach(Array(steps.enumerated()), id: \.element) { i, step in
-                StepRow(model: model, step: step, snap: s, number: numbered ? i + 1 : nil, open: open == step.rawValue).id(step.rawValue)
+                StepRow(model: model, step: step, snap: step == .claudeToken ? model.asPicked(s) : s, number: numbered ? i + 1 : nil, open: open == step.rawValue).id(step.rawValue)
             }
         }
         .padding(.vertical, 4)
@@ -284,22 +284,22 @@ struct StepRow: View {
             if !done { GuideButton(title: snap.hasBrew ? "Install the tools" : "Install Homebrew", working: !model.busy.isEmpty) { if snap.hasBrew { model.installTools() } else { model.install(.homebrew) } } }
         case .telegram:
             if done && !model.botAgain {
-                Text("Your bot is set up. Send it **/help** in Telegram. To change its starting folder, pictures or Claude model, open the dashboard, then **Services**, then the Telegram agent's **Settings**.").foregroundStyle(Color.soft).fixedSize(horizontal: false, vertical: true)
+                Text("Your bot is set up. Send it **/help** in Telegram. To change its starting folder, pictures or AI model, open the dashboard, then **Services**, then the Telegram agent's **Settings**.").foregroundStyle(Color.soft).fixedSize(horizontal: false, vertical: true)
                 Button("Connect it again") { model.botAgain = true }.buttonStyle(Pill())
             }
             else if snap.dashboardInstalled { TelegramForm(model: model) }
             else { Text("Finish step 3 first.").foregroundStyle(Color.fault) }
-        case .claude:
-            if !snap.hasClaude { GuideButton(title: "Install Claude Code", working: !model.busy.isEmpty) { model.installClaude() } }
-            else if !snap.claudeSignedIn && !snap.claudeToken { GuideButton(title: "Sign in to Claude", working: false) { model.signInToClaude() } }
+        case .claude: AIPicker(model: model, snap: snap)
         case .claudeToken:
-            if snap.telegramInstalled && snap.hasClaude { ClaudeTokenForm(model: model, saved: snap.claudeToken) }
+            if snap.aiOpen { Text("Finish **Choose your AI** above first.").foregroundStyle(Color.fault) }
+            else if snap.ai != .claude { KeepAI(model: model, snap: snap) }
+            else if snap.telegramInstalled && snap.hasClaude { ClaudeTokenForm(model: model, saved: snap.claudeToken) }
             else { Text("Set up the Telegram bot and Claude above first.").foregroundStyle(Color.fault) }
         case .voice:
             if !done {
                 GuideButton(title: snap.hasBrew ? "Install Whisper" : "Install Homebrew", working: !model.busy.isEmpty) { if snap.hasBrew { model.installVoice() } else { model.install(.homebrew) } }
                 if model.busy.contains("voice") { TimelineView(.periodic(from: .now, by: 1)) { _ in Text(Voice.progress).font(.system(size: 11)).foregroundStyle(Color.soft).monospacedDigit() } }
-            } else if !snap.telegramInstalled || !snap.hasClaude { Text("Whisper is ready. Set up the Telegram bot and Claude above to use it.").foregroundStyle(Color.soft).fixedSize(horizontal: false, vertical: true) }
+            } else if !snap.telegramInstalled || !snap.aiReady { Text("Whisper is ready. Set up the Telegram bot and your AI above to use it.").foregroundStyle(Color.soft).fixedSize(horizontal: false, vertical: true) }
         }
     }
     @ViewBuilder private func main(_ title: String, _ fix: Fix, ready: Bool = true, wait: String = "") -> some View {
@@ -325,7 +325,7 @@ struct Asked: View {
                          ("Your Tailscale account", "Free. You make it in step 4 and use the same one on your phone in step 6."),
                          ("A sign-in code", "6 characters, for the dashboard. From step 7, from **Sign-in code** in the menu bar panel, or by sending **/mac** to your bot. Works once, for 5 minutes."),
                          ("A bot token", "Optional. From **BotFather** in Telegram."),
-                         ("A Claude account", "Optional, only to ask in plain words. Needs a paid plan. The one-year token comes from **Get a token**."),
+                         ("An AI sign-in or key", "Optional, only to ask in plain words. **Choose your AI** says where each one comes from and what it costs."),
                          ("The login token", "A spare way into the dashboard when you can't get a code. In the menu bar panel, choose the gear, then **Copy login token**. Keep it in your password manager, above all if you don't use the bot.")]
     var body: some View {
         SectionTitle("What you'll be asked for")

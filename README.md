@@ -12,7 +12,7 @@
 - **Screen:** watch the Mac's screen live in your phone's browser, and click and type on it.
 - **Terminal:** a real terminal session that keeps running when your phone disconnects.
 - **Web apps:** open the sites you're developing on the Mac, privately, on your phone.
-- **Telegram bot (optional):** screenshots, commands, files and clicks from a chat. It works without Claude. With Claude Code, you can also ask in plain words.
+- **Telegram bot (optional):** screenshots, commands, files and clicks from a chat. It works without an AI. Add Claude, ChatGPT, Gemini or an AI on your own Mac, and you can also ask in plain words.
 - **Menu bar app:** tells you whether your phone can reach the Mac and, if not, which button fixes it. Keeps the Mac awake and restarts anything that crashes. An orange dot on its icon means something needs a look, and a red one means nothing can reach this Mac.
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-dark.png"><img src="docs/images/dashboard.png" width="760" alt="The dashboard in a browser: everything is running, with web apps, services, memory and disk"></picture></p>
@@ -34,7 +34,7 @@ You need a Mac with macOS 14 or later, its administrator password, a phone, and 
 | Running the dashboard and bot | Apple's command line tools |
 | Clicking, typing and the terminal | [Homebrew](https://brew.sh), `cliclick`, `tmux` |
 | The private connection to your phone | [Tailscale](https://tailscale.com) |
-| Asking in plain words (optional) | [Claude Code](https://claude.com/claude-code), which needs a paid Claude plan |
+| Asking in plain words (optional) | One of: [Claude Code](https://claude.com/claude-code) with a paid Claude plan, an OpenAI or Google API key, [Ollama](https://ollama.com) on your Mac (free), or another service that works like OpenAI's API |
 | Voice control (optional) | [Whisper](https://github.com/ggml-org/whisper.cpp) and its speech model (574 MB) |
 
 ### What you'll be asked for
@@ -46,7 +46,7 @@ You need a Mac with macOS 14 or later, its administrator password, a phone, and 
 | Sign-in code | Made by the app. Also from `/mac` in the bot. Works once, for 5 minutes |
 | Login token (spare way in) | Gear menu > **Copy login token**. Keep it in a password manager |
 | Bot token (optional) | Send `/newbot` to [@BotFather](https://t.me/BotFather) in Telegram. Your Telegram ID is found for you |
-| Claude sign-in (optional) | Your account with a paid plan, in the browser |
+| Claude sign-in or an AI key (optional) | **Choose your AI** in the Setup guide has a button for each |
 | Claude token (optional, lasts a year) | **Get a token** in the Setup guide, or `claude setup-token` |
 
 [How to get each one, step by step](https://ani4aniket.github.io/mac-control/setup.html#asked).
@@ -63,9 +63,9 @@ Anyone who can sign in to your dashboard, or to your Telegram account if you use
 - Signing in takes a token or a 6-character code that works once, for 5 minutes. Five wrong tries lock a device out for 15 minutes.
 - **Local network sharing** is an optional switch in the menu bar panel and on the dashboard's Home page, off by default. While it's on, anyone on that Wi-Fi can reach the sign-in page, so use it only on a network you trust. It uses HTTPS with a certificate the Mac makes itself, which your phone warns about, and it works only on the network where you turned it on.
 - The bot obeys one Telegram account and ignores everyone else.
-- When Claude works from plain words, risky steps such as sending, deleting or buying wait for your approval. The bot decides that, not the AI. No such check is perfect.
+- When an AI works from plain words, risky steps such as sending, deleting or buying wait for your approval. The bot decides that, not the AI. No such check is perfect.
 - The app asks GitHub every 6 hours whether there is a new version. It sends nothing about you or your Mac beyond what any visit to a website shows. Turn it off in the gear menu > **About Mac Ctrl**: **Look for new versions by itself**.
-- If you use the Claude option, your messages, command output and screen contents it looks at are sent to Claude.
+- If you ask in plain words, your messages, command output and screen contents the AI looks at are sent to the AI you chose. With Ollama they stay on your Mac. API keys are saved only on your Mac, in a file that only your account can read.
 - Turn on two-step verification for both Tailscale and Telegram. Never share a sign-in code, login token or bot token.
 
 Found a security problem? See [SECURITY.md](SECURITY.md).
@@ -91,7 +91,7 @@ Settings stay on your Mac, in `~/.mac-control` and `~/.tg-agent`.
 - [Xcode](https://developer.apple.com/xcode/) 27.3 or later. Open it once, so it can finish installing
 - Git and Python 3, which come with Xcode
 
-For the features that use them: [Homebrew](https://brew.sh) with `tmux` and `cliclick`, [Tailscale](https://tailscale.com), a Telegram bot, and [Claude Code](https://claude.com/claude-code). The app's Setup guide installs or sets up each one, so you don't need them to build.
+For the features that use them: [Homebrew](https://brew.sh) with `tmux` and `cliclick`, [Tailscale](https://tailscale.com), a Telegram bot, and [Claude Code](https://claude.com/claude-code) or another AI. The app's Setup guide installs or sets up each one, so you don't need them to build.
 
 ### 2. Get the code
 
@@ -136,7 +136,8 @@ Each time you save a file, this builds the app again, updates the installed dash
 | The dashboard's pages | `mac-control/static/`. Reload the page to see it |
 | What the dashboard can do | `mac-control/app.py` |
 | Bot commands and terminal | `telegram-agent/bot.py` |
-| How Claude is asked, and which steps need approval | `telegram-agent/chat.py` |
+| How the AI is asked, and which steps need approval | `telegram-agent/chat.py` |
+| AIs other than Claude | `telegram-agent/ai.py` |
 | The website and setup page | `docs/`. Open the HTML file in a browser |
 
 To see the dashboard with made-up data, without installing anything, run this and open <http://127.0.0.1:8970/?tab=home>:

@@ -129,6 +129,8 @@ button.item:active { background: var(--chip); }
 .switch input:checked + span::after { transform: translateX(20px); background: #fff; }
 .switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+ol.steps { margin: 8px 0 0; padding-left: 22px; color: var(--muted); } ol.steps li { padding: 2px 0; overflow-wrap: anywhere; }
+ol.steps small { display: block; opacity: .8; } ol.steps img { display: block; width: 100%; max-width: 420px; aspect-ratio: 16/9; object-fit: contain; margin: 6px 0 10px; border-radius: 8px; border: 1px solid var(--line); }
 details.more { margin-top: 12px; }
 details.more > summary { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; cursor: pointer; color: var(--muted);
   font-weight: 600; font-size: 14px; list-style: none; user-select: none; border-radius: 6px; }

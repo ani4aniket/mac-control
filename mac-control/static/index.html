@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-title" content="Mac Ctrl">
 <title>Mac Ctrl</title>
 <script src="/static/theme.js?v=1"></script>
-<link rel="stylesheet" href="/static/style.css?v=9">
+<link rel="stylesheet" href="/static/style.css?v=11">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -35,6 +35,7 @@
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
   <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4l9 16H3zM12 10v4M12 17h.01"/></symbol>
   <symbol id="i-out" viewBox="0 0 24 24"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></symbol>
+  <symbol id="i-tools" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM10 8.5v7l5.5-3.5z"/></symbol>
   <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
 </defs></svg>
 
@@ -44,6 +45,7 @@
   <button data-v="term"><svg class="i"><use href="#i-term"/></svg>Terminal</button>
   <button data-v="screen"><svg class="i"><use href="#i-screen"/></svg>Screen</button>
   <button data-v="servers"><svg class="i"><use href="#i-web"/></svg>Web apps</button>
+  <button data-v="tools" class="sub"><svg class="i"><use href="#i-tools"/></svg>Tools</button>
   <button data-v="agents" class="sub"><svg class="i"><use href="#i-services"/></svg>Services</button>
   <button data-v="power" class="sub"><svg class="i"><use href="#i-power"/></svg>Power</button>
   <button data-v="logs" class="sub"><svg class="i"><use href="#i-logs"/></svg>Logs</button>
@@ -80,6 +82,7 @@
   <!-- MORE (phone only) -->
   <section class="view" id="v-more">
     <div class="list">
+      <button class="item" data-go="tools"><svg class="i"><use href="#i-tools"/></svg><span class="t"><b>Tools</b><small>Your workflows, and what the bot remembers</small></span><svg class="i go"><use href="#i-go"/></svg></button>
       <button class="item" data-go="agents"><svg class="i"><use href="#i-services"/></svg><span class="t"><b>Services</b><small>Telegram agent, keep awake, this dashboard</small></span><svg class="i go"><use href="#i-go"/></svg></button>
       <button class="item" data-go="power"><svg class="i"><use href="#i-power"/></svg><span class="t"><b>Power</b><small>Stay awake, keep the display on</small></span><svg class="i go"><use href="#i-go"/></svg></button>
       <button class="item" data-go="logs"><svg class="i"><use href="#i-logs"/></svg><span class="t"><b>Logs</b><small>What each service has been doing</small></span><svg class="i go"><use href="#i-go"/></svg></button>
@@ -141,6 +144,9 @@
     <p class="muted note">Open shares an app with your own Tailscale devices only, then opens it in a new window. It stays shared until you tap Stop sharing.</p>
     <div id="servers"><p class="muted">Looking…</p></div>
   </section>
+
+  <!-- TOOLS -->
+  <section class="view" id="v-tools"><div id="tools"><p class="muted">Looking…</p></div></section>
 
   <!-- TERMINAL -->
   <section class="view" id="v-term">
@@ -290,8 +296,8 @@ const fmtDur = (s) => { const d = Math.floor(s / 86400), h = Math.floor(s % 8640
 
 /* ---------------- tabs ---------------- */
 let current = 'home';
-const TITLES = { home: 'Home', term: 'Terminal', screen: 'Screen', servers: 'Web apps', agents: 'Services', power: 'Power', logs: 'Logs', system: 'System', more: 'More' };
-const SUB = ['agents', 'power', 'logs', 'system'];  // on a phone these live under More
+const TITLES = { home: 'Home', term: 'Terminal', screen: 'Screen', servers: 'Web apps', tools: 'Tools', agents: 'Services', power: 'Power', logs: 'Logs', system: 'System', more: 'More' };
+const SUB = ['tools', 'agents', 'power', 'logs', 'system'];  // on a phone these live under More
 document.addEventListener('click', async (e) => {
   const go = e.target.closest('[data-go], #tabs [data-v]'); if (go) return show(go.dataset.go || go.dataset.v);
   if (e.target.closest('[data-out]')) { await post('/api/logout'); location.href = '/login'; return; }
@@ -478,7 +484,8 @@ $('#agents').addEventListener('click', async (e) => {
 const FIELD = { TELEGRAM_BOT_TOKEN: 'Bot token', TELEGRAM_OWNER_ID: 'Your Telegram ID', DEFAULT_PROJECT_DIR: 'Starting folder', SHELL_TIMEOUT_SEC: 'Stop /sh commands after (seconds)',
   SCREENSHOT_MAX_PX: 'Screenshot size (pixels)', SCREENSHOT_JPEG_QUALITY: 'Screenshot quality (1 to 100)', AUTO_SHOT_AFTER_ACTION: 'Screenshot after each action',
   TERM_WAIT_SEC: 'Wait before showing the terminal (seconds)', TMUX_SESSION: 'Terminal session name', TMUX_BIN: 'tmux location', CLICLICK_BIN: 'cliclick location',
-  INBOX_DIR: 'Folder for files you send', CLAUDE_CODE_OAUTH_TOKEN: 'Claude Code sign-in token', CLAUDE_BIN: 'Claude Code location' };
+  INBOX_DIR: 'Folder for files you send', CLAUDE_CODE_OAUTH_TOKEN: 'Claude Code sign-in token', OPENAI_API_KEY: 'OpenAI API key', GEMINI_API_KEY: 'Google API key', OLLAMA_MODEL: 'Name of the model in Ollama',
+  OTHER_AI_ADDRESS: 'Address, such as https://example.com/v1', OTHER_AI_MODEL: 'Name of the model', OTHER_AI_API_KEY: 'Key, if it needs one', CLAUDE_BIN: 'Claude Code location' };
 async function openSettings(id, notice) {
   const a = agents.find((x) => x.id === id);
   const env = await api(`/api/agents/${id}/env`);
@@ -489,7 +496,7 @@ async function openSettings(id, notice) {
     ${howTo ? `<p class="muted">${howTo}</p>` : ''}
     <p class="muted">Saved to <code>${esc(env.path)}</code> (only readable by you). Secret values show their last 4 characters; leave them as they are to keep them.</p>
     <form id="envForm">${env.items.map((i) => `
-      <div class="field"><label for="env-${esc(i.key)}">${esc(i.label || FIELD[i.key] || i.key)} ${i.required ? '<span class="req">*</span>' : ''}</label>
+      <div class="field"${i.ai ? ` data-ai="${esc(i.ai)}"` : ''}><label for="env-${esc(i.key)}">${esc(i.label || FIELD[i.key] || i.key)} ${i.required ? '<span class="req">*</span>' : ''}</label>
         ${i.help ? `<div class="help">${esc(i.help)}</div>` : ''}
         ${i.options ? `<select id="env-${esc(i.key)}" name="${esc(i.key)}">${i.options.map(([v, t]) =>
           `<option value="${esc(v)}" ${v === i.value ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>`
@@ -498,6 +505,11 @@ async function openSettings(id, notice) {
       <div class="btns"><button class="btn primary" type="submit">Save</button>
         <button class="btn" type="submit" data-then="install">Save and install</button></div>
     </form>`;
+  const pick = $('#env-AI_PROVIDER');
+  if (pick) {  // only the settings of the chosen AI
+    const show = () => $('#envForm').querySelectorAll('[data-ai]').forEach((f) => { f.hidden = f.dataset.ai !== pick.value; });
+    pick.addEventListener('change', show); show();
+  }
   dlg.showModal();
   $('#envForm').addEventListener('submit', async (ev) => {
     ev.preventDefault();
@@ -641,6 +653,41 @@ document.addEventListener('click', async (e) => {
     if (b.dataset.do !== 'open') toast('Stopped sharing port ' + port);
     else if (w) { w.opener = null; w.location.replace(r.url); } else toast('Shared. Tap Open again.', 5000);
   } catch (err) { if (w) w.close(); toast(err.message, 6000); }
+  b.disabled = false;
+  refresh();
+});
+
+/* ---------------- tools ---------------- */
+const stepPic = (w, n, s, which) => s[which] ? `${which === 'after' ? '<small>When it was done:</small>' : ''}<a href="/api/tools/${esc(w.id)}/${n}/${which}" target="_blank" rel="noopener"><img loading="lazy" src="/api/tools/${esc(w.id)}/${n}/${which}" alt="The screen at step ${n + 1}"></a>` : '';
+const openSteps = new Set();  // whose steps are unfolded, so the page can be drawn again
+async function loadTools() {
+  const r = await api('/api/tools'), off = r.on ? '' : 'disabled';
+  const day = (t) => new Date(t * 1000).toLocaleDateString([], { day: 'numeric', month: 'short' });
+  const flows = r.workflows.map((w) => `<div class="card">
+      <h2>${esc(w.name)}</h2>
+      <p class="muted">${w.count} step${w.count === 1 ? '' : 's'}. ${w.ran ? 'Last run ' + day(w.ran) : w.made ? 'Recorded ' + day(w.made) : ''}</p>
+      ${w.steps.length ? `<details class="more" data-steps="${esc(w.id)}" ${openSteps.has(w.id) ? 'open' : ''}><summary>Show the steps</summary><ol class="steps">${w.steps.map((s, n) => `<li>${esc(s.text)}${s.where ? `<small>${esc(s.where)}</small>` : ''}${stepPic(w, n, s, 'pic')}${stepPic(w, n, s, 'after')}</li>`).join('')}</ol></details>` : ''}
+      <div class="btns"><button class="btn primary" data-tool="run" data-id="${esc(w.id)}" data-name="${esc(w.name)}" ${off}>Run</button>
+        <button class="btn danger" data-tool="delete" data-id="${esc(w.id)}" data-name="${esc(w.name)}" ${off}>Delete</button></div>
+    </div>`);
+  const tips = r.tips.map((t) => `<div class="item"><span class="t"><b>${esc(t.app.toLowerCase() === 'everywhere' ? 'Every app' : t.app)}</b><small style="white-space:normal">${esc(t.text)}</small></span>
+      <button class="btn" data-tool="forget" data-id="${esc(t.id)}" ${off}>Forget</button></div>`);
+  draw('#tools', (r.on ? '' : `<div class="card" style="margin-bottom:12px"><h2>The Telegram bot is ${r.installed ? 'off' : 'not set up'}</h2><p class="muted">${r.installed ? 'It runs the workflows, so turn it on first.' : 'Set it up on the Mac: open Mac Ctrl, choose the gear, then Setup guide.'}</p>${r.installed ? '<div class="btns"><button class="btn primary" data-go="agents">Open Services</button></div>' : ''}</div>`)
+    + `<p class="muted note">A workflow is a task you did once on the Mac, to repeat from anywhere. Progress and questions are in Telegram.</p>`
+    + (flows.length ? `<div class="grid">${flows.join('')}</div>` : '<div class="card"><h2>No workflows yet</h2><p class="muted">On the Mac, open Mac Ctrl and choose <b>Record</b> on its Tools tab. Or send your bot <code>/record</code>.</p></div>')
+    + `<h2 style="margin:22px 0 8px">What the bot remembers</h2>`
+    + (tips.length ? `<div class="list">${tips.join('')}</div>` : '<p class="muted">Nothing yet. Tell your bot, for example: “remember that in Notes, Delete All is in the 3-dot menu”.</p>'));
+}
+document.addEventListener('toggle', (e) => {
+  const id = e.target.dataset && e.target.dataset.steps; if (id) openSteps[e.target.open ? 'add' : 'delete'](id);
+}, true);
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('button[data-tool]'); if (!b) return;
+  const what = b.dataset.tool;
+  if (what === 'delete' && !await ask(`Delete “${b.dataset.name}”? You would have to record it again.`, { ok: 'Delete', danger: true })) return;
+  b.disabled = true;
+  try { await post('/api/tools/' + what, { id: b.dataset.id }); toast(what === 'run' ? 'Started. Progress is in Telegram.' : what === 'delete' ? 'Deleted' : 'Forgotten', 4000); }
+  catch (err) { toast(err.message, 6000); }
   b.disabled = false;
   refresh();
 });
@@ -1208,6 +1255,7 @@ async function refresh() {
     if (current === 'logs') { if (!$('#lAgent').options.length) await loadAgents(); await loadLogs(); }
     if (current === 'system') await loadSystem();
     if (current === 'servers') await loadServers();
+    if (current === 'tools') await loadTools();
     if (current === 'screen' && !live.on) await loadShot();
     if (current === 'term') await termPoll();
   } catch (err) { if (err.message !== 'signed out') toast(err.message, 4000); }
@@ -1218,11 +1266,13 @@ setInterval(() => {
   if (document.hidden) return;
   if (tick % 5 === 0) fetch('/api/here').catch(() => {});  // tells the Mac that this page is open
   if (current === 'logs' && $('#lAuto').checked) loadLogs().catch(() => {});
-  if ((current === 'home' || current === 'agents' || current === 'servers' || current === 'system' || current === 'power') && tick % 4 === 0) refresh();
+  if ((current === 'home' || current === 'agents' || current === 'servers' || current === 'tools' || current === 'system' || current === 'power') && tick % 4 === 0) refresh();
 }, 3000);
 
 (async () => {
   let tab = 'home'; try { tab = localStorage.getItem('mc-tab-v3') || 'home'; } catch (e) {}
+  const wanted = new URLSearchParams(location.search).get('tab');  // a link in the Mac app
+  if (wanted) { tab = wanted; history.replaceState(null, '', '/'); }
   api('/api/power').then((p) => updatePill(p.never_sleeps)).catch(() => {});
   show(tab);
 })();

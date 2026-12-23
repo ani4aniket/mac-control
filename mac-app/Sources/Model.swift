@@ -24,6 +24,9 @@ struct Snapshot: Equatable {
     var hasBrew = true, hasTmux = true, hasCliclick = true, hasClaude = true, claudeSignedIn = true
     var hasVoice = true         // Whisper and its speech model
     var claudeToken = false     // the bot has a one-year token, so it doesn't need the normal sign-in
+    var ai = AI.claude, aiFilledIn = true   // who does what is asked in plain words
+    var aiOpen: Bool { ai == .claude && !hasClaude && !claudeToken }   // none was set up yet, so none is suggested
+    var aiReady: Bool { ai == .claude ? hasClaude && (claudeSignedIn || claudeToken) : aiFilledIn }
     var restartNeeded = false   // a permission was allowed after the services started
     var dashboardOn: Bool { dashboard == .on }
     var telegramOn: Bool { telegram == .on }
@@ -46,6 +49,7 @@ struct Snapshot: Equatable {
                  net: .read(), lan: dashboard == .on ? .read() : Lan(), missing: missing, apps: permissions.apps, folders: Folders.saved,
                  hasBrew: tool("brew") != nil, hasTmux: tool("tmux") != nil, hasCliclick: tool("cliclick") != nil,
                  hasClaude: tool("claude") != nil, claudeSignedIn: ClaudeSignIn.read(), hasVoice: Voice.ready, claudeToken: BotSettings.has("CLAUDE_CODE_OAUTH_TOKEN"),
+                 ai: AI.chosen, aiFilledIn: AI.chosen.filledIn,
                  restartNeeded: Permission.restartNeeded(missing: missing))
     }
     var reach: Reach { Reach(self) }
@@ -155,6 +159,8 @@ enum Switch: String, CaseIterable, Identifiable {
         didSet { UserDefaults.standard.set(phoneConnected, forKey: "phoneConnected") }
     }
     @Published var botSetup = BotSetup()
+    @Published var aiForm = AIForm()
+    @Published var aiWorks: AI?   // answered when it was last checked here
     @Published var claudeToken = ""                 // being pasted in the guide
     @Published var update = Update.saved            // a newer version, if there is one
     @Published var checking = false                 // "Check for updates" was chosen and is still waiting
@@ -163,6 +169,10 @@ enum Switch: String, CaseIterable, Identifiable {
     var botWait: Task<Void, Never>?
     var showGuide: ((Step?) -> Void)?
     var showAbout: (() -> Void)?
+    var record: (() -> Void)?
+    var closePanel: (() -> Void)?
+    @Published var tab = PanelTab.services
+    @Published var tools = Tools()                  // read when the second tab is shown
     var onChange: ((Snapshot) -> Void)?
     private var reading = false
     @Published var need: Need?                      // what only a person can do, found by "Fix it"
@@ -357,15 +367,16 @@ enum Switch: String, CaseIterable, Identifiable {
     func copyCode() { copy(code, as: "code", secret: true) }
     func copyLink(_ app: SharedApp) { copy(app.url, as: "port\(app.port)") }
     /// Opens the dashboard already signed in. The token is swapped for a link that works once, so it never reaches the browser.
-    func openDashboard() {
+    /// tab: the page to open on
+    func openDashboard(_ tab: String? = nil) {
         var ask = URLRequest(url: dashboardURL.appendingPathComponent("api/login-link"), timeoutInterval: 4)
         ask.httpMethod = "POST"
         ask.setValue("application/json", forHTTPHeaderField: "Content-Type")
         ask.httpBody = try? JSONSerialization.data(withJSONObject: ["token": loginToken ?? ""])
         Task {
-            var link = dashboardURL.absoluteString  // if anything fails, this shows the sign-in page
+            var link = dashboardURL.absoluteString + (tab.map { "/?tab=" + $0 } ?? "")  // if anything fails, this shows the sign-in page
             if let (d, _) = try? await URLSession.shared.data(for: ask),
-               let path = (try? JSONSerialization.jsonObject(with: d) as? [String: Any])?["path"] as? String { link += path }
+               let path = (try? JSONSerialization.jsonObject(with: d) as? [String: Any])?["path"] as? String { link = dashboardURL.absoluteString + path + (tab.map { "&tab=" + $0 } ?? "") }
             open(link)
         }
     }

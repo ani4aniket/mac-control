@@ -7,7 +7,7 @@ LABEL="com.local.tg-agent"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 
 mkdir -p "$DEST/logs"
-cp "$SRC/bot.py" "$SRC/chat.py" "$SRC/axscreen.swift" "$SRC/requirements.txt" "$DEST/"
+cp "$SRC/bot.py" "$SRC/chat.py" "$SRC/ai.py" "$SRC/tips.py" "$SRC/workflows.py" "$SRC/axscreen.swift" "$SRC/requirements.txt" "$DEST/"
 if [[ ! -f "$DEST/.env" ]]; then
   cp "$SRC/.env.example" "$DEST/.env"
   chmod 600 "$DEST/.env"
@@ -34,7 +34,7 @@ add_packages() { "$DEST/venv/bin/python" -m pip install -q --retries 5 -r "$DEST
 "$DEST/venv/bin/python" -m pip --version >/dev/null 2>&1 || make_python
 add_packages
 # pip can believe that a damaged package is fine
-"$DEST/venv/bin/python" -c "import telegram, dotenv, PIL" 2>/dev/null || { make_python; add_packages; }
+"$DEST/venv/bin/python" -c "import telegram, dotenv, PIL, httpx" 2>/dev/null || { make_python; add_packages; }
 
 # Node may come from nvm, which background services don't load: find it now and add it to PATH
 NODE_BIN="$( { command -v node 2>/dev/null || true; } | head -1)"

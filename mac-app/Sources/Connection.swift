@@ -232,7 +232,7 @@ extension Tailnet {
         if all.isEmpty { lines.append("No Tailscale found") }
         lines.append("Tailscale address on this Mac: \(hasAddress() ? "yes" : "no")")
         let tools = AppleTools.trouble()
-        lines.append("Apple's tools: \(tools.missing ? tools.cause?.rawValue ?? "missing" : "ok"), Homebrew: \(tool("brew") == nil ? "no" : "yes"), tmux: \(tool("tmux") == nil ? "no" : "yes"), cliclick: \(tool("cliclick") == nil ? "no" : "yes"), Claude: \(tool("claude") == nil ? "no" : "yes"), Whisper: \(Voice.ready ? "yes" : "no"), administrator: \(isAdmin ? "yes" : "no"), in Applications: \(runsFromApplications ? "yes" : "no")")
+        lines.append("Apple's tools: \(tools.missing ? tools.cause?.rawValue ?? "missing" : "ok"), Homebrew: \(tool("brew") == nil ? "no" : "yes"), tmux: \(tool("tmux") == nil ? "no" : "yes"), cliclick: \(tool("cliclick") == nil ? "no" : "yes"), AI: \(AI.chosen.rawValue)\(AI.chosen.filledIn ? "" : " (not set up)"), Claude: \(tool("claude") == nil ? "no" : "yes"), Whisper: \(Voice.ready ? "yes" : "no"), administrator: \(isAdmin ? "yes" : "no"), in Applications: \(runsFromApplications ? "yes" : "no")")
         for (name, x) in [("Dashboard", Service.dashboard), ("Telegram bot", .telegram)] where x.installed {
             lines.append("\(name): \(x.state), Python: \(x.pythonWorks ? "ok" : "broken"), complaint: \(x.complaint?.rawValue ?? "none")")
         }

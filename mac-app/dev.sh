@@ -58,7 +58,7 @@ install() {
   rm -rf "$DEST" && ditto "$APP" "$DEST" || return 1
   # The installed dashboard and bot are copies: bring them up to date, then restart the ones that are on.
   [[ -d ~/.mac-control/app ]] && rsync -a "${SERVICES[@]}" "$ROOT/mac-control" "$ROOT/telegram-agent" ~/.mac-control/app/
-  [[ -f ~/.tg-agent/bot.py ]] && cp "$ROOT"/telegram-agent/{bot,chat}.py ~/.tg-agent/
+  [[ -f ~/.tg-agent/bot.py ]] && cp "$ROOT"/telegram-agent/{bot,chat,ai,tips,workflows}.py ~/.tg-agent/
   if [[ -f ~/.tg-agent/axscreen.swift ]] && ! cmp -s "$ROOT/telegram-agent/axscreen.swift" ~/.tg-agent/axscreen.swift; then
     xcrun swiftc -O "$ROOT/telegram-agent/axscreen.swift" -o ~/.tg-agent/axscreen && cp "$ROOT/telegram-agent/axscreen.swift" ~/.tg-agent/
   fi

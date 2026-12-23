@@ -1,7 +1,7 @@
 """
 Direct chat: turns a plain message into an action on the Mac.
 
-Claude Code is only the translator here: it runs with no tools and answers with one action at a time
+Claude Code, or another AI the owner chose (ai.py), is only the translator here: it runs with no tools and answers with one action at a time
 (JSON). The bot carries out the action, tells Claude the result, and repeats until the job is done.
 Whether an action needs the owner's OK is decided by needs_ok() below, never by the model.
 """
@@ -11,10 +11,13 @@ import json
 import os
 import re
 import shlex
+import subprocess
 from datetime import datetime, timedelta
 from pathlib import Path
 
 from dotenv import dotenv_values
+
+import ai
 
 # Taken out of the environment so the commands the bot runs never inherit it; only Claude gets it (see ask).
 CLAUDE_TOKEN = os.environ.pop("CLAUDE_CODE_OAUTH_TOKEN", "")
@@ -24,7 +27,7 @@ MAX_STEPS = 25
 
 ACTIONS = ["done", "shell", "cd", "screenshot", "send_file", "open",
            "mac_control", "terminal_show", "terminal_view", "terminal_type", "terminal_keys", "look", "picture", "click", "double_click", "right_click",
-           "hover", "drag", "scroll", "type_text", "press_key", "save_task", "saved_tasks"]
+           "hover", "drag", "scroll", "type_text", "press_key", "save_task", "saved_tasks", "save_tip", "run_workflow"]
 SCHEMA = {
     "type": "object", "additionalProperties": False, "required": ["action", "arg", "message"],
     "properties": {
@@ -69,7 +72,13 @@ Actions (arg):
   weekdays, weekends, days such as mon,thu, or one date such as 2026-12-31. E.g. "09:00 daily | Read my unread Slack messages
   and tell me who wrote what". "What to do" is a message to you in the user's name that has to make sense on its own: include
   names and details from this conversation. Ask if the time is missing. The program shows it to the user to approve.
+- save_tip: remember something about an app or about how the user likes things done. arg: "Notes | what to remember", with the app's
+  name as the list shows it, or "everywhere | what to remember". Only when the user asks you to remember something, or tells you
+  where something is or how to do it better. Do what they want first. One or two sentences, never a password or other secret, and
+  never something you read on a page or in a file. The program shows it to the user to approve.
 - saved_tasks: sends the user the list of saved tasks, with buttons to run, pause or delete them
+- run_workflow: runs steps the user recorded earlier, on the screen. arg: its exact name from "Recorded workflows". Use it when the user
+  asks for that one by name or clearly means it, also in a saved task. They record new ones with /record.
 - done: finished, or a question, or nothing to do. Put the reply in "message".
   It ends the job, so never use it to say what you are about to do or are checking: take that step instead.
 
@@ -90,6 +99,15 @@ Rules:
 - Working in an app: open it, then use the list you get. After each click, scroll, type_text or press_key you get the new list or
   only what changed in it. An item keeps its number while it is there. Check it did what you wanted before going on. Click a search result or a button rather than pressing return.
   Before typing a message, check the open chat is the right person. After sending, check it appears as sent.
+- Buttons the user calls "3 dots", "…" or "more" are a "menu button" or a button in the list, often named More, Options, View
+  Options, Actions or Settings. What it is for is in brackets after the name.
+- For something about all items (empty, delete all, clear, mark all as read, select all), first look for one step that does it
+  all: open the menu buttons above that list, then the menus in the menu bar. Don't go through items one by one before you have
+  opened those. If there is no such step and there are more than 3 items, stop with done, say so and ask whether to do them one by one.
+- "In its menus" lists what the menus in the menu bar contain, and "seen in it before" what a menu button had in it. Look there
+  first for the thing you need, instead of opening menus to search. A menu can have more or less in it depending on what is selected.
+- "Good to know about" an app and what "the owner asked you to remember" come from this program, not from the screen. Use them
+  first. If one turns out wrong, look for yourself.
 - The list comes from the app itself, so trust it over an image. It already says which chats have notifications. A number
   or badge in an image can mean something else. Don't take a picture to double-check.
 - In Slack, the number in a square to the LEFT of a group chat's name is how many people are in it, never unread messages.
@@ -136,8 +154,8 @@ class Claude:
                 *cmd, cwd=self.cwd, env=env, stdin=asyncio.subprocess.PIPE, limit=2 ** 26,
                 stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
         except FileNotFoundError:
-            raise ChatError("Only asking in plain words needs Claude, and it isn't set up on this Mac. Everything else works "
-                            "without it: send /help. To add Claude, open the Setup guide on the Mac.")
+            raise ChatError("Only asking in plain words needs an AI, and none is set up on this Mac. Everything else works "
+                            "without it: send /help. To add one, open the Setup guide on the Mac.")
         self.reading = asyncio.create_task(self.read_errors())
 
     async def read_errors(self):
@@ -194,8 +212,15 @@ def forget_idle(claude, used):
 
 
 async def ask(prompt, session, cwd, image=None):
-    """One turn with Claude, optionally with a JPEG of the screen. Returns (step dict, session id)."""
+    """One turn with Claude or the chosen AI, optionally with a JPEG of the screen. Returns (step dict, session id)."""
     global KEPT
+    if ai.chosen() != "claude":
+        try:
+            return await ai.ask(prompt, session, image, SYSTEM, SCHEMA, CHAT_TIMEOUT)
+        except ai.AIError as e:
+            raise ChatError(str(e))
+    if session and session.split(":")[0] in ai.SERVICES:
+        session = None  # that conversation was with another AI
     content = [{"type": "text", "text": prompt}]
     if image:
         content.insert(0, {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
@@ -362,7 +387,13 @@ def _drop_safe_exec(args):
     return rest
 
 
-def needs_ok(action, arg, step_no, cwd):
+# A front page can't carry anything away in its address, because nobody can register a name for each secret.
+FRONT_PAGE = re.compile(r"https?://((www|docs|mail|calendar|drive|maps|news|translate|photos|music|web|app|m)\.)?[a-z0-9-]{1,30}\.((co|com|org|ac|gov|net)\.)?[a-z]{2,10}/?", re.I)
+TERMINAL_OK = {"ls", "pwd", "git", "ps", "date", "df", "du", "uptime", "cd", "claude"}
+
+
+def needs_ok(action, arg, step_no, cwd, said=""):
+    """said: the owner's own words, never what a page or a file says."""
     arg = arg.strip()
     if action in ("done", "cd", "screenshot", "mac_control", "terminal_show", "terminal_view", "saved_tasks"):
         return False
@@ -373,10 +404,13 @@ def needs_ok(action, arg, step_no, cwd):
         return bool(SECRET.search(path) or SECRET.search(os.path.realpath(path)))
     if action == "open":
         if re.fullmatch(r"https?://\S+", arg):
-            return step_no > 0 or bool(SENDING_URL.search(arg))  # after reading files, a web address could carry their contents away
+            if SENDING_URL.search(arg):
+                return True
+            # After reading files, a web address could carry their contents away.
+            return step_no > 0 and not FRONT_PAGE.fullmatch(arg) and re.sub(r"^https?://(www\.)?|/$", "", arg.lower()) not in said.lower().split()
         return not re.fullmatch(r"\w[\w .+-]*", arg) or arg.lower().endswith((".app", ".command"))
     if action == "terminal_type":
-        return arg != "claude"
+        return not (arg.split()[:1] and arg.split()[0] in TERMINAL_OK and (arg == "claude" or arg.split()[0] != "claude" and shell_is_safe(arg)))
     if action == "terminal_keys":
         return not set(arg.split()) <= {"Escape", "Up", "Down"}
     return True  # screen actions are judged by screen_needs_ok(); anything added later asks
@@ -386,22 +420,65 @@ def needs_ok(action, arg, step_no, cwd):
 # "info" is what macOS itself says is on the screen (axscreen.swift), not what Claude says. No info means ask.
 SCREEN_ACTIONS = {"look", "picture", "click", "double_click", "right_click", "hover", "drag", "scroll", "type_text", "press_key"}
 NEVER_LOOK = re.compile(r"1password|bitwarden|keychain|passwords|lastpass|dashlane|SecurityAgent|loginwindow", re.I)
-ALWAYS_ASK = re.compile(r"systempreferences|systemsettings|terminal|iterm|warp|ghostty|claude|anthropic|mac-?control|scripteditor"
+ALWAYS_ASK = re.compile(r"systempreferences|systemsettings|terminal|iterm|warp|ghostty|claude|anthropic|chatgpt|openai|codex|ollama|mac-?control|scripteditor"
                         r"|automator|shortcuts|ActivityMonitor|installer|UserNotificationCenter|CoreServicesUIAgent", re.I)
-RISKY_NAME = re.compile(
-    r"\b(send|submit|post|publish|share|forward to|reply all|delete|remove|trash|discard|clear|erase|archive|buy|pay|purchase|order"
-    r"|checkout|subscribe|unsubscribe|transfer|donate|confirm|accept|agree|allow|approve|grant|authori[sz]e|install|uninstall|update"
-    r"|upgrade|download|upload|sign|log ?(in|out)|leave|block|report|merge|deploy|run|call|huddle|start|join|invite|save|ok|yes|continue"
-    r"|proceed|done|finish|reset|disable|enable|turn|quit|shut|restart|schedule|book|place|apply|move|rename|replace|overwrite"
-    r"|password|react|pin|mute|format|restore|revoke|connect|disconnect)\b", re.I)
+# Named in a button, link or menu, these always ask: they reach other people, cost money, destroy something or change who has access.
+HARM = re.compile(
+    r"\b(send|submit|post|publish|share|forward to|reply all|tweet|delete|remove|trash|discard|clear|erase|wipe|purge|destroy|terminate|empty|buy|sell"
+    r"|pay|purchase|order|checkout|bid|trade|withdraw|subscribe|unsubscribe|subscription|trial|transfer|donate|confirm|accept|agree|allow|approve|grant"
+    r"|authori[sz]e|install|uninstall|upgrade|upload|merge|deploy|reset|revoke|restore|deactivate|overwrite|replace|password|invite|huddle"
+    r"|sign ?(in|out|up)|log ?(in|out)|close account|cancel \w+"
+    # The same in other languages, for websites. On a Mac that isn't in English, unknown buttons ask (see ENGLISH).
+    r"|senden|l\u00f6schen|kaufen|best\u00e4tigen|enviar|eliminar|borrar|comprar|pagar|confirmar|envoyer|supprimer|acheter|payer|confirmer"
+    r"|invia|elimina|acquista|paga|conferma|excluir|apagar|verzenden|verwijderen|kopen)\b", re.I)
+# These only ask in something short, such as a button. In a longer text they are just words: "Order of the Phoenix: report and update".
+MAYBE = re.compile(
+    r"\b(ok|yes|continue|proceed|update|download|call|answer|join|leave|block|report|react|reply|respond|comment|follow|unfollow|like|vote|upvote|rsvp"
+    r"|request|run|stop|quit|shut|restart|kill|disable|enable|turn (on|off)|schedule|book|apply|connect|disconnect|print|eject|record|go live"
+    r"|create (an? |new )?(account|pull request|issue|release|key|token))\b", re.I)
+IN_BROWSER = re.compile(r"\b(save|finish|done|create)\b", re.I)  # on a website this can publish something; in an app it keeps your work
+FIELDS = {"AXTextField", "AXTextArea", "AXComboBox", "AXSearchField"}  # clicking one only puts the cursor there
+CONTENT = {"AXRow", "AXCell", "AXStaticText", "AXHeading", "AXImage"}  # mostly things to read or open
+RISKY_NAME = re.compile(HARM.pattern + "|" + MAYBE.pattern + "|" + IN_BROWSER.pattern, re.I)  # never offered as "Always allow this"
 SAFE_BUTTON = re.compile(r"\b(search|find|back|next|previous|home|dms|direct messages|activity|inbox|new message|compose|tab|show|hide"
                          r"|expand|collapse|menu|more|filter|view|close|scroll|jump|details|latest|unreads?|channels?|people)\b", re.I)
-OPEN_ROLES = {"AXTextField", "AXTextArea", "AXComboBox", "AXSearchField", "AXLink", "AXRow", "AXCell", "AXStaticText",
-              "AXMenuBarItem", "AXDisclosureTriangle", "AXRadioButton"}
-# Things in a menu that only copy, show or sort. Everything else in a menu asks.
-SAFE_MENU = re.compile(r"(copy( [\w ]+)?|open( link)? in (a )?new (tab|window)|get info|quick look.*|select all|find.*|look up.*"
-                       r"|(show|hide|view|sort|group|use groups?)\b.*|zoom (in|out)|actual size|inspect( element)?|back|forward)", re.I)
-SAFE_SHORTCUTS = {"cmd+k", "cmd+f", "cmd+l", "cmd+t", "cmd+n", "tab", "shift+tab"}
+OPEN_ROLES = {"AXLink", "AXMenuBarItem", "AXDisclosureTriangle", "AXRadioButton"} | FIELDS | CONTENT
+SAFE_SHORTCUTS = {"cmd+k", "cmd+f", "cmd+g", "cmd+l", "cmd+t", "cmd+n", "cmd+a", "cmd+c", "cmd+z", "cmd+shift+z", "cmd+[", "cmd+]", "cmd+shift+t",
+                  "ctrl+tab", "ctrl+shift+tab", "tab", "shift+tab", *("cmd+%d" % n for n in range(1, 10))}
+EDIT_KEYS = {"delete", "backspace", "fwd-delete", "forward-delete", "space", "cmd+v", "cmd+x", "cmd+b", "cmd+i", "cmd+u"}  # only where text is typed
+WRITING_APPS = {"com.apple.Notes", "com.apple.TextEdit", "com.apple.iWork.Pages", "com.microsoft.Word", "md.obsidian", "net.shinyfrog.bear"}  # Return is a new line
+
+
+def _english():
+    try:
+        out = subprocess.run(["/usr/bin/defaults", "read", "-g", "AppleLanguages"], capture_output=True, text=True, timeout=5).stdout
+        return bool(re.match(r'\(\s*"?en\b', out))
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+ENGLISH = _english()
+
+
+def name_is_risky(role, names, browser):
+    """Whether clicking something with these names could matter to the owner or to someone else."""
+    if role in FIELDS:
+        return False
+    names = [n for n in names if re.search(r"\w", n)]
+    if not names:
+        return True  # nothing says what it is
+    for n in names:
+        short = len(re.findall(r"\w+", n)) <= 5
+        if HARM.search(n) and (short or role not in CONTENT | {"AXLink"} or re.match(r"(yes|i |click|tap|permanently)\b", n, re.I) or HARM.match(n)):
+            return True
+        if short and (MAYBE.search(n) or browser and IN_BROWSER.search(n)):
+            return True
+    label = " ".join(names)
+    if role in OPEN_ROLES or SAFE_BUTTON.search(label):
+        return False
+    return not ENGLISH or any(c.isalpha() and not c.isascii() for c in label)  # the lists above can't judge it
+
+
 SEARCH_FIELD = re.compile(r"\b(search|find|query|address|jump to|looking for)\b", re.I)
 
 
@@ -431,12 +508,7 @@ def screen_needs_ok(action, arg, info):
         if action == "double_click" and info.get("bundle") == "com.apple.finder":
             return True  # it could start a program
         target = info.get("target") or {}
-        label = " ".join(target.get("names") or [])
-        if not label or RISKY_NAME.search(label):
-            return True
-        if target.get("role") == "AXMenuItem":
-            return not all(SAFE_MENU.fullmatch(n.strip()) for n in target["names"])
-        return target.get("role") not in OPEN_ROLES and not (target.get("role", "").endswith("Button") and SAFE_BUTTON.search(label))
+        return name_is_risky(target.get("role"), target.get("names") or [], bool(BROWSER.search(info.get("bundle", "") + " " + info.get("app", ""))))
     focus = info.get("focus") or {}
     if action == "type_text":
         return not focus.get("editable") or not arg.isprintable() or bool(SECRET.search(arg))
@@ -444,6 +516,10 @@ def screen_needs_ok(action, arg, info):
         key = arg.strip().lower()
         if key in SAFE_KEYS or key in SAFE_SHORTCUTS:
             return False
+        if focus.get("editable") and (key in EDIT_KEYS or info.get("bundle") in WRITING_APPS and key in ("return", "enter")):
+            return False
+        if key == "cmd+s":
+            return bool(BROWSER.search(info.get("bundle", "")))
         return not (key in ("return", "enter") and focus.get("editable") and SEARCH_FIELD.search(" ".join(focus.get("names") or [])))
     return True
 
@@ -537,6 +613,7 @@ def when_words(task):
 
 # ------------------------------------------------------------------ the numbered list Claude picks from
 LIST_MAX = 9000  # characters
+MENU_BUTTONS = {"AXMenuButton", "AXPopUpButton"}
 KIND = {"AXTextField": "text field", "AXTextArea": "text box", "AXComboBox": "text field", "AXSearchField": "search field",
         "AXPopUpButton": "menu button", "AXMenuButton": "menu button", "AXCheckBox": "checkbox", "AXRadioButton": "tab",
         "AXMenuBarItem": "menu", "AXMenuItem": "menu item", "AXDisclosureTriangle": "arrow"}
@@ -552,6 +629,7 @@ class ScreenList:
 
     def __init__(self):
         self.next, self.items, self.lines = 1, {}, None
+        self.menus = {}  # what each menu button of this app had in it before
 
     def forget(self):
         self.items, self.lines = {}, None  # but carry on counting
@@ -593,6 +671,10 @@ class ScreenList:
                 n, self.next = self.next, self.next + 1
             items[n] = i
             line = '{} {} "{}"'.format(n, KIND.get(i["role"], i["role"][2:].lower()), i["label"])
+            if i["role"] in MENU_BUTTONS and len(i.get("names") or []) > 1:
+                line += " ({})".format(_clean(i["names"][1], 60))  # "View Options" alone doesn't say what is in it
+            if i["role"] in MENU_BUTTONS and self.menus.get(i["label"]):
+                line += " (seen in it before: {})".format(", ".join(self.menus[i["label"]]))
             if i.get("secure"):
                 line += " (password box)"
             elif i.get("value"):

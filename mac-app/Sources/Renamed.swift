@@ -19,7 +19,7 @@ func moveFromOldName() {
     guard refresh(.dashboard, installedCopy: "\(home)/.mac-control/app/mac-control/app.py", script: "mac-control/install.sh",
                   copy: ["mac-control", "telegram-agent"], to: "\(home)/.mac-control/app"),
           refresh(.telegram, installedCopy: "\(home)/.tg-agent/bot.py", script: "telegram-agent/install.sh",
-                  copy: ["telegram-agent/bot.py", "telegram-agent/chat.py"], to: "\(home)/.tg-agent") else { return }
+                  copy: ["telegram-agent/bot.py", "telegram-agent/chat.py", "telegram-agent/ai.py", "telegram-agent/tips.py", "telegram-agent/workflows.py"], to: "\(home)/.tg-agent") else { return }
     if build > UserDefaults.standard.integer(forKey: servicesBuild) { UserDefaults.standard.set(build, forKey: servicesBuild) }
     guard Bundle(url: oldApp)?.bundleIdentifier == id else { return }
     let atLogin = SMAppService.mainApp.status == .enabled

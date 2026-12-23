@@ -81,6 +81,10 @@ if CommandLine.arguments.count >= 2, CommandLine.arguments[1] == "--cursor" {  /
     Cursor.send(Array(CommandLine.arguments.dropFirst(2)))
     exit(0)
 }
+if CommandLine.arguments.count >= 2, CommandLine.arguments[1] == "--recording" {  // "--recording on": what the recording window shows
+    RecordNews.send(Array(CommandLine.arguments.dropFirst(2)))
+    exit(0)
+}
 if CommandLine.arguments.count >= 2, CommandLine.arguments[1] == "--stream" {  // "--stream 1280": the dashboard's live picture
     ScreenStream.run(Array(CommandLine.arguments.dropFirst(2)))
 }

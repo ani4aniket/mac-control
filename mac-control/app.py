@@ -85,14 +85,33 @@ AGENTS = {
 PLACEHOLDERS = {"", "123456789", "U0XXXXXXX", "123456789:AA...", "xoxb-...", "xapp-..."}
 # Settings shown as a menu instead of a text box.
 CHOICES = {
+    "AI_PROVIDER": {
+        "label": "AI for plain words and voice", "default": "claude",
+        "help": "Does what you ask for in your own words. Everything else works without it. Applies from your next message.",
+        "options": [["claude", "Claude: with a paid Claude plan"], ["openai", "ChatGPT: with an OpenAI API key, paid by use"],
+                    ["gemini", "Gemini: with a Google API key"], ["ollama", "Ollama: free, runs on this Mac"],
+                    ["other", "Another service that works like OpenAI's"]],
+    },
+    "OPENAI_MODEL": {
+        "label": "ChatGPT model", "default": "gpt-6.2-sol", "for": "openai", "help": "",
+        "options": [["gpt-6-luna", "GPT-6 Luna: fastest, costs least"], ["gpt-6.2-sol", "GPT-6.2 Sol: better with unclear or multi-step requests"],
+                    ["gpt-6.3-astra", "GPT-6.3 Astra: strongest, costs most"]],
+    },
+    "GEMINI_MODEL": {
+        "label": "Gemini model", "default": "gemini-helium", "for": "gemini", "help": "",
+        "options": [["gemini-3.5-flash-lite", "Gemini 3.5 Flash-Lite: fastest, costs least"], ["gemini-helium", "Gemini Helium: better with unclear or multi-step requests"],
+                    ["gemini-4-carbon", "Gemini 4 Carbon: strongest, needs a paid key"]],
+    },
     "CHAT_MODEL": {
-        "label": "Claude model for direct chat", "default": "sonnet",
-        "help": "Used when you message the bot in plain words. Applies from your next message.",
+        "label": "Claude model", "default": "sonnet", "for": "claude", "help": "",
         "options": [["haiku", "Haiku: fastest, uses least of your plan"],
                     ["sonnet", "Sonnet: better with unclear or multi-step requests"],
                     ["opus", "Opus: strongest, uses most of your plan"]],
     },
 }
+# Settings that only matter with one AI, shown when it is chosen.
+FOR_AI = {"OPENAI_API_KEY": "openai", "GEMINI_API_KEY": "gemini", "OLLAMA_MODEL": "ollama", "OTHER_AI_ADDRESS": "other", "OTHER_AI_MODEL": "other",
+          "OTHER_AI_API_KEY": "other", "CLAUDE_CODE_OAUTH_TOKEN": "claude", "CLAUDE_BIN": "claude"}
 SECRET_RE = re.compile(r"TOKEN|SECRET|PASSWORD|API_KEY", re.I)
 MASK = "••••"
 def _python_app():
@@ -366,7 +385,8 @@ def login_open():
     if until > time.time():
         session.permanent = True
         session["ok"] = True
-    return redirect("/")  # shows the sign-in page if the link was old and this browser isn't signed in
+    page = request.args.get("tab", "")
+    return redirect("/?tab=" + page if re.fullmatch(r"[a-z]{1,12}", page) else "/")  # shows the sign-in page if the link was old and this browser isn't signed in
 
 
 @app.post("/api/logout")
@@ -506,8 +526,9 @@ def api_agents():
 def api_env_get(aid):
     a = agent_or_404(aid)
     items = parse_env(read_env_lines(a))
-    if aid == "telegram" and not any(i["key"] == "CHAT_MODEL" for i in items):
-        items.append({"key": "CHAT_MODEL", "value": "", "help": ""})
+    if aid == "telegram":  # settings files made by older versions don't have all of these
+        have = {i["key"] for i in items}
+        items += [{"key": k, "value": "", "help": ""} for k in [*CHOICES, *FOR_AI] if k not in have and k != "CLAUDE_BIN"]
     for i in items:
         if i["key"] in CHOICES:
             c = CHOICES[i["key"]]
@@ -515,13 +536,15 @@ def api_env_get(aid):
             i.update(label=c["label"], help=c["help"], options=list(c["options"]))
             if i["value"] not in [o[0] for o in i["options"]]:  # set by hand in the file: keep it selectable
                 i["options"].append([i["value"], i["value"]])
+        i["ai"] = CHOICES.get(i["key"], {}).get("for") or FOR_AI.get(i["key"])
         i["secret"] = bool(SECRET_RE.search(i["key"]))
         i["placeholder"] = ""
         if i["value"] in PLACEHOLDERS or i["value"].endswith("..."):
             i["placeholder"], i["value"] = i["value"], ""
         i["value"] = masked(i["key"], i["value"])
         i["required"] = i["key"] in a["required"]
-    items.sort(key=lambda i: i["key"] not in CHOICES)  # menus first, the rest in file order
+    order = ["AI_PROVIDER", *(k for k in CHOICES if k != "AI_PROVIDER"), *FOR_AI]
+    items.sort(key=lambda i: order.index(i["key"]) if i["key"] in order else len(order))  # the AI first, the rest in file order
     return jsonify(exists=env_path(a).exists(), path=str(env_path(a)), items=items)
 
 
@@ -536,6 +559,9 @@ def api_env_put(aid):
     for k, c in CHOICES.items():
         if k in new and new[k] != now.get(k) and new[k] not in [o[0] for o in c["options"]]:
             return jsonify(error="Pick one of the listed options for: " + c["label"]), 400
+    if "OTHER_AI_ADDRESS" in new and str(new["OTHER_AI_ADDRESS"]).strip() != now.get("OTHER_AI_ADDRESS", "") \
+            and str(new.get("OTHER_AI_API_KEY", MASK)).startswith(MASK):
+        new["OTHER_AI_API_KEY"] = ""  # a saved key is only for the address it was given for
     seen = set()
     out = []
     for line in lines:
@@ -1244,6 +1270,80 @@ def memory_info():
     return {"total": total, "used": used}
 
 
+# ---------------------------------------------------------------- tools: recorded workflows, and what the bot remembers
+# The bot owns both lists. This only reads them, and leaves the bot a note to run or delete something (see watch_app in bot.py).
+BOT_HOME = Path("~/.tg-agent").expanduser()
+BOT_NOTE = BOT_HOME / "record-request.json"
+
+
+def bot_list(name):
+    try:
+        data = json.loads((BOT_HOME / name).read_text())
+        return [x for x in data if isinstance(x, dict) and x.get("id")] if isinstance(data, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def step_words(steps):
+    """The steps in plain words, said by the bot's own code so they are the same as in Telegram."""
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("bot_workflows", BOT_HOME / "workflows.py")
+        said = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(said)
+        return [{"text": said.words(s), "where": said.where(s), "pic": bool(s.get("pic")), "after": bool(s.get("after"))} for s in steps]
+    except Exception:
+        return []
+
+
+@app.get("/api/tools")
+def api_tools():
+    flows = sorted(bot_list("workflows.json"), key=lambda w: -max(w.get("ran") or 0, w.get("made") or 0))
+    return jsonify(installed=(BOT_HOME / "bot.py").exists(), on=bot_is_on(), tips=[{k: t.get(k, "") for k in ("id", "app", "text")} for t in reversed(bot_list("tips.json"))],
+                   workflows=[{"id": w["id"], "name": w.get("name", ""), "count": len(w.get("steps") or []), "ran": w.get("ran"), "made": w.get("made"),
+                               "steps": step_words(w.get("steps") or [])} for w in flows])
+
+
+@app.get("/api/tools/<key>/<int:n>/<which>")
+def api_tools_picture(key, n, which):
+    """How the screen looked at one step of a recording."""
+    w = next((w for w in bot_list("workflows.json") if w["id"] == key), None)
+    steps = (w or {}).get("steps") or []
+    name = str(steps[n].get(which) or "") if n < len(steps) and which in ("pic", "after") else ""
+    folder = BOT_HOME / "recordings" / key
+    if not re.fullmatch(r"[0-9a-f]{8}", key) or not re.fullmatch(r"\d{3}\.jpg", name) or not (folder / name).is_file():
+        return jsonify(error="No picture"), 404
+    r = send_from_directory(folder, name)
+    r.headers["Cache-Control"] = "private, no-store"
+    return r
+
+
+def bot_is_on():
+    rc, out = run(["launchctl", "list", "com.local.tg-agent"], timeout=5)
+    return rc == 0 and '"PID"' in out
+
+
+@app.post("/api/tools/<what>")
+def api_tools_do(what):
+    key = str((request.get_json(silent=True) or {}).get("id", ""))
+    name = {"run": "workflows.json", "delete": "workflows.json", "forget": "tips.json"}.get(what)
+    if not name:
+        return jsonify(error="Unknown"), 404
+    if key not in [x["id"] for x in bot_list(name)]:
+        return jsonify(error="That was already deleted."), 404
+    if not bot_is_on():
+        return jsonify(error="The Telegram bot is off. Turn it on under Services."), 400
+    new = BOT_NOTE.with_name("record-request.%s" % secrets.token_hex(4))
+    new.write_text(json.dumps({"do": what, "id": key}))
+    os.replace(new, BOT_NOTE)
+    for _ in range(30):
+        time.sleep(0.1)
+        if not BOT_NOTE.exists() and (what == "run" or key not in [x["id"] for x in bot_list(name)]):
+            return jsonify(ok=True)
+    BOT_NOTE.unlink(missing_ok=True)  # or it would happen later, by surprise
+    return jsonify(error="The Telegram bot didn't answer. Restart it under Services."), 500
+
+
 @app.get("/api/system")
 def api_system():
     boot = re.search(r"sec = (\d+)", run(["sysctl", "-n", "kern.boottime"])[1])
@@ -1272,7 +1372,7 @@ def api_perms():
         return jsonify(app=False)
     rc, out = run([exe, "--perms"], timeout=10)
     try:
-        perms = json.loads(out.strip().splitlines()[-1])
+        perms = json.loads(out.strip().split("\n")[-1])
     except (ValueError, IndexError):
         return jsonify(app=True, error=out.strip()[:200])
     # Full Disk Access: test real access to folders only it unlocks (more reliable than the app's own probe).
@@ -1456,7 +1556,7 @@ def control_blocked(*where):
     which apps Mac Ctrl may control. If the app can't tell, carry on: macOS decides."""
     rc, out = run([os.path.join(MAC_APP, "Contents/MacOS/Mac Ctrl"), "--can-control"] + [str(w) for w in where or ("front",)], timeout=10)
     try:
-        answer = json.loads(out.strip().splitlines()[-1])
+        answer = json.loads(out.strip().split("\n")[-1])
         if rc == 0 and answer["allowed"] is False:
             return ("Mac Ctrl may not click or type in {}. To allow it, on the Mac: System Settings → Privacy & Security → "
                     "System & App Protection Override → the info button next to Mac Ctrl.").format(answer["app"])

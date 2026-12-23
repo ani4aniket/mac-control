@@ -1,5 +1,5 @@
-// The panel under the menu bar icon: a status card with the one thing to do next, then a row for each service
-// and shared web app, then quick actions.
+// The panel under the menu bar icon: a status card with the one thing to do next, then two tabs. Services has a row for each
+// service and shared web app, then quick actions. Tools is in Tools.swift.
 import CoreImage.CIFilterBuiltins
 import SwiftUI
 
@@ -45,8 +45,12 @@ struct Panel: View {
                     if let u = model.update { Card { UpdateRow(update: u) } }
                     if s.dashboardInstalled && s.inApplications {
                         if !s.missing.isEmpty { Card { Permissions(model: model, missing: s.missing) } }
+                        Tabs(model: model)
+                    }
+                    if s.dashboardInstalled && s.inApplications && model.tab == .tools { ToolsTab(model: model, snap: s) }
+                    else if s.dashboardInstalled && s.inApplications {
                         Card {
-                            SectionTitle("Services")
+                            Color.clear.frame(height: 5)
                             ForEach(Switch.allCases) { ServiceRow(model: model, item: $0, snap: s) }
                             Row(dim: s.net.state != .on, title: "Tailscale", note: s.net.state == .on && s.net.dashboardLink != nil && model.linkTest != nil ? (model.linkTest == .works ? "Connected, link works" : model.linkTest == .certificate ? "Connected, but the link isn't ready" : "Connected. Try the link on your phone") : s.net.status, warn: s.net.state != .on || model.linkTest == .certificate) {
                                 Image(systemName: "network").font(.system(size: 14, weight: .medium))

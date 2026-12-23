@@ -42,6 +42,18 @@ import SwiftUI
         while m.busy.contains("folders") { RunLoop.main.run(until: Date().addingTimeInterval(0.1)) }
         show("after"); exit(0)
     }
+    if folder == "--record" {
+        _ = NSApplication.shared
+        for (n, r) in [Recording(.on(Date().addingTimeInterval(-42))), Recording(.naming(9)), Recording(.naming(9), hint: "You already have a workflow called “Morning report”. Send another name."), Recording(.saved("Morning report")), Recording(.problem("The Telegram bot didn't answer. Turn it on in Mac Ctrl, then try again."))].enumerated() {
+            for dark in [false, true] {
+                let v = NSHostingView(rootView: RecordView(rec: r)); v.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+                v.frame = NSRect(origin: .zero, size: v.fittingSize); v.layoutSubtreeIfNeeded(); RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+                let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds)!; v.cacheDisplay(in: v.bounds, to: rep)
+                try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "\(CommandLine.arguments[2])/record-\(n)-\(dark ? "dark" : "light").png"))
+            }
+        }
+        exit(0)
+    }
     if folder == "--draw-cursor" {
         _ = NSApplication.shared
         for k in ["click", "type"] { CursorWindow().draw(k, to: CommandLine.arguments[2] + "/cursor-\(k).png") }
@@ -68,6 +80,21 @@ import SwiftUI
         func go(_ t: String) { m.claudeToken = t; m.saveClaudeToken(); while m.busy.contains("claudeToken") { RunLoop.main.run(until: Date().addingTimeInterval(0.1)) }
             RunLoop.main.run(until: Date().addingTimeInterval(0.3)); print(m.problem ?? "saved", "| box empty:", m.claudeToken.isEmpty, "| ticked:", m.snap!.claudeToken) }
         go("hello"); go("12345:" + String(repeating: "a", count: 35)); go(" sk-ant-oat01-" + String(repeating: "x", count: 40) + "\n  " + String(repeating: "y", count: 40) + "\n")
+        exit(0)
+    }
+    if folder == "--ai" {  // only ever in a pretend home, with a pretend service at MC_AI
+        guard home.contains("scratchpad"), let at = ProcessInfo.processInfo.environment["MC_AI"] else { print("refused"); exit(1) }
+        let m = Model(preview: Snapshot())
+        func go(_ what: String, _ ai: AI, _ f: AIForm) { m.aiForm = f; m.use(ai); while m.busy.contains("ai") { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+            RunLoop.main.run(until: Date().addingTimeInterval(0.2)); print(what, "->", m.problem ?? "saved", "| in use:", AI.chosen.rawValue, "| key:", BotSettings.value("OTHER_AI_API_KEY")) }
+        go("no address", .other, AIForm()); go("not encrypted", .other, AIForm(address: "http://example.com/v1", model: "m")); go("no model", .other, AIForm(address: at + "/v1"))
+        go("wrong key", .other, AIForm(key: "bad", address: at + "/v1", model: "m")); go("good key", .other, AIForm(key: " go\nod ", address: at + "/v1/chat/completions", model: "m"))
+        go("other model, key kept", .other, AIForm(address: at + "/v1/", model: "m2")); go("other address, key not sent", .other, AIForm(address: at + "/v2", model: "m"))
+        for (what, key) in [("saved key works", "good"), ("saved key was blocked", "bad")] {
+            _ = BotSettings.save([("OTHER_AI_API_KEY", key), ("OTHER_AI_ADDRESS", at + "/v1")]); m.checkAI(.other); while m.busy.contains("aiCheck") { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+            RunLoop.main.run(until: Date().addingTimeInterval(0.2)); print(what, "->", m.problem ?? "works", "| shown:", m.aiWorks?.rawValue ?? "-")
+        }
+        go("empty key", .openai, AIForm()); go("back to Claude", .claude, AIForm())
         exit(0)
     }
     if folder == "--update" {  // asks a pretend GitHub
@@ -145,6 +172,10 @@ import SwiftUI
         ("17-restart-needed", model(with { $0.restartNeeded = true })),
         ("18-starting-again", model(with { $0.dashboard = .waiting; $0.telegram = .waiting })),
         ("19-not-responding", model(with { $0.dashboardAnswering = false })),
+        ("21-tools", model(good) { $0.tab = .tools; $0.tools = Tools(workflows: [.init(id: "1", name: "Morning report", steps: 9), .init(id: "2", name: "Send the invoice", steps: 14)]) }),
+        ("22-tools-empty", model(good) { $0.tab = .tools }),
+        ("23-tools-no-bot", model(with { $0.telegramInstalled = false; $0.telegram = .off }) { $0.tab = .tools }),
+        ("24-tools-many", model(good) { $0.tab = .tools; $0.tools = Tools(workflows: (1...9).map { .init(id: String($0), name: "Workflow with quite a long name \($0)", steps: $0) }) }),
         ("20-update", model(good) { $0.update = news }),
         ("14-working", model(with { $0.dashboard = .off }) { $0.busy = ["dashboard"] }),
     ]
@@ -206,13 +237,21 @@ import SwiftUI
         ("telegram-token", .telegram, open { $0.telegramInstalled = false; $0.telegram = .off }),
         ("telegram-start", .telegram, open({ $0.telegramInstalled = false; $0.telegram = .off }) { $0.botSetup = BotSetup(token: "x", bot: "my_mac_bot") }),
         ("telegram-you", .telegram, open({ $0.telegramInstalled = false; $0.telegram = .off }) { $0.botSetup = BotSetup(token: "x", bot: "my_mac_bot", person: .init(id: 1, name: "Sam Lee (@samlee)")) }),
-        ("claude-install", .claude, open { $0.hasClaude = false; $0.claudeSignedIn = false }),
+        ("claude-install", .claude, open({ $0.hasClaude = false; $0.claudeSignedIn = false }) { $0.aiForm.pick = .claude }),
+        ("ai-none", .claude, open { $0.hasClaude = false; $0.claudeSignedIn = false }),
+        ("keep-none", .claudeToken, open { $0.hasClaude = false; $0.claudeSignedIn = false }),
+        ("keep-picked", .claudeToken, open({ _ in }) { $0.aiForm.pick = .gemini; $0.snap = $0.asPicked($0.snap!) }),
         ("claude-sign-in", .claude, open { $0.claudeSignedIn = false }),
         ("claude-token", .claudeToken, open { _ in }),
+        ("ai-chatgpt", .claude, open { $0.ai = .openai; $0.aiFilledIn = false }),
+        ("ai-ollama", .claude, open { $0.ai = .ollama; $0.aiFilledIn = false }),
+        ("ai-other", .claude, open { $0.ai = .other }),
         ("voice", .voice, open { $0.hasVoice = false }),
         ("voice-working", .voice, open({ $0.hasVoice = false }) { $0.busy = ["voice"] }),
         ("voice-homebrew", .voice, open { $0.hasVoice = false; $0.hasBrew = false }),
         ("voice-no-bot", .voice, open { $0.telegramInstalled = false; $0.telegram = .off }),
+        ("keep-chatgpt", .claudeToken, open({ $0.ai = .openai }) { $0.aiWorks = .openai }),
+        ("keep-ollama", .claudeToken, open { $0.ai = .ollama }),
         ("claude-token-saved", .claudeToken, open { $0.claudeToken = true }),
     ]
     for (name, step, m) in steps {
