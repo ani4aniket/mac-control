@@ -12,6 +12,7 @@
 - **Screen:** watch the Mac's screen live in your phone's browser, and click and type on it.
 - **Terminal:** a real terminal session that keeps running when your phone disconnects.
 - **Web apps:** open the sites you're developing on the Mac, privately, on your phone.
+- **Workflows (optional):** record a task once on the Mac, then run it from Telegram or the dashboard. No AI is needed.
 - **Telegram bot (optional):** screenshots, commands, files and clicks from a chat. It works without an AI. Add Claude, ChatGPT, Gemini or an AI on your own Mac, and you can also ask in plain words.
 - **Menu bar app:** tells you whether your phone can reach the Mac and, if not, which button fixes it. Keeps the Mac awake and restarts anything that crashes. An orange dot on its icon means something needs a look, and a red one means nothing can reach this Mac.
 

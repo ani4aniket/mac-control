@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mac Ctrl: your Mac at home, from your phone, on bad internet</title>
-<meta name="description" content="For developers who travel light. Use your home Mac's terminal, screen and web apps from your phone, by touch, chat or voice, even on a weak connection. Free and open source.">
+<meta name="description" content="For developers who travel light. Use your home Mac's terminal, screen and web apps from your phone, by touch, chat or voice, even on a weak connection. Record a task once and run it from anywhere. Free and open source.">
 <meta name="theme-color" content="#ffffff">
 <link rel="canonical" href="https://ani4aniket.github.io/mac-control/">
 <meta property="og:type" content="website">
@@ -147,6 +147,7 @@ pre { font:.82rem/1.5 var(--mono); overflow:hidden; display:flex; align-items:fl
 
 /* ---- chat */
 .two { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(48px,9vw,140px); align-items:center; } .two h2 { margin-bottom:26px; } .two .soft+.soft { margin-top:16px; }
+.phone.solo { --w:min(330px,78vw); justify-self:center; } @media (min-width:861px) { .flip>:last-child { order:-1; } }
 .panel { justify-self:center; } .panel img { display:block; width:min(330px,100%); height:auto; }
 .chat { display:grid; gap:9px; justify-items:start; } .chat p { max-width:86%; padding:12px 17px; border-radius:20px; background:var(--raised); line-height:1.4; } .chat .me { justify-self:end; background:var(--ink); color:var(--paper); }
 .chat .file { display:flex; align-items:center; gap:12px; } .chat .file span { width:38px; height:44px; border-radius:6px; background:var(--ink); color:var(--paper); font-size:.7rem; font-weight:700; display:grid; place-items:center; } .chat .file b { font-weight:600; }
@@ -299,6 +300,16 @@ pre { font:.82rem/1.5 var(--mono); overflow:hidden; display:flex; align-items:fl
 
 <section class="facts"><div class="wrap two">
   <div>
+    <h2>Show it once. Run it from anywhere.</h2>
+    <p class="soft">Some tasks you do every day. Record one on your Mac: press Record, do it, and give it a name. From then on, send “run Morning report” from your phone, or tap Run in the dashboard.</p>
+    <p class="soft">Every step remembers what you clicked, in which window or web page, and keeps a picture of the app you used. So it finds the right button even after a window has moved, and you can check what was recorded.</p>
+    <p class="soft">No AI is needed to run one. If something has changed and it gets stuck, it stops, tells you where, and your AI can finish it. Sending, deleting and buying still wait for your approval.</p>
+  </div>
+  <div class="phone solo"><i class="rim" aria-hidden="true"></i><div class="glass"><img loading="lazy" src="images/landing/tools.webp" width="660" height="1435" alt="Tools screen with a workflow called Morning report: its three steps, and a picture with a red ring where it was clicked"><div class="sb" aria-hidden="true"><b>9:41</b><svg viewBox="0 0 77 13"><path d="M0 8.6h3.2V13H0zM4.9 6.600h3.200V13H4.900zM9.800 3.800H13V13H9.800zM14.700.8h3.200V13h-3.200z"/><path d="M24.500 5.200a11.500 11.500 0 0 1 16 0M27.300 8.300a7.500 7.500 0 0 1 10.400 0" fill="none" stroke="currentColor" stroke-width="2"/><path d="M32.500 13l-2.700-2.900a3.900 3.900 0 0 1 5.400 0z"/><rect x="48.500" y=".5" width="24" height="12" rx="3.800" fill="none" stroke="currentColor" opacity=".4"/><rect x="50" y="2" width="21" height="9" rx="2.500"/><path d="M74 4.600v4c1-.3 1.600-1.100 1.600-2s-.6-1.700-1.600-2z" opacity=".45"/></svg></div></div><i class="isle" aria-hidden="true"></i></div>
+</div></section>
+
+<section class="facts"><div class="wrap two flip">
+  <div>
     <h2>It looks after itself at home</h2>
     <p class="soft">A small panel in the Mac's menu bar says whether your phone can connect. If it can't, one button finds out why and fixes what it can.</p>
     <p class="soft">It shares the dashboard with your own devices by itself, keeps the Mac awake, restarts what crashes, and tells you when your phone is connected.</p>
@@ -313,7 +324,8 @@ pre { font:.82rem/1.5 var(--mono); overflow:hidden; display:flex; align-items:fl
     <div><h3>Terminal</h3><ul><li>Keeps running when your phone disconnects</li><li>Keys for Esc, Tab, arrows and Ctrl+C</li><li>One tap to answer <code>y</code>, <code>n</code>, 1 or 2</li><li>Resizes to fit your phone</li><li>The same session in the browser and in Telegram</li></ul></div>
     <div><h3>Screen</h3><ul><li>Live while you control it, or a picture every few seconds</li><li>Low data, normal or sharp pictures</li><li>A trackpad: move, click, right-click, scroll and drag</li><li>Type text and press shortcuts such as ⌘C</li><li>Talk to the agent, with the AI you choose</li><li>Open any app or website</li><li>Wake the display or turn it off</li></ul></div>
     <div><h3>Web apps</h3><ul><li>Lists the local servers running on your Mac</li><li>Opens them over HTTPS on your own devices</li><li>Sharing starts and stops with one tap</li><li>Handles Vite's blocked address for new terminals</li></ul></div>
-    <div><h3>Telegram bot</h3><ul><li>Screenshots, clicks and typing</li><li>Run one command, or use the terminal</li><li>Get files from the Mac and send files to it</li><li>Open links and take pictures in the iOS Simulator</li><li>Ask in plain words or by voice message, with Claude, ChatGPT, Gemini or Ollama</li><li>Sends your dashboard sign-in code</li></ul></div>
+    <div><h3>Telegram bot</h3><ul><li>Screenshots, clicks and typing</li><li>Run one command, or use the terminal</li><li>Get files from the Mac and send files to it</li><li>Open links and take pictures in the iOS Simulator</li><li>Ask in plain words or by voice message, with Claude, ChatGPT, Gemini or Ollama</li><li>Finds its way in apps by reading their menus</li><li>Remembers what you teach it, such as “in Notes, use Delete All”</li><li>Asks before important steps, not harmless ones</li><li>Sends your dashboard sign-in code</li></ul></div>
+    <div><h3>Workflows</h3><ul><li>Record clicks, typing and shortcuts on your Mac</li><li>Run them from Telegram or the dashboard, or at a set time</li><li>See each step with its window, page and picture</li><li>Leaves out password boxes and password apps</li></ul></div>
     <div><h3>Staying reachable</h3><ul><li>Keeps the Mac awake while it's plugged in</li><li>Restarts the dashboard and bot if they crash</li><li>Checks the whole setup and repairs what it can</li><li>Works over your own Wi-Fi without Tailscale, if you turn that on</li><li>Starts again when you log in</li><li>Shows memory, disk and each service's log</li></ul></div>
     <div><h3>On the Mac</h3><ul><li>A menu bar app that says whether your phone can connect, and what to fix</li><li>A setup guide that ticks off each step</li><li>You choose which apps and folders it may use, on macOS 27.3 and later</li><li>Tells you when a new version is out</li><li>Light or dark, in the app and the dashboard</li><li>Uninstalls from its About window</li></ul></div>
   </div>
@@ -365,6 +377,7 @@ pre { font:.82rem/1.5 var(--mono); overflow:hidden; display:flex; align-items:fl
       <li>Local network sharing is off unless you turn it on. It then works only on the Wi-Fi you chose, over HTTPS.</li>
       <li>Sign-in codes work once, for 5 minutes. Five wrong tries lock a device out for 15 minutes.</li>
       <li>The bot obeys one Telegram account: yours.</li>
+      <li>Recorded workflows and their pictures stay on your Mac until you delete them. Password boxes are left out, but don't show other secrets while you record.</li>
       <li>There's no Mac Ctrl account or server. Your settings stay on your Mac.</li>
       <li>If you use Telegram or an online AI, your messages and what they look at on your Mac go to those services. With Ollama, the AI runs on your Mac.</li>
     </ul>
@@ -391,7 +404,7 @@ pre { font:.82rem/1.5 var(--mono); overflow:hidden; display:flex; align-items:fl
       <ul><li><a href="https://github.com/ani4aniket/mac-control">Source code</a></li><li><a href="https://github.com/ani4aniket/mac-control/releases">Versions</a></li><li><a href="https://github.com/ani4aniket/mac-control/issues">Get help</a></li></ul>
     </nav>
   </div>
-  <div class="legal"><p>Not affiliated with Apple, Tailscale, Telegram or Anthropic. Pictures use example projects.</p><a href="https://github.com/ani4aniket/mac-control/blob/main/LICENSE">MIT license</a></div>
+  <div class="legal"><p>Not affiliated with Apple, Tailscale, Telegram, Anthropic, OpenAI, Google or Ollama. Pictures use example projects.</p><a href="https://github.com/ani4aniket/mac-control/blob/main/LICENSE">MIT license</a></div>
 </div></div>
 <svg class="big" viewBox="0 0 1000 170" aria-hidden="true"><text x="3" y="190" textLength="994" lengthAdjust="spacing">Mac Ctrl</text></svg><i id="last"></i>
 </footer>

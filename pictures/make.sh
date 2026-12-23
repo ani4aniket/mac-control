@@ -27,7 +27,7 @@ echo ">> Dashboard"
 shoot() { "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --user-data-dir="$(mktemp -d "$T/chrome.XXXX")" --no-first-run --hide-scrollbars --allow-file-access-from-files --virtual-time-budget=4000 "$@" >/dev/null 2>&1; }
 serve() { P=$((20000 + RANDOM)); env STATIC="$T/static" P=$P "$@" python3 "$HERE/demo.py" >/dev/null 2>&1 & SERVER=$!; sleep 1; }
 serve DARK=1 TOP=62px BOT=34px   # an iPhone 18 Pro's screen: 402 x 874 points, with its safe areas
-J=(); for t in home screen control term servers; do shoot --window-size=600,960 --force-device-scale-factor=2 --screenshot="$T/p-$t.png" "http://127.0.0.1:$P/frame?$t" & J+=($!); done; for j in $J; do wait $j; done
+J=(); for t in home screen control term servers tools; do shoot --window-size=600,960 --force-device-scale-factor=2 --screenshot="$T/p-$t.png" "http://127.0.0.1:$P/frame?$t" & J+=($!); done; for j in $J; do wait $j; done
 kill $SERVER; serve
 shoot --window-size=1280,800 --force-device-scale-factor=2 --screenshot="$T/d-light.png" "http://127.0.0.1:$P/?tab=home"
 kill $SERVER; serve DARK=1
@@ -56,7 +56,7 @@ for look, end in (("light", ""), ("dark", "-dark")):
         if os.path.exists(f"{img}/steps/{name}"): load(f).convert("RGB").save(f"{img}/steps/{'dark/' if end else ''}{name}", optimize=True)
     load(f"{t}/{look}/01f-lan-on-{look}.png").save(f"{img}/steps/{'dark/' if end else ''}home-wifi.png", optimize=True)
     Image.open(f"{t}/d-{look}.png").convert("RGB").resize((1920, 1200), Image.LANCZOS).save(f"{img}/dashboard{end}.png", optimize=True)
-for tab, name in (("term", "terminal"), ("screen", "screen"), ("control", "screen-control"), ("servers", "web-apps"), ("home", "home")):
+for tab, name in (("term", "terminal"), ("screen", "screen"), ("control", "screen-control"), ("servers", "web-apps"), ("home", "home"), ("tools", "tools")):
     i = Image.open(f"{t}/p-{tab}.png").convert("RGB").crop((0, 0, 804, 1748)); i.save(f"{t}/{tab}.png")
     i.resize((660, 1435), Image.LANCZOS).save(f"{img}/landing/{name}.webp", quality=78, method=6)
 P
